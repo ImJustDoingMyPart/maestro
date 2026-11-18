@@ -225,7 +225,7 @@ export class Compose {
     // Ctrl+S / Cmd+S guarda en vez de bajar la página.
     const signal = this.ac.signal;
     document.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+      if (!this.hiddenTab && (e.ctrlKey || e.metaKey) && e.key === "s") {
         e.preventDefault();
         if (!this.saveBtn.disabled) this.save();
       }
@@ -243,6 +243,15 @@ export class Compose {
     for (const d of [this.diffDialog, this.downDialog]) {
       d.querySelector("[data-cancel]").addEventListener("click", () => d.close());
     }
+  }
+
+  // setVisible avisa que la pestaña se mostró u ocultó: al volver, el editor
+  // y la salida se miden de nuevo.
+  setVisible(on) {
+    this.hiddenTab = !on;
+    if (!on) return;
+    this.view.requestMeasure();
+    this.viewer.setVisible(true);
   }
 
   // dirty dice si hay cambios sin guardar (para no irse sin avisar).

@@ -102,6 +102,45 @@ func postJSON(t *testing.T, c *http.Client, srv *httptest.Server, path string, b
 	return res.StatusCode, out
 }
 
+// La página de un stack de varios servicios lleva la identidad del stack; un
+// link que nombra un servicio, o un stack de uno solo, va a la del servicio.
+func TestStackYRedirecciones(t *testing.T) {
+	fs := &fakeStacks{files: agent.StackFiles{Project: "media", Files: []agent.StackFile{{Name: agent.FileCompose, Hash: "sha256:1"}}}}
+	snap := stackSnap()
+	snap.Services = append(snap.Services, catalog.Service{ID: "solo/app", Source: catalog.SourceCompose, Name: "App", Host: "vm", Project: "solo"})
+	srv := testServerWith(t, snap, nil, fs)
+	c := loggedIn(t, srv)
+
+	_, b := getPage(t, c, srv.URL+"/stacks/vm/media")
+	var page struct {
+		Svc serviceDetail
+		Tab string
+	}
+	if err := json.Unmarshal([]byte(b), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Svc.ID != "stack:vm/media" || page.Svc.PageURL != "" || page.Tab != "compose" || len(page.Svc.Members) != 2 {
+		t.Errorf("cabecera del stack: %+v", page)
+	}
+	for from, to := range map[string]string{
+		"/stacks/vm/media?svc=media/radarr": "/compose/media/radarr",
+		"/stacks/vm/solo":                   "/compose/solo/app",
+	} {
+		if res, _ := getPage(t, c, srv.URL+from); res.StatusCode != http.StatusFound || res.Header.Get("Location") != to {
+			t.Errorf("%s = %d a %q, quería %s", from, res.StatusCode, res.Header.Get("Location"), to)
+		}
+	}
+
+	// El refresco de la cabecera no le pide los archivos al agent.
+	fs.files = agent.StackFiles{}
+	if _, b := getPage(t, c, srv.URL+"/compose/media/radarr?shell=1"); strings.Contains(b, "sha256:1") {
+		t.Error("?shell no tiene que traer los archivos")
+	}
+	if res, _ := getPage(t, c, srv.URL+"/compose/no/existe"); res.StatusCode != http.StatusNotFound {
+		t.Errorf("servicio inexistente: %d", res.StatusCode)
+	}
+}
+
 func TestPaginaDeStack(t *testing.T) {
 	fs := &fakeStacks{files: agent.StackFiles{Project: "media", Dir: "/srv/media", Files: []agent.StackFile{
 		{Name: agent.FileCompose, Path: "/srv/media/compose.yml", Exists: true, Content: "services:\n  x: {image: \"<script>\"}\n", Hash: "sha256:1"},
@@ -110,15 +149,17 @@ func TestPaginaDeStack(t *testing.T) {
 	srv := testServerWith(t, stackSnap(), nil, fs)
 	c := loggedIn(t, srv)
 
-	res, b := getPage(t, c, srv.URL+"/stacks/vm/media?svc=media/jellyfin")
+	res, b := getPage(t, c, srv.URL+"/compose/media/jellyfin")
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d", res.StatusCode)
 	}
 	for _, want := range []string{
-		`\u003cscript\u003e`, // el contenido, escapado en el JSON
-		`"hash":"sha256:1"`,  // con el hash para guardar
-		`"From":{"Name":"Jellyfin","Href":"/services/media/jellyfin"}`, // pestaña Actividad del servicio de origen
-		`"path":"/srv/media/compose.yml"`,                              // nombre del archivo en la pestaña
+		`\u003cscript\u003e`,                   // el contenido, escapado en el JSON
+		`"hash":"sha256:1"`,                    // con el hash para guardar
+		`"Name":"Jellyfin"`,                    // la cabecera es la del servicio
+		`"PageURL":"/services/media/jellyfin"`, // con su pestaña Actividad
+		`"Tab":"compose"`,
+		`"path":"/srv/media/compose.yml"`, // nombre del archivo en la pestaña
 	} {
 		if !strings.Contains(b, want) {
 			t.Errorf("falta %q en la página:\n%s", want, b)

@@ -16,8 +16,9 @@ function loginGone(res) {
   return false;
 }
 
-// getPage pide los datos de una página. Devuelve {status, data}; data es
-// null si la respuesta no fue JSON.
+// getPage pide los datos de una página. Devuelve {status, data, moved}: data
+// es null si la respuesta no fue JSON y moved, la URL final si el hub
+// redirigió.
 export async function getPage(url, signal) {
   const res = await fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin", signal });
   if (loginGone(res)) throw new Error("sesión vencida");
@@ -26,7 +27,8 @@ export async function getPage(url, signal) {
     if (!res.ok) throw new Error("El hub respondió " + res.status + ".");
     throw new Error("El hub no respondió con datos: ¿la sesión venció?");
   }
-  return { status: res.status, data: await res.json() };
+  const final = new URL(res.url);
+  return { status: res.status, data: await res.json(), moved: res.redirected ? final.pathname + final.search : "" };
 }
 
 // getJSON pide un JSON cualquiera (la portada, la búsqueda de íconos).

@@ -480,16 +480,6 @@ header.page-head {
 }
 
 /* El estado en la página de un servicio. */
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex: none;
-  white-space: nowrap;
-}
-.status.down     { color: var(--error); font-weight: 500; }
-.status.degraded { color: var(--status-warn); font-weight: 500; }
-
 /* ---------- Resumen de la portada ---------- */
 
 .summary {
@@ -1014,7 +1004,16 @@ body.editing #services .card-slot > .svc-card {
 }
 
 
-/* Página de un servicio */
+/* Página de un servicio: el marco no se corre si una pestaña tiene scroll. */
+html {
+  scrollbar-gutter: stable;
+}
+.tab-panel[hidden] {
+  display: none;
+}
+.tab-panel > .checks {
+  margin-block-start: var(--sp-3);
+}
 .service-header h5 {
   margin: 0;
 }

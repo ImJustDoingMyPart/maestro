@@ -75,6 +75,7 @@ export class Viewer {
     this.container = ""; // réplica elegida; "" = todas
     this.rows = []; // filas del DOM, reusadas entre dibujos
     this.frame = 0;
+    this.top = 0; // dónde estaba el scroll, para volver después de ocultarse
 
     this.lineH = this.measureLine();
     this.bind();
@@ -100,6 +101,17 @@ export class Viewer {
     this.connect();
   }
 
+  // setVisible avisa que su pestaña se mostró u ocultó. Mientras está oculto
+  // sigue recibiendo líneas y no dibuja; un elemento oculto pierde el
+  // scroll, así que al volver se repone.
+  setVisible(on) {
+    if (!on) return;
+    this.lineH = this.measureLine();
+    this.fitHeight();
+    if (!this.follow) this.scroll.scrollTop = this.top;
+    this.render();
+  }
+
   // measureLine mide una fila de prueba: el alto sale del CSS (fuente y
   // line-height), no de una constante que se desfase.
   measureLine() {
@@ -112,6 +124,8 @@ export class Viewer {
 
   bind() {
     this.scroll.addEventListener("scroll", () => {
+      if (!this.scroll.clientHeight) return; // oculto: no dice nada
+      this.top = this.scroll.scrollTop;
       this.follow = this.atBottom();
       if (this.follow) this.unseen = 0;
       this.schedule();
@@ -323,7 +337,10 @@ export class Viewer {
         this.unseen += added;
         // Las líneas descartadas arriba corren todo hacia arriba: se
         // compensa para que lo que se está leyendo quede quieto.
-        if (dropped) this.scroll.scrollTop -= dropped * this.lineH;
+        if (dropped) {
+          this.top = Math.max(0, this.top - dropped * this.lineH);
+          this.scroll.scrollTop = this.top;
+        }
       }
     }
     this.render();
@@ -356,6 +373,7 @@ export class Viewer {
   }
 
   render() {
+    if (!this.scroll.clientHeight) return; // oculto: se dibuja al volver
     const n = this.buf.size;
     this.spacer.style.height = n * this.lineH + "px";
     if (this.follow) this.scroll.scrollTop = this.scroll.scrollHeight;

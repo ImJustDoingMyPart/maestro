@@ -37,7 +37,6 @@ type stackPage struct {
 	Env      agent.StackFile
 	Busy     bool
 	Services []serviceLink // los servicios del stack que se conocen
-	From     *serviceLink  // el servicio desde el que se llegó, para las pestañas
 	Run      string        // URL del stream de la última acción, si es reciente
 	RunName  string        // y qué acción es
 	Err      string        // por qué no se pudo leer el stack
@@ -53,23 +52,82 @@ func stackPath(host, project string) string {
 	return "/stacks/" + url.PathEscape(host) + "/" + url.PathEscape(project)
 }
 
+// stackMembers son los servicios conocidos de un stack, con sus nombres de
+// la interfaz.
+func (s *server) stackMembers(r *http.Request, host, project string) []catalog.Service {
+	var out []catalog.Service
+	for _, svc := range s.poller.Snapshot().Services {
+		if svc.Source == catalog.SourceCompose && svc.Host == host && svc.Project == project {
+			out = append(out, svc)
+		}
+	}
+	return applyNames(out, s.names(r.Context()))
+}
+
+// stackPage atiende /stacks/{host}/{project}: la pestaña Compose del stack
+// entero. Si el stack es un solo servicio, o el link nombra uno (?svc=, los
+// links de antes), la página es la de ese servicio.
 func (s *server) stackPage(w http.ResponseWriter, r *http.Request) {
 	host, project := r.PathValue("host"), r.PathValue("project")
 	if !agent.ValidProject(project) {
 		http.Error(w, "proyecto inválido", http.StatusBadRequest)
 		return
 	}
-	snap := s.poller.Snapshot()
-	sp := stackPage{Host: host, Project: project, Base: stackPath(host, project)}
-	for _, svc := range snap.Services {
-		if svc.Source == catalog.SourceCompose && svc.Host == host && svc.Project == project {
-			sp.Services = append(sp.Services, serviceLink{Name: svc.Name, Href: servicePath(svc.ID)})
+	members := s.stackMembers(r, host, project)
+	want := r.URL.Query().Get("svc")
+	for _, m := range members {
+		if m.ID == want || len(members) == 1 {
+			http.Redirect(w, r, composePath(m.ID), http.StatusFound)
+			return
 		}
 	}
-	if id := r.URL.Query().Get("svc"); id != "" {
-		if svc, ok := findService(snap, id); ok && svc.Host == host && svc.Project == project {
-			sp.From = &serviceLink{Name: svc.Name, Href: servicePath(svc.ID)}
-		}
+	d := s.stackDetail(r, host, project, members)
+	sp, code := s.readStack(r, host, project, members)
+	s.page(w, r, code, pageData{Title: d.Name + " · Compose", Svc: &d, Stack: &sp, Tab: "compose"})
+}
+
+// stackDetail es la cabecera de la página de un stack: su identidad es la
+// de su tarjeta en la portada (nombre, logo y el peor estado).
+func (s *server) stackDetail(r *http.Request, host, project string, members []catalog.Service) serviceDetail {
+	// Sin servicios conocidos (un stack que nunca se levantó) no hay tarjeta:
+	// queda el nombre del proyecto, sin estado.
+	c := serviceCard{
+		Name: project, Icon: sourceIcon(catalog.SourceCompose), Key: stackKey(host, project),
+		State: StateUnknown, icon: iconHint{hints: []string{project}},
+	}
+	if len(members) > 0 {
+		c = stackCard(host, project, members, s.mon.Status)
+	}
+	if n := s.names(r.Context())[c.Key]; n != "" {
+		c.Name = n
+	}
+	if fs := s.layout.Stacks[host+"/"+project]; fs.Name != "" {
+		c.Name = fs.Name
+	}
+	d := serviceDetail{
+		ID: c.Key, Name: c.Name, Description: c.Description, Icon: c.Icon, URL: c.URL, State: c.State,
+		Source: "compose · " + project, Host: host, StackURL: stackPath(host, project),
+	}
+	d.Logo, d.Icon = logoFor(s.icons, c.icon.withOverride(s.chosenIcons(r.Context())[c.Key], c.IconLocked), c.Icon)
+	if c.Reason != "" {
+		d.Reasons = []string{c.Reason}
+	}
+	for _, m := range c.Members {
+		d.Members = append(d.Members, memberChip{Name: m.Name, Href: m.Href, State: m.State})
+	}
+	return d
+}
+
+// readStack arma lo que muestra la pestaña Compose y el código de la
+// respuesta. Con ?shell (el refresco de la cabecera) no lee los archivos:
+// no hace falta molestar al agent cada 15 segundos.
+func (s *server) readStack(r *http.Request, host, project string, members []catalog.Service) (stackPage, int) {
+	sp := stackPage{Host: host, Project: project, Base: stackPath(host, project)}
+	for _, svc := range members {
+		sp.Services = append(sp.Services, serviceLink{Name: svc.Name, Href: servicePath(svc.ID)})
+	}
+	if r.URL.Query().Has("shell") {
+		return sp, http.StatusOK
 	}
 	if run, ok := s.runs.latest(host, project); ok {
 		sp.Run, sp.RunName = "/runs/"+run.ID, run.Action
@@ -96,12 +154,7 @@ func (s *server) stackPage(w http.ResponseWriter, r *http.Request) {
 		s.logger.Warn("leer stack", "host", host, "project", project, "err", err)
 		code, sp.Err = http.StatusBadGateway, "No se pudo leer el stack: "+err.Error()
 	}
-
-	title := project
-	if sp.From != nil {
-		title = sp.From.Name
-	}
-	s.page(w, r, code, pageData{Title: title + " · Compose", Stack: &sp})
+	return sp, code
 }
 
 // fileRequest es el cuerpo JSON de validar y guardar.

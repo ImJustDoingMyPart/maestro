@@ -16,7 +16,6 @@
   import Portada from "./pages/Portada.svelte";
   import Hardware from "./pages/Hardware.svelte";
   import Service from "./pages/Service.svelte";
-  import Stack from "./pages/Stack.svelte";
   import Discovered from "./pages/Discovered.svelte";
   import Hidden from "./pages/Hidden.svelte";
   import External from "./pages/External.svelte";
@@ -32,7 +31,8 @@
     { re: /^\/hardware$/, page: Hardware, nav: "hardware" },
     { re: /^\/services\/(.+)$/, page: Service, nav: "services" },
     { re: /^\/metrics\/(.+)$/, page: Service, nav: "services" },
-    { re: /^\/stacks\/[^/]+\/[^/]+$/, page: Stack, nav: "services" },
+    { re: /^\/compose\/(.+)$/, page: Service, nav: "services" },
+    { re: /^\/stacks\/[^/]+\/[^/]+$/, page: Service, nav: "services" },
     { re: /^\/discovered$/, page: Discovered, nav: "services" },
     { re: /^\/hidden$/, page: Hidden, nav: "services" },
     { re: /^\/externals\/[^/]+$/, page: External, nav: "services" },
@@ -48,7 +48,8 @@
   let abort = null;
 
   // Antes de irse, cada página puede pedir confirmación (cambios sin
-  // guardar en el editor de Compose): guard devuelve el texto o "".
+  // guardar en el editor de Compose): guard recibe adónde se va y devuelve
+  // el texto o "".
   const guards = new Set();
 
   async function load(url, { quiet = false } = {}) {
@@ -70,9 +71,11 @@
     const ac = new AbortController();
     abort = ac;
     try {
-      const { status, data } = await getPage(u.pathname + u.search, ac.signal);
+      const { status, data, moved } = await getPage(u.pathname + u.search, ac.signal);
       if (mine !== seq) return;
-      current = { route, url: u.pathname + u.search, data, status };
+      // El hub redirigió (un link viejo): la barra muestra adónde se llegó.
+      if (moved) history.replaceState(history.state, "", moved);
+      current = { route: moved ? match(new URL(moved, location.href).pathname) : route, url: moved || u.pathname + u.search, data, status };
       loadError = "";
       if (data?.Title) document.title = data.Title + " · Maestro";
     } catch (e) {
@@ -86,7 +89,7 @@
   // navigate va a otra página de la aplicación.
   async function navigate(url, { replace = false } = {}) {
     for (const g of guards) {
-      const msg = g();
+      const msg = g(url);
       if (msg && !confirm(msg)) return;
     }
     const st = { ...(history.state || {}), scroll: window.scrollY };
@@ -144,6 +147,9 @@
 
   const active = $derived(current?.route.nav ?? "services");
   const Page = $derived(current?.route.page);
+  // Las pestañas de un servicio son la misma página: sus datos dicen de
+  // quién es, y con eso el marco no se rearma al pasar de una a otra.
+  const pageKey = $derived(current?.data?.Svc?.ID ?? current?.url.split("?")[0]);
 </script>
 
 <svelte:document {onclick} />
@@ -184,7 +190,7 @@
     </article>
   {/if}
   {#if Page}
-    {#key current.url.split("?")[0]}
+    {#key pageKey}
       <div class="app-page" in:fade={{ duration: dur("--dur-s"), easing: ease }}>
         <Page data={current.data} status={current.status} url={current.url} live={!demo} {demo} />
       </div>

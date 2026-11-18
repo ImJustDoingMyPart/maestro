@@ -24,12 +24,15 @@ type serviceDetail struct {
 	Host        string
 	Containers  []containerRow
 	StackURL    string // pestaña Compose; vacío si no es de compose
-	LogsURL     string // vacío si el servicio no tiene logs que mostrar
-	NoLogs      string // por qué no hay logs, si LogsURL está vacío
-	ReportURL   string // informe para IA
-	PageURL     string // la página (pestaña Actividad)
-	MetricsURL  string // pestaña Métricas; vacío si no tiene contenedores
-	Checks      []checkPanel
+	// Members son los servicios de un stack, cuando la página es la del
+	// stack entero y no la de uno de ellos.
+	Members    []memberChip
+	LogsURL    string // vacío si el servicio no tiene logs que mostrar
+	NoLogs     string // por qué no hay logs, si LogsURL está vacío
+	ReportURL  string // informe para IA
+	PageURL    string // la página (pestaña Actividad); vacío en un stack
+	MetricsURL string // pestaña Métricas; vacío si no tiene contenedores
+	Checks     []checkPanel
 	// Events son los cambios de estado recientes, para un servicio sin logs
 	// (la línea de tiempo de los que tienen logs va por el visor).
 	Events []eventRow
@@ -43,6 +46,25 @@ type containerRow struct {
 	Restarts int
 }
 
+// memberChip es un servicio en la cabecera de la página de un stack.
+type memberChip struct {
+	Name  string
+	Href  string
+	State State
+}
+
+// fullDetail arma la cabecera y lo de la pestaña Actividad de un servicio.
+// Es igual en las tres pestañas: el marco de la página no cambia entre ellas.
+func (s *server) fullDetail(r *http.Request, svc catalog.Service) serviceDetail {
+	d := detail(svc, s.mon.Status(svc.ID))
+	d.Logo, d.Icon = logoFor(s.icons, serviceHint(svc).withOverride(s.chosenIcons(r.Context())[serviceKey(svc.ID)], svc.IconFromFile), d.Icon)
+	d.Checks, d.Events = s.checkPanels(r, svc)
+	if d.LogsURL != "" {
+		d.Events = nil
+	}
+	return d
+}
+
 func (s *server) servicePage(w http.ResponseWriter, r *http.Request) {
 	svc, ok := s.lookup(r.Context(), r.PathValue("id"))
 	if !ok {
@@ -51,12 +73,7 @@ func (s *server) servicePage(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	d := detail(svc, s.mon.Status(svc.ID))
-	d.Logo, d.Icon = logoFor(s.icons, serviceHint(svc).withOverride(s.chosenIcons(r.Context())[serviceKey(svc.ID)], svc.IconFromFile), d.Icon)
-	d.Checks, d.Events = s.checkPanels(r, svc)
-	if d.LogsURL != "" {
-		d.Events = nil
-	}
+	d := s.fullDetail(r, svc)
 	s.page(w, r, http.StatusOK, pageData{
 		Title: svc.Name, Svc: &d,
 	})
@@ -72,10 +89,26 @@ func (s *server) metricsPage(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	d := detail(svc, s.mon.Status(svc.ID))
-	d.Logo, d.Icon = logoFor(s.icons, serviceHint(svc).withOverride(s.chosenIcons(r.Context())[serviceKey(svc.ID)], svc.IconFromFile), d.Icon)
+	d := s.fullDetail(r, svc)
 	s.page(w, r, http.StatusOK, pageData{
 		Title: svc.Name, Svc: &d, Tab: "metrics", Charts: serviceCharts(svc),
+	})
+}
+
+// composePage atiende /compose/{id...}: la página del servicio con la
+// pestaña Compose, la de su stack.
+func (s *server) composePage(w http.ResponseWriter, r *http.Request) {
+	svc, ok := s.lookup(r.Context(), r.PathValue("id"))
+	if !ok || svc.Source != catalog.SourceCompose || svc.Project == "" || svc.Host == "" {
+		s.page(w, r, http.StatusNotFound, pageData{
+			Title: "No existe",
+		})
+		return
+	}
+	d := s.fullDetail(r, svc)
+	sp, code := s.readStack(r, svc.Host, svc.Project, s.stackMembers(r, svc.Host, svc.Project))
+	s.page(w, r, code, pageData{
+		Title: svc.Name + " · Compose", Svc: &d, Stack: &sp, Tab: "compose",
 	})
 }
 
@@ -95,7 +128,7 @@ func detail(svc catalog.Service, st status.Status) serviceDetail {
 	switch svc.Source {
 	case catalog.SourceCompose:
 		d.Source = "compose · " + svc.Project
-		d.StackURL = stackPath(svc.Host, svc.Project) + "?svc=" + url.QueryEscape(svc.ID)
+		d.StackURL = composePath(svc.ID)
 	case catalog.SourceContainer:
 		d.Source = "contenedor suelto"
 	case catalog.SourceSystemd:
@@ -128,6 +161,7 @@ func detail(svc catalog.Service, st status.Status) serviceDetail {
 // servicePath es la URL de la página de un servicio.
 func servicePath(id string) string { return "/services/" + escapeID(id) }
 func metricsPath(id string) string { return "/metrics/" + escapeID(id) }
+func composePath(id string) string { return "/compose/" + escapeID(id) }
 
 // escapeID escapa cada segmento del ID por separado: la "/" de un ID de
 // compose queda como separador de la ruta y no como %2F, que algunos

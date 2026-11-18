@@ -285,9 +285,9 @@ func singleCard(svc catalog.Service, st status.Status) serviceCard {
 		c.MetricsHref = metricsPath(svc.ID)
 	}
 	if svc.Source == catalog.SourceCompose && svc.Project != "" && svc.Host != "" {
-		c.StackHref = stackPath(svc.Host, svc.Project)
+		c.StackHref = composePath(svc.ID)
 		if svc.StackDown {
-			c.UpHref = c.StackHref + "/actions/up"
+			c.UpHref = stackPath(svc.Host, svc.Project) + "/actions/up"
 		}
 	}
 	if _, kind, _, ok := parseFound(svc.ID); ok {
