@@ -23,6 +23,28 @@ type muestra struct {
 	Tiles  []hwCard
 	States []State
 	Rows   []hiddenRow
+	Notifs apiNotifications
+}
+
+// muestraNotifs son las notificaciones de ejemplo: las del muestrario y las
+// de la campanita del demo.
+func muestraNotifs() apiNotifications {
+	at := time.Date(2026, 11, 13, 21, 5, 0, 0, time.UTC)
+	n := func(id string, lv State, icon, title, detail string, ago time.Duration, unread bool) apiNotification {
+		return apiNotification{ID: id, Level: lv, Icon: icon, Title: title, Detail: detail, Href: "/muestrario", At: rfc3339(at.Add(-ago)), Unread: unread}
+	}
+	return apiNotifications{
+		Now: at.UnixMilli(), Unread: 3, Level: StateDown,
+		Active: []apiNotification{
+			n("a1", StateDown, "thermostat", "Temperatura alta en pve", "coretemp · Package id 0: 91 °C", 3*time.Minute, true),
+			n("a2", StateDegraded, "hard_drive", "Poco espacio en vm", "/mnt/archivos: 91 % usado, quedan 82 GB", time.Hour, false),
+		},
+		Items: []apiNotification{
+			n("s1", StateDown, "deployed_code", "Immich dejó de responder", "check http: timeout", 12*time.Minute, true),
+			n("s2", StateUp, "deployed_code", "Jellyfin volvió a funcionar", "", 2*time.Hour, true),
+			n("a3", StateUp, "memory_alt", "Memoria alta en pve: resuelta", "14,2 GB de 15,5 GB (92 %)", 26*time.Hour, false),
+		},
+	}
 }
 
 func muestraData(ic *icons.Resolver) pageData {
@@ -51,6 +73,7 @@ func muestraData(ic *icons.Resolver) pageData {
 			{Name: "Homepage", Detail: "stack en vm"},
 			{Name: "watchtower", Detail: "servicio de compose en vm", Locked: true},
 		},
+		Notifs: muestraNotifs(),
 	}
 	// Una hora fija para "Actualizado" del encabezado de la portada.
 	updated := time.Date(2026, 11, 13, 21, 5, 48, 0, time.UTC)

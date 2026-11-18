@@ -1,0 +1,219 @@
+package hub
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/ImJustDoingMyPart/maestro/internal/catalog"
+	"github.com/ImJustDoingMyPart/maestro/internal/status"
+	"github.com/ImJustDoingMyPart/maestro/internal/store"
+)
+
+// La campanita: las alarmas activas y, debajo, lo que pasó (alarmas
+// cerradas y las caídas de los servicios que avisan). Las caídas no se
+// copian a otra tabla: salen de los eventos de estado, y el interruptor de
+// avisos se mira al leer.
+
+const (
+	notifLimit  = 50                  // cuántas se muestran en "Anteriores"
+	notifScan   = 200                 // cuántos cambios de estado se miran para llenarlas
+	notifMaxAge = 30 * 24 * time.Hour // hasta dónde se mira
+)
+
+// notifStore es lo que la campanita lee de la base. Lo cumple *store.Store;
+// las preferencias falsas de los tests no: entonces no hay historial.
+type notifStore interface {
+	StateChanges(ctx context.Context, since time.Time, limit int) ([]store.StateEvent, error)
+	ClosedAlarms(ctx context.Context, since time.Time, limit int) ([]store.Alarm, error)
+	NotificationsSeen(ctx context.Context) (time.Time, error)
+	SetNotificationsSeen(ctx context.Context, at time.Time) error
+}
+
+// apiNotification es una fila de la lista. Level es un estado de la
+// interfaz (down, degraded, up, stopped): da el color con las mismas clases
+// que el resto.
+type apiNotification struct {
+	ID     string `json:"id"`
+	Level  State  `json:"level"`
+	Icon   string `json:"icon"`
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
+	Href   string `json:"href"`
+	At     string `json:"at"`
+	Unread bool   `json:"unread"`
+	at     time.Time
+}
+
+type apiNotifications struct {
+	Now    int64             `json:"now"`    // ms Unix: hasta acá marca leído esta respuesta
+	Unread int               `json:"unread"` // las no leídas, activas o no
+	Level  State             `json:"level"`  // la peor activa; vacío si no hay
+	Active []apiNotification `json:"active"`
+	Items  []apiNotification `json:"items"`
+}
+
+func alarmIcon(kind string) string {
+	switch kind {
+	case kindTemp:
+		return "thermostat"
+	case kindMem:
+		return "memory_alt"
+	case kindAgent:
+		return "cloud_off"
+	}
+	return "hard_drive" // espacio, temperatura y salud de un disco
+}
+
+func alarmState(level string) State {
+	if level == levelCrit {
+		return StateDown
+	}
+	return StateDegraded
+}
+
+func alarmNotification(a store.Alarm) apiNotification {
+	n := apiNotification{
+		ID: "a" + strconv.FormatInt(a.ID, 10), Level: alarmState(a.Level), Icon: alarmIcon(a.Kind),
+		Title: a.Title, Detail: a.Detail, Href: alarmHref(a.Host), at: a.Changed,
+	}
+	// Con duración y ya cerrada: se resolvió. Los sectores malos nuevos se
+	// guardan cerrados, pero no se resolvieron: conservan su color.
+	if !a.Closed.IsZero() && a.Kind != kindSectors {
+		n.Level = StateUp
+		n.Title += ": resuelta"
+	}
+	n.At = rfc3339(n.at)
+	return n
+}
+
+func eventNotification(svc catalog.Service, e store.StateEvent) apiNotification {
+	n := apiNotification{
+		ID: "s" + strconv.FormatInt(e.ID, 10), Icon: sourceIcon(svc.Source), Href: servicePath(svc.ID),
+		Title: alertName(svc) + " " + alertVerb(status.State(e.To), e.Reason), at: e.At, At: rfc3339(e.At),
+	}
+	switch status.State(e.To) {
+	case status.Down:
+		n.Level, n.Detail = StateDown, clipReason(e.Reason)
+	case status.Up:
+		n.Level = StateUp
+	case status.Degraded:
+		n.Level, n.Detail = StateDegraded, clipReason(e.Reason)
+	case status.Stopped:
+		n.Level, n.Detail = StateStopped, clipReason(e.Reason)
+	default:
+		n.Level = StateUnknown
+	}
+	return n
+}
+
+// notifications arma lo que muestra la campanita. La primera vez no hay
+// marca de leído: se pone ahora, para no estrenarla con todo el pasado sin
+// leer.
+func (s *server) notifications(ctx context.Context, now time.Time) apiNotifications {
+	out := apiNotifications{Now: now.UnixMilli(), Active: []apiNotification{}, Items: []apiNotification{}}
+	var seen time.Time
+	if s.notif != nil {
+		var err error
+		if seen, err = s.notif.NotificationsSeen(ctx); err != nil {
+			s.logger.Error("leer notificaciones vistas", "err", err)
+			seen = now
+		} else if seen.IsZero() {
+			seen = now
+			if err := s.notif.SetNotificationsSeen(ctx, now); err != nil {
+				s.logger.Error("marcar notificaciones vistas", "err", err)
+			}
+		}
+	}
+	if s.alarms != nil {
+		for _, a := range s.alarms.Active() {
+			n := alarmNotification(a)
+			n.Unread = a.Changed.After(seen)
+			out.Active = append(out.Active, n)
+			if out.Level == "" || (out.Level == StateDegraded && n.Level == StateDown) {
+				out.Level = n.Level
+			}
+		}
+	}
+	if s.notif != nil {
+		out.Items = s.notifHistory(ctx, now)
+		for i := range out.Items {
+			out.Items[i].Unread = out.Items[i].at.After(seen)
+		}
+	}
+	for _, list := range [][]apiNotification{out.Active, out.Items} {
+		for _, n := range list {
+			if n.Unread {
+				out.Unread++
+			}
+		}
+	}
+	return out
+}
+
+func (s *server) notifHistory(ctx context.Context, now time.Time) []apiNotification {
+	since := now.Add(-notifMaxAge)
+	items := []apiNotification{}
+	alarms, err := s.notif.ClosedAlarms(ctx, since, notifLimit)
+	if err != nil {
+		s.logger.Error("leer alarmas cerradas", "err", err)
+	}
+	for _, a := range alarms {
+		items = append(items, alarmNotification(a))
+	}
+	events, err := s.notif.StateChanges(ctx, since, notifScan)
+	if err != nil {
+		s.logger.Error("leer cambios de estado", "err", err)
+	}
+	if len(events) > 0 {
+		p := s.loadPrefs(ctx)
+		services := map[string]catalog.Service{}
+		for _, svc := range applyNames(withShown(s.poller.Snapshot(), p.Shown), p.Names) {
+			services[svc.ID] = svc
+		}
+		for _, e := range events {
+			// Un servicio que ya no existe no tiene a dónde llevar.
+			if svc, ok := services[e.Service]; ok && alertOn(svc, p.Alerts) {
+				items = append(items, eventNotification(svc, e))
+			}
+		}
+	}
+	slices.SortStableFunc(items, func(a, b apiNotification) int {
+		return cmp.Or(b.at.Compare(a.at), cmp.Compare(a.ID, b.ID))
+	})
+	return items[:min(len(items), notifLimit)]
+}
+
+// notificationsAPI atiende GET /api/notifications.
+func (s *server) notificationsAPI(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, s.notifications(r.Context(), time.Now()))
+}
+
+// notificationsSeen atiende POST /notifications/seen: marca como leído
+// hasta "at" (el "now" de la respuesta que se está mirando, así lo que
+// llegó después sigue sin leer).
+func (s *server) notificationsSeen(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	at, err := strconv.ParseInt(r.PostFormValue("at"), 10, 64)
+	if err != nil || at <= 0 {
+		http.Error(w, fmt.Sprintf("at inválido: %q", r.PostFormValue("at")), http.StatusBadRequest)
+		return
+	}
+	if s.notif != nil {
+		t := time.UnixMilli(at)
+		if now := time.Now(); t.After(now) {
+			t = now
+		}
+		if err := s.notif.SetNotificationsSeen(r.Context(), t); err != nil {
+			s.logger.Error("marcar notificaciones vistas", "err", err)
+			http.Error(w, "no se pudo guardar", http.StatusInternalServerError)
+			return
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

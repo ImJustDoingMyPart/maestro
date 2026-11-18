@@ -71,38 +71,80 @@ func alertText(name string, e store.StateEvent, loc *time.Location, link string)
 	var b strings.Builder
 	n := "<b>" + telegram.Escape(name) + "</b>"
 	reason := e.Reason
-	switch status.State(e.To) {
+	to := status.State(e.To)
+	verb := alertVerb(to, reason)
+	switch to {
 	case status.Down:
-		verb := "se cayó"
-		switch {
-		case strings.HasPrefix(reason, "push: avisó una falla"):
-			verb = "falló" // el script corrió y dijo que salió mal
-		case strings.HasPrefix(reason, "check "), strings.HasPrefix(reason, "push:"):
-			verb = "dejó de responder"
-		}
 		fmt.Fprintf(&b, "🔴 %s %s", n, verb)
 	case status.Up:
-		fmt.Fprintf(&b, "✅ %s volvió a funcionar", n)
+		fmt.Fprintf(&b, "✅ %s %s", n, verb)
 		reason = "" // "arriba" o "volvió a responder" no dicen nada más
 	case status.Degraded:
-		fmt.Fprintf(&b, "🟡 %s volvió, con problemas", n)
+		fmt.Fprintf(&b, "🟡 %s %s", n, verb)
 	case status.Stopped:
-		fmt.Fprintf(&b, "⏸️ %s quedó detenido", n)
+		fmt.Fprintf(&b, "⏸️ %s %s", n, verb)
 	default:
 		fmt.Fprintf(&b, "❔ %s: %s", n, telegram.Escape(e.To))
 	}
-	fmt.Fprintf(&b, "\n🕗 %s", e.At.In(loc).Format("15:04"))
-	if reason != "" {
-		if utf8.RuneCountInString(reason) > maxReason {
-			reason = string([]rune(reason)[:maxReason-1]) + "…"
+	alertFooter(&b, e.At.In(loc), reason, link)
+	return b.String()
+}
+
+// alertVerb es lo que le pasó al servicio, para ir después de su nombre:
+// lo usan el aviso y la campanita.
+func alertVerb(to status.State, reason string) string {
+	switch to {
+	case status.Down:
+		switch {
+		case strings.HasPrefix(reason, "push: avisó una falla"):
+			return "falló" // el script corrió y dijo que salió mal
+		case strings.HasPrefix(reason, "check "), strings.HasPrefix(reason, "push:"):
+			return "dejó de responder"
 		}
-		fmt.Fprintf(&b, " · 💬 %s", telegram.Escape(reason))
+		return "se cayó"
+	case status.Up:
+		return "volvió a funcionar"
+	case status.Degraded:
+		return "volvió, con problemas"
+	case status.Stopped:
+		return "quedó detenido"
+	}
+	return "cambió de estado"
+}
+
+// clipReason corta un motivo a maxReason caracteres.
+func clipReason(reason string) string {
+	if utf8.RuneCountInString(reason) > maxReason {
+		return string([]rune(reason)[:maxReason-1]) + "…"
+	}
+	return reason
+}
+
+// alertFooter escribe la hora, el motivo y el link de un aviso.
+func alertFooter(b *strings.Builder, at time.Time, reason, link string) {
+	fmt.Fprintf(b, "\n🕗 %s", at.Format("15:04"))
+	if reason != "" {
+		fmt.Fprintf(b, " · 💬 %s", telegram.Escape(clipReason(reason)))
 	}
 	if link != "" {
-		fmt.Fprintf(&b, "\n🔗 <a href=\"%s\">Ver en Maestro</a>", telegram.Escape(link))
+		fmt.Fprintf(b, "\n🔗 <a href=\"%s\">Ver en Maestro</a>", telegram.Escape(link))
 	} else {
 		b.WriteString("\n<i>Maestro</i>")
 	}
+}
+
+// alarmText arma el aviso de una alarma crítica o de su resolución.
+func alarmText(a store.Alarm, resolved bool, loc *time.Location, link string) string {
+	var b strings.Builder
+	title := "<b>" + telegram.Escape(a.Title) + "</b>"
+	at, detail := a.Changed, a.Detail
+	if resolved {
+		fmt.Fprintf(&b, "✅ %s: resuelta", title)
+		detail = ""
+	} else {
+		fmt.Fprintf(&b, "🔴 %s", title)
+	}
+	alertFooter(&b, at.In(loc), detail, link)
 	return b.String()
 }
 
@@ -125,6 +167,9 @@ type alertPrefs interface {
 type alertNote struct {
 	svc catalog.Service
 	ev  store.StateEvent
+	// text es el aviso ya armado de una alarma, que no depende de los
+	// interruptores de ningún servicio; vacío en un cambio de estado.
+	text string
 }
 
 // alertQueue es cuántos cambios pueden esperar a salir. Uno que no entra
@@ -180,6 +225,22 @@ func (a *alerter) Notify(svc catalog.Service, ev store.StateEvent) {
 	case a.queue <- alertNote{svc: svc, ev: ev}:
 	default:
 		a.logger.Error("aviso perdido: la cola está llena", "service", svc.ID, "to", ev.To)
+	}
+}
+
+// NotifyAlarm recibe una alarma crítica o su resolución. No bloquea, como
+// Notify. El ID del servicio del aviso es la clave de la alarma: solo se usa
+// en los logs.
+func (a *alerter) NotifyAlarm(al store.Alarm, resolved bool) {
+	link := ""
+	if a.publicURL != "" {
+		link = a.publicURL + alarmHref(al.Host)
+	}
+	note := alertNote{svc: catalog.Service{ID: al.Key}, ev: store.StateEvent{To: "alarma"}, text: alarmText(al, resolved, a.loc, link)}
+	select {
+	case a.queue <- note:
+	default:
+		a.logger.Error("aviso perdido: la cola está llena", "alarm", al.Key)
 	}
 }
 
@@ -277,6 +338,9 @@ func (a *alerter) sendOutbox(ctx context.Context, ob outboxStore, wake <-chan st
 // compose decide si el cambio avisa (con lo de la interfaz de ahora) y
 // arma el texto.
 func (a *alerter) compose(ctx context.Context, n alertNote) (string, bool) {
+	if n.text != "" {
+		return n.text, true
+	}
 	key := serviceKey(n.svc.ID)
 	ui, err := a.prefs.Alerts(ctx)
 	if err != nil {

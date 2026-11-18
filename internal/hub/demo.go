@@ -133,6 +133,9 @@ func newDemoHandler(logger *slog.Logger, ic *icons.Resolver) (http.Handler, erro
 			FoundPending: len(demoFound) - 1, Updated: time.Now(),
 		}))
 	})
+	mux.HandleFunc("GET /api/notifications", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, muestraNotifs())
+	})
 	mux.HandleFunc("GET /discovered", func(w http.ResponseWriter, r *http.Request) {
 		found := foundRows(demoFound, map[string]bool{demoFound[4].Key(): true})
 		decorateFound(ic, found, nil)

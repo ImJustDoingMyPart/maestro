@@ -57,11 +57,16 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 		return fmt.Errorf("monitor: %w", err)
 	}
 	go mon.Run(ctx)
+	alarms, err := newAlarmEngine(ctx, st, logger)
+	if err != nil {
+		return fmt.Errorf("alarmas: %w", err)
+	}
 	if t := cfg.Telegram; t != nil {
 		// La hora de los avisos va en la zona del proceso: TZ en el
 		// compose (el contenedor corre en UTC si no).
 		al := newAlerter(telegram.New(t.Token, t.API), t.Chats(), cfg.PublicURL, st, time.Local, logger)
 		mon.notify = al.Notify
+		alarms.notify = al.NotifyAlarm
 		go al.Run(ctx)
 		logger.Info("avisos a Telegram", "chats", len(t.Chats()), "zona", time.Local.String())
 	} else {
@@ -75,6 +80,7 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 	poller.onPoll = func(snap Snapshot) {
 		mon.Update(snap)
 		rec.Record(snap)
+		alarms.Observe(snap)
 	}
 	if ui, err := externalServices(ctx, st); err != nil {
 		return fmt.Errorf("servicios externos: %w", err)
@@ -93,7 +99,7 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 	ic := icons.New(filepath.Join(filepath.Dir(opts.DBPath), "icons"), logger)
 	go ic.Run(ctx)
 
-	h, err := newHandler(poller, poller, poller, mon, st, auth.NewSessions(st, !opts.Dev, logger), cfg.APIToken, logger, withIcons(ic))
+	h, err := newHandler(poller, poller, poller, mon, st, auth.NewSessions(st, !opts.Dev, logger), cfg.APIToken, logger, withIcons(ic), withAlarms(alarms))
 	if err != nil {
 		return err
 	}
@@ -164,6 +170,8 @@ type server struct {
 	pages    pages
 	icons    *icons.Resolver // nil: sin logos (tests)
 	logins   *failLimiter    // intentos fallidos de login por IP
+	alarms   *alarmEngine    // nil: sin alarmas (tests)
+	notif    notifStore      // nil si la base no guarda notificaciones (tests con prefs falsas)
 	logger   *slog.Logger
 }
 
@@ -180,6 +188,11 @@ type handlerOption func(*server)
 // withIcons sirve /icons/ y pone los logos de los servicios.
 func withIcons(r *icons.Resolver) handlerOption {
 	return func(s *server) { s.icons = r }
+}
+
+// withAlarms le da a la campanita las alarmas activas.
+func withAlarms(e *alarmEngine) handlerOption {
+	return func(s *server) { s.alarms = e }
 }
 
 func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon monitorView, prefs prefStore, sessions *auth.Sessions, apiToken string, logger *slog.Logger, opts ...handlerOption) (http.Handler, error) {
@@ -199,6 +212,9 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	}
 	if m, ok := prefs.(metricsStore); ok {
 		s.metrics = m
+	}
+	if n, ok := prefs.(notifStore); ok {
+		s.notif = n
 	}
 	if f, ok := poller.(interface{ FileKeys() map[string]bool }); ok {
 		s.fileKeys = f.FileKeys()
@@ -224,6 +240,8 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	// Portada nueva (Svelte, rama de prueba) y la de antes, para comparar.
 	private.HandleFunc("GET /{$}", s.portadaPage)
 	private.HandleFunc("GET /api/portada", s.portadaAPI)
+	private.HandleFunc("GET /api/notifications", s.notificationsAPI)
+	private.HandleFunc("POST /notifications/seen", s.notificationsSeen)
 	private.HandleFunc("GET /hardware", s.hardwarePage)
 	private.HandleFunc("POST /hardware/order", s.hwOrder)
 	private.HandleFunc("POST /hardware/hidden", s.hwHidden)
