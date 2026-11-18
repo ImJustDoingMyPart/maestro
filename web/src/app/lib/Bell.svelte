@@ -4,7 +4,7 @@
   es un estado); la insignia cuenta lo que no se leyó.
 -->
 <script>
-  let { unread = 0, level = "", nav = false, onclick } = $props();
+  let { unread = 0, level = "", nav = false, open = false, onclick } = $props();
 
   const icon = $derived(level ? "notifications_active" : "notifications");
   const count = $derived(unread > 99 ? "99+" : unread);
@@ -21,11 +21,12 @@
     href="#notificaciones"
     role="button"
     aria-label={label}
+    aria-expanded={open}
     onclick={(e) => {
       e.preventDefault();
       onclick?.();
     }}><i>{icon}</i>{@render badge()}<span>Avisos</span></a
   >
 {:else}
-  <button type="button" class="icon-btn bell {level}" title={label} aria-label={label} {onclick}><i>{icon}</i>{@render badge()}</button>
+  <button type="button" class="icon-btn bell {level}" class:open title={label} aria-label={label} aria-expanded={open} {onclick}><i>{icon}</i>{@render badge()}</button>
 {/if}

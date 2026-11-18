@@ -1,6 +1,6 @@
 <!--
-  Lista de notificaciones: filas de la familia de siempre, con el ícono en
-  el color de su estado. La fila sin leer va resaltada.
+  Lista de notificaciones: filas de la familia de siempre, compactas, con
+  el ícono en el color de su estado. La fila sin leer va resaltada.
 -->
 <script>
   import { dateTime } from "./format.js";
@@ -11,6 +11,7 @@
 {#snippet text(n)}
   <span class="row-title"><span>{n.title}</span></span>
   {#if n.detail}<span class="row-sub">{n.detail}</span>{/if}
+  <time class="notif-time" datetime={n.at}>{dateTime(n.at)}</time>
 {/snippet}
 
 <ul class="rows notif-list">
@@ -22,7 +23,6 @@
       {:else}
         <div class="row-main">{@render text(n)}</div>
       {/if}
-      <time class="notif-time" datetime={n.at}>{dateTime(n.at)}</time>
     </li>
   {/each}
 </ul>

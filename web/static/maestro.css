@@ -689,7 +689,8 @@ header.page-head {
   min-inline-size: 1rem;
   line-height: 1rem;
 }
-.svc-card.open [data-stack-toggle] {
+.svc-card.open [data-stack-toggle],
+.bell.open {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
 }
@@ -849,12 +850,16 @@ body.light .svc-icon img.mono { filter: none; }
   inset-block-start: calc(100% + var(--sp-1));
   min-inline-size: 13rem;
   padding-block: var(--sp-2);
-  border-radius: var(--r-l);
-  background: var(--surface-container-high);
-  box-shadow: var(--elevate2);
   display: flex;
   flex-direction: column;
   cursor: default;
+}
+/* Lo que flota sobre la página: el menú y el panel de notificaciones. */
+.card-menu-list,
+.notif-panel {
+  border-radius: var(--r-l);
+  background: var(--surface-container-high);
+  box-shadow: var(--elevate2);
 }
 /* Beer separa con margen un form que sigue a otro elemento: su selector
    gana por especificidad, de ahí el !important. */
@@ -2170,7 +2175,7 @@ dialog.modal::backdrop {
 
    La campanita es un .icon-btn (o un lugar más de la barra de abajo) con la
    insignia de siempre; con una alarma activa toma el color de su estado.
-   La lista son filas (.rows) dentro de un diálogo. */
+   Su panel se despliega desde ella, como el menú de tres puntos. */
 .bell:is(.down, .degraded),
 .nav-bell:is(.down, .degraded) > i {
   color: var(--state);
@@ -2185,37 +2190,105 @@ dialog.modal::backdrop {
   margin-inline-start: var(--sp-1);
   line-height: 1rem;
 }
-.notif-dialog {
-  inline-size: min(100%, 40rem);
+.bell-menu {
+  position: relative;
+  flex: none;
 }
-.notif-body > .section-title:first-child {
-  margin-block-start: 0;
+.notif-pop {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + var(--sp-1));
+  inset-inline-end: 0;
+  transform-origin: top right;
+  outline: 0;
 }
-/* En el diálogo la lista no es otra caja: va sobre su fondo. */
-.notif-dialog .notif-list {
+/* En el celular sale de la barra de abajo, a lo ancho de la pantalla. Va
+   colgado de body: dentro de la barra heredaría la forma que Beer CSS les
+   da a sus hijos. */
+.notif-pop.nav {
+  position: fixed;
+  inset-block: auto calc(var(--bottom, 0px) + 4.5rem + var(--sp-1));
+  inset-inline: var(--sp-2);
+  transform-origin: bottom right;
+}
+.notif-pop.nav .notif-panel {
+  inline-size: auto;
+  max-block-size: min(28rem, calc(100dvh - 7rem));
+}
+.notif-panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  inline-size: min(22rem, calc(100vw - 2rem));
+  max-block-size: min(28rem, calc(100dvh - 6rem));
+  overflow: hidden;
+}
+.notif-head {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4) var(--sp-1);
+  font: var(--type-title-m);
+  color: var(--on-surface);
+}
+.notif-scroll {
+  min-block-size: 0;
+  overflow-y: auto;
+  padding-block-end: var(--sp-2);
+}
+.notif-section {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-4) var(--sp-1);
+  font: var(--type-label-m);
+  color: var(--on-surface-variant);
+}
+.notif-note {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-4);
+}
+.notif-panel .empty-state {
+  margin: 0;
+  padding: var(--sp-6) var(--sp-4);
+  background: transparent;
+  box-shadow: none;
+}
+/* Dentro del panel la lista no es otra caja: va sobre su fondo. */
+.rows.notif-list {
   background: transparent;
   border-radius: 0;
+  box-shadow: none;
 }
-.notif-list .row-item {
+.rows.notif-list > .row-item {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
   gap: var(--sp-3);
-  padding-inline: var(--sp-2);
+  min-block-size: 0;
+  padding: var(--sp-2) var(--sp-4);
 }
-.notif-list .row-item.unread {
+.rows.notif-list > .row-item + .row-item {
+  border-block-start: 0;
+}
+.rows.notif-list > .row-item.unread {
   background: color-mix(in srgb, var(--primary) var(--a-tint), transparent);
+}
+.rows.notif-list .svc-icon {
+  inline-size: 2rem;
+  block-size: 2rem;
+}
+.rows.notif-list .svc-icon > i {
+  font-size: var(--icon-m);
+  color: var(--state, var(--outline));
+}
+.notif-list .row-title {
+  font: var(--type-label-l);
 }
 /* El título y el detalle se leen enteros, también en el celular. */
 .notif-list .row-title > span:last-child,
 .notif-list .row-sub {
   white-space: normal;
 }
-.notif-icon > i {
-  color: var(--state, var(--outline));
-}
 .notif-time {
   font: var(--type-caption);
   color: var(--on-surface-variant);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* ---------- Muestrario (/muestrario) ---------- */
@@ -2321,6 +2394,9 @@ dialog.modal::backdrop {
   align-items: center;
   gap: var(--sp-2);
   margin-block-end: var(--sp-3);
+}
+.mu-row.mu-top {
+  align-items: flex-start;
 }
 .mu-meters > * {
   flex: 1 1 10rem;

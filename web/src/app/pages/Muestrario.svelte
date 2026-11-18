@@ -11,7 +11,7 @@
   import StatePill from "../lib/StatePill.svelte";
   import Ranges from "../lib/Ranges.svelte";
   import Bell from "../lib/Bell.svelte";
-  import NotifList from "../lib/NotifList.svelte";
+  import NotifPanel from "../lib/NotifPanel.svelte";
   import { stateLabel } from "../lib/states.js";
   import { time } from "../lib/format.js";
 
@@ -193,8 +193,10 @@
     <Bell unread={120} level="down" />
     <Bell level="down" />
   </div>
-  <NotifList items={m.Notifs.active} />
-  <NotifList items={m.Notifs.items} />
+  <div class="mu-row mu-top">
+    <NotifPanel data={m.Notifs} />
+    <NotifPanel data={{ active: [], items: [] }} />
+  </div>
 
   <h2 class="section-title">Vacío</h2>
   <article class="empty-state">
