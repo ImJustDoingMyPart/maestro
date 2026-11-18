@@ -10,7 +10,7 @@
   import { onMount } from "svelte";
   import { scale } from "svelte/transition";
   import { getJSON, post } from "./api.js";
-  import { dur, ease } from "./motion.js";
+  import { popIn, popOut } from "./motion.js";
   import Bell from "./Bell.svelte";
   import NotifPanel from "./NotifPanel.svelte";
 
@@ -100,8 +100,8 @@
       role="dialog"
       aria-label="Notificaciones"
       tabindex="-1"
-      in:scale={{ start: 0.92, opacity: 0, duration: dur("--dur-m"), easing: ease }}
-      out:scale={{ start: 0.96, opacity: 0, duration: dur("--dur-s"), easing: ease }}
+      in:scale={popIn()}
+      out:scale={popOut()}
     >
       <NotifPanel {data} {failed} onpick={close} />
     </div>

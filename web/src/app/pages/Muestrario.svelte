@@ -11,6 +11,7 @@
   import StatePill from "../lib/StatePill.svelte";
   import Ranges from "../lib/Ranges.svelte";
   import Bell from "../lib/Bell.svelte";
+  import Menu from "../lib/Menu.svelte";
   import NotifPanel from "../lib/NotifPanel.svelte";
   import { stateLabel } from "../lib/states.js";
   import { time } from "../lib/format.js";
@@ -25,6 +26,7 @@
   }
 
   const none = () => ({ duration: 0 });
+  let menuOpen = $state(true);
   let open = $state([]);
   const toggle = (k) => (open = open.includes(k) ? open.filter((x) => x !== k) : [...open, k]);
 
@@ -194,6 +196,12 @@
     <Bell level="down" />
   </div>
   <div class="mu-row mu-top">
+    <Menu open={menuOpen} ontoggle={() => (menuOpen = !menuOpen)} label="ejemplo">
+      <button type="button"><i>edit</i><span>Cambiar nombre</span></button>
+      <button type="button"><i>imagesmode</i><span>Cambiar ícono</span></button>
+      <button type="button" disabled><i>drive_file_move</i><span>Mover a grupo</span></button>
+      <button type="button"><i>visibility_off</i><span>Ocultar</span></button>
+    </Menu>
     <NotifPanel data={m.Notifs} />
     <NotifPanel data={{ active: [], items: [] }} />
   </div>

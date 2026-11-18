@@ -5,7 +5,7 @@
 -->
 <script>
   import { scale } from "svelte/transition";
-  import { dur, ease } from "./motion.js";
+  import { popIn, popOut } from "./motion.js";
 
   let { open, ontoggle, label, small = false, children } = $props();
 </script>
@@ -24,11 +24,7 @@
     }}><i>more_vert</i></button
   >
   {#if open}
-    <div
-      class="card-menu-list"
-      in:scale={{ start: 0.92, opacity: 0, duration: dur("--dur-m"), easing: ease }}
-      out:scale={{ start: 0.96, opacity: 0, duration: dur("--dur-s"), easing: ease }}
-    >
+    <div class="card-menu-list" in:scale={popIn()} out:scale={popOut()}>
       {@render children()}
     </div>
   {/if}

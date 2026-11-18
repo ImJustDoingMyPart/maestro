@@ -141,7 +141,7 @@ main.responsive {
    (:not(.grid, nav, .row) > :not(progress.max) + :is(…)). En los
    componentes propios el espacio lo da el gap del contenedor: ese margen
    desalinea (el pie de una tarjeta, el segundo gráfico de una fila). */
-:is(.topbar, .svc-card, .svc-foot, .svc-head, .cards, .card-slot, .groups, .group, .group-head, .page-head, .summary, .hw-sections, .hw-section, .hw-tiles, .hw-charts, .hw-cards, .hw-tile, .chart, .chart-head, .hw-host, .hw-host-head, .hw-table, .card-menu-list, .member-row, .mu-grid, .mu-box, .mu-row, .mu-radii, .mu-icons, .login, .login-card, .login-form) > :not(.stack-members) {
+:is(.topbar, .svc-card, .svc-foot, .svc-head, .cards, .card-slot, .groups, .group, .group-head, .page-head, .summary, .hw-sections, .hw-section, .hw-tiles, .hw-charts, .hw-cards, .hw-tile, .chart, .chart-head, .hw-host, .hw-host-head, .hw-table, .card-menu-list, .notif-scroll, .notif-list, .member-row, .mu-grid, .mu-box, .mu-row, .mu-radii, .mu-icons, .login, .login-card, .login-form) > :not(.stack-members) {
   margin-block-start: 0 !important;
 }
 /* Los servicios de un stack quedan afuera del !important: la portada de
@@ -318,7 +318,7 @@ article.svc-card.svc-card > ul.stack-members.stack-members.stack-members {
 
 /* Capa de estado de M3: el color del contenido, al 8 % al pasar y al 12 %
    al apretar. Beer deja los ::after sin estilo (all: unset). */
-:is(.btn, .icon-btn, .topnav-item, .stat.link, .card-menu-list > *, .card-menu-list > form > button, .banner[href])::after {
+:is(.btn, .icon-btn, .topnav-item, .stat.link, .card-menu-list > *, .card-menu-list > form > button, a.notif-item, .banner[href])::after {
   content: "";
   display: block;
   position: absolute;
@@ -329,10 +329,10 @@ article.svc-card.svc-card > ul.stack-members.stack-members.stack-members {
   pointer-events: none;
   transition: opacity var(--dur-s) var(--ease);
 }
-:is(.btn, .icon-btn:not(.off), .topnav-item, .stat.link, .card-menu-list > *, .card-menu-list > form > button, .banner[href]):is(:hover, [open] > *, .card-menu.open > *)::after {
+:is(.btn, .icon-btn:not(.off), .topnav-item, .stat.link, .card-menu-list > *, .card-menu-list > form > button, a.notif-item, .banner[href]):is(:hover, [open] > *, .card-menu.open > *)::after {
   opacity: var(--a-hover);
 }
-:is(.btn, .icon-btn:not(.off), .topnav-item, .stat.link, .card-menu-list > *, .card-menu-list > form > button):active::after {
+:is(.btn, .icon-btn:not(.off), .topnav-item, .stat.link, .card-menu-list > *, .card-menu-list > form > button, a.notif-item):active::after {
   opacity: var(--a-press);
 }
 :is(.btn, .icon-btn):disabled::after {
@@ -844,17 +844,22 @@ body.light .svc-icon img.mono { filter: none; }
 .card-menu > summary::-webkit-details-marker {
   display: none;
 }
-.card-menu-list {
+/* Lo que flota sobre la página, el menú y las notificaciones, comparte
+   lugar, caja e ítems: las notificaciones son ítems con más texto. */
+.card-menu-list,
+.notif-pop {
   position: absolute;
   inset-inline-end: 0;
   inset-block-start: calc(100% + var(--sp-1));
+  transform-origin: top right;
+}
+.card-menu-list {
   min-inline-size: 13rem;
   padding-block: var(--sp-2);
   display: flex;
   flex-direction: column;
   cursor: default;
 }
-/* Lo que flota sobre la página: el menú y el panel de notificaciones. */
 .card-menu-list,
 .notif-panel {
   border-radius: var(--r-l);
@@ -868,7 +873,8 @@ body.light .svc-icon img.mono { filter: none; }
 }
 .card-menu-list > button,
 .card-menu-list > a,
-.card-menu-list > form > button {
+.card-menu-list > form > button,
+.notif-item {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -890,7 +896,8 @@ body.light .svc-icon img.mono { filter: none; }
   cursor: pointer;
   box-shadow: none;
 }
-.card-menu-list i {
+.card-menu-list i,
+.notif-item > i {
   font-size: var(--icon-m);
   inline-size: 1em;
   block-size: 1em;
@@ -2195,11 +2202,7 @@ dialog.modal::backdrop {
   flex: none;
 }
 .notif-pop {
-  position: absolute;
   z-index: 30;
-  inset-block-start: calc(100% + var(--sp-1));
-  inset-inline-end: 0;
-  transform-origin: top right;
   outline: 0;
 }
 /* En el celular sale de la barra de abajo, a lo ancho de la pantalla. Va
@@ -2223,26 +2226,20 @@ dialog.modal::backdrop {
   max-block-size: min(28rem, calc(100dvh - 6rem));
   overflow: hidden;
 }
-.notif-head {
-  margin: 0;
-  padding: var(--sp-3) var(--sp-4) var(--sp-1);
-  font: var(--type-title-m);
-  color: var(--on-surface);
-}
 .notif-scroll {
   min-block-size: 0;
   overflow-y: auto;
-  padding-block-end: var(--sp-2);
+  padding-block: var(--sp-2);
 }
-.notif-section {
-  margin: 0;
-  padding: var(--sp-2) var(--sp-4) var(--sp-1);
-  font: var(--type-label-m);
-  color: var(--on-surface-variant);
-}
+/* Rótulos y aviso, alineados con los íconos de los ítems. */
+.notif-section,
 .notif-note {
   margin: 0;
-  padding: var(--sp-1) var(--sp-4);
+  padding: var(--sp-2) var(--sp-4) var(--sp-1) var(--sp-3);
+}
+.notif-section {
+  font: var(--type-label-m);
+  color: var(--on-surface-variant);
 }
 .notif-panel .empty-state {
   margin: 0;
@@ -2250,45 +2247,55 @@ dialog.modal::backdrop {
   background: transparent;
   box-shadow: none;
 }
-/* Dentro del panel la lista no es otra caja: va sobre su fondo. */
-.rows.notif-list {
-  background: transparent;
-  border-radius: 0;
-  box-shadow: none;
+.notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
-.rows.notif-list > .row-item {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--sp-3);
-  min-block-size: 0;
-  padding: var(--sp-2) var(--sp-4);
+.notif-list > li {
+  margin: 0;
 }
-.rows.notif-list > .row-item + .row-item {
-  border-block-start: 0;
+/* Lo propio del ítem de notificación: crece con su texto, y el ícono y el
+   punto quedan a la altura de la primera línea. */
+.notif-item {
+  align-items: flex-start;
+  block-size: auto;
+  min-block-size: 3rem;
+  padding-block: var(--sp-2);
 }
-.rows.notif-list > .row-item.unread {
-  background: color-mix(in srgb, var(--primary) var(--a-tint), transparent);
+div.notif-item {
+  cursor: default;
 }
-.rows.notif-list .svc-icon {
-  inline-size: 2rem;
-  block-size: 2rem;
+.notif-item > i {
+  flex: none;
+  color: var(--state, var(--on-surface-variant));
 }
-.rows.notif-list .svc-icon > i {
-  font-size: var(--icon-m);
-  color: var(--state, var(--outline));
+.notif-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
 }
-.notif-list .row-title {
-  font: var(--type-label-l);
+.notif-item.unread .notif-title {
+  font-weight: 500;
 }
-/* El título y el detalle se leen enteros, también en el celular. */
-.notif-list .row-title > span:last-child,
-.notif-list .row-sub {
-  white-space: normal;
+.notif-detail {
+  font: var(--type-body-s);
+  color: var(--on-surface-variant);
 }
 .notif-time {
   font: var(--type-caption);
   color: var(--on-surface-variant);
   font-variant-numeric: tabular-nums;
+}
+.notif-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: var(--icon-m);
+}
+.notif-mark > .dot {
+  --state: var(--primary);
 }
 
 /* ---------- Muestrario (/muestrario) ---------- */
@@ -2397,6 +2404,16 @@ dialog.modal::backdrop {
 }
 .mu-row.mu-top {
   align-items: flex-start;
+}
+/* El menú abierto ocupa su lugar, para verlo al lado del panel. */
+.mu-top .card-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-1);
+}
+.mu-top .card-menu-list {
+  position: static;
 }
 .mu-meters > * {
   flex: 1 1 10rem;

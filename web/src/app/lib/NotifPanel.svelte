@@ -12,7 +12,6 @@
 </script>
 
 <div class="notif-panel">
-  <h2 class="notif-head">Notificaciones</h2>
   <div class="notif-scroll">
     {#if failed}<p class="reason down notif-note">No se pudieron actualizar.</p>{/if}
     {#if empty}

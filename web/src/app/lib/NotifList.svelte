@@ -1,6 +1,7 @@
 <!--
-  Lista de notificaciones: filas de la familia de siempre, compactas, con
-  el ícono en el color de su estado. La fila sin leer va resaltada.
+  Lista de notificaciones: cada una es un ítem del menú de tres puntos con
+  más texto debajo. El ícono lleva el color de su estado y lo que no se leyó,
+  el título más marcado y un punto.
 -->
 <script>
   import { dateTime } from "./format.js";
@@ -8,20 +9,25 @@
   let { items, onpick } = $props();
 </script>
 
-{#snippet text(n)}
-  <span class="row-title"><span>{n.title}</span></span>
-  {#if n.detail}<span class="row-sub">{n.detail}</span>{/if}
-  <time class="notif-time" datetime={n.at}>{dateTime(n.at)}</time>
+{#snippet item(n)}
+  <i class={n.level}>{n.icon}</i>
+  <span class="notif-text">
+    <span class="notif-title">{n.title}</span>
+    {#if n.detail}<span class="notif-detail">{n.detail}</span>{/if}
+    <time class="notif-time" datetime={n.at}>{dateTime(n.at)}</time>
+  </span>
+  {#if n.unread}
+    <span class="notif-mark"><span class="dot" role="img" aria-label="Sin leer" title="Sin leer"></span></span>
+  {/if}
 {/snippet}
 
-<ul class="rows notif-list">
+<ul class="notif-list">
   {#each items as n (n.id)}
-    <li class="row-item" class:unread={n.unread}>
-      <span class="svc-icon notif-icon {n.level}"><i>{n.icon}</i></span>
+    <li>
       {#if n.href}
-        <a class="row-main" href={n.href} onclick={onpick}>{@render text(n)}</a>
+        <a class="notif-item" class:unread={n.unread} href={n.href} onclick={onpick}>{@render item(n)}</a>
       {:else}
-        <div class="row-main">{@render text(n)}</div>
+        <div class="notif-item" class:unread={n.unread}>{@render item(n)}</div>
       {/if}
     </li>
   {/each}

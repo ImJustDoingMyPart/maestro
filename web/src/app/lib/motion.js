@@ -57,6 +57,11 @@ export function ease(p) {
   return cached(p);
 }
 
+// popIn y popOut son la entrada y la salida (con scale) de lo que se
+// despliega desde un botón: el menú de tres puntos y las notificaciones.
+export const popIn = () => ({ start: 0.92, opacity: 0, duration: dur("--dur-m"), easing: ease });
+export const popOut = () => ({ start: 0.96, opacity: 0, duration: dur("--dur-s"), easing: ease });
+
 // fold despliega o pliega una caja con su alto, como slide de Svelte, pero
 // también se lleva el espacio que la separa de la anterior (el gap del
 // padre): sin eso, al terminar de plegarse quedaba ese hueco y la tarjeta
