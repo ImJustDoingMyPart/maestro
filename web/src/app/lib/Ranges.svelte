@@ -1,6 +1,7 @@
 <!-- Selector de rango de los gráficos: vale para todos los de la página. -->
 <script>
   import { onMount } from "svelte";
+  import Segmented from "./Segmented.svelte";
 
   const ranges = [
     ["1h", "1 h"],
@@ -29,8 +30,4 @@
   });
 </script>
 
-<nav class="segmented chart-ranges" role="group" aria-label="Rango de los gráficos">
-  {#each ranges as [r, label, title]}
-    <button type="button" class:active={current === r} aria-pressed={current === r} {title} onclick={() => charts?.setRange(r)}>{label}</button>
-  {/each}
-</nav>
+<Segmented options={ranges} value={current} label="Rango de los gráficos" onchange={(r) => charts?.setRange(r)} />

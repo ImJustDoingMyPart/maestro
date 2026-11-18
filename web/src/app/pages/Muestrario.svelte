@@ -13,6 +13,9 @@
   import Bell from "../lib/Bell.svelte";
   import Menu from "../lib/Menu.svelte";
   import NotifPanel from "../lib/NotifPanel.svelte";
+  import ServiceShell from "../lib/ServiceShell.svelte";
+  import CheckList from "../lib/CheckList.svelte";
+  import Segmented from "../lib/Segmented.svelte";
   import { stateLabel } from "../lib/states.js";
   import { time } from "../lib/format.js";
 
@@ -24,6 +27,18 @@
     mode = v;
     if (typeof ui === "function") ui("mode", v);
   }
+
+  // La página de un servicio: pestaña, nivel y archivo de ejemplo.
+  let svcTab = $state("activity");
+  let level = $state("all");
+  let file = $state("compose");
+  const levels = [["all", "Todo"], ["warn", "Avisos"], ["error", "Errores"]];
+  const files = [["compose", "compose.yml"], ["env", ".env"]];
+  const logLines = [["", "21:04:58", "GET /health 200 3 ms"], ["lvl-warn", "21:05:00", "transcoding queue is full"], ["lvl-error", "21:05:02", "database is locked"], ["", "21:05:04", "GET /health 200 2 ms"]];
+  const pick = (id, e) => {
+    e.preventDefault();
+    svcTab = id;
+  };
 
   const none = () => ({ duration: 0 });
   let menuOpen = $state(true);
@@ -39,11 +54,7 @@
 <header class="page-head">
   <h1 class="page-title">Muestrario</h1>
   <div class="page-actions">
-    <nav class="segmented mu-modes" role="group" aria-label="Tema">
-      {#each [["auto", "Sistema"], ["light", "Claro"], ["dark", "Oscuro"]] as [v, label]}
-        <button type="button" class:active={mode === v} onclick={() => setMode(v)}>{label}</button>
-      {/each}
-    </nav>
+    <div class="mu-modes"><Segmented options={[["auto", "Sistema"], ["light", "Claro"], ["dark", "Oscuro"]]} value={mode} label="Tema" onchange={setMode} /></div>
   </div>
 </header>
 <p class="page-lead">Cada pieza de la interfaz, por familia, con los mismos componentes que las páginas. Lo que se vive como el mismo tipo de cosa tiene que verse igual; las medidas salen de la escala de <code>maestro.css</code>.</p>
@@ -186,6 +197,49 @@
       </li>
     {/each}
   </ul>
+
+  <h2 class="section-title">Página de un servicio</h2>
+  <ServiceShell svc={m.Service} tab={svcTab} back="/muestrario" ontab={pick}>
+    <div class="tab-panel">
+      {#if svcTab === "activity"}
+        <CheckList checks={m.Service.Checks} />
+        <div class="tab-toolbar">
+          <div class="field small prefix round border no-margin log-search"><i>search</i><input type="search" placeholder="Buscar" aria-label="Buscar" /></div>
+          <Segmented fit options={levels} value={level} label="Nivel" onchange={(v) => (level = v)} />
+          <span class="chip no-border surface-container"><span class="dot up"></span><span>En vivo</span></span>
+        </div>
+        <div class="tab-surface mu-surface">
+          {#each logLines as [cls, at, text]}<div class="log-line {cls}"><span class="log-time">{at}</span><span class="log-text">{text}</span></div>{/each}
+        </div>
+      {:else if svcTab === "metrics"}
+        <div class="tab-toolbar"><Ranges /></div>
+        <div class="hw-charts">
+          {#each ["CPU", "Memoria"] as t}
+            <article class="chart"><div class="chart-head"><h3 class="chart-title">{t}</h3></div><div class="mu-plot"></div></article>
+          {/each}
+        </div>
+      {:else}
+        <div class="tab-toolbar">
+          <Segmented fit options={files} value={file} label="Archivo" onchange={(v) => (file = v)} />
+          <div class="tab-toolbar-end">
+            <button type="button" class="btn filled"><i>play_arrow</i><span>Up</span></button>
+            <button type="button" class="btn tonal"><i>restart_alt</i><span>Restart</span></button>
+            <button type="button" class="btn tonal"><i>download</i><span>Pull</span></button>
+            <button type="button" class="btn danger"><i>stop</i><span>Down</span></button>
+          </div>
+        </div>
+        <div class="tab-surface mu-surface"><pre>{file === "compose" ? "services:\n  jellyfin:\n    image: jellyfin/jellyfin:10.11" : "TZ=America/Montevideo"}</pre></div>
+        <div class="tab-surface-foot">
+          <span class="small-text secondary-text">/home/anon/docker/media/{file === "compose" ? "compose.yml" : ".env"} · Sin problemas</span>
+          <button type="button" class="btn text" disabled><i>undo</i><span>Descartar</span></button>
+          <button type="button" class="btn filled" disabled><i>save</i><span>Guardar</span></button>
+        </div>
+      {/if}
+    </div>
+  </ServiceShell>
+
+  <h2 class="section-title">Página de un stack de varios servicios</h2>
+  <ServiceShell svc={m.Stack} tab="compose" back="/muestrario" ontab={(_, e) => e.preventDefault()} />
 
   <h2 class="section-title">Notificaciones</h2>
   <div class="mu-row">

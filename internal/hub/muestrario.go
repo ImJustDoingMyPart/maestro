@@ -24,6 +24,53 @@ type muestra struct {
 	States []State
 	Rows   []hiddenRow
 	Notifs apiNotifications
+	// Service y Stack son el marco de la página de un servicio y de un stack.
+	Service serviceDetail
+	Stack   serviceDetail
+}
+
+// muestraService son los dos marcos de ejemplo. El servicio está degradado
+// para que se vean todas las piezas.
+func muestraService(ic *icons.Resolver) (svc, stack serviceDetail) {
+	at := time.Date(2026, 11, 13, 21, 5, 0, 0, time.UTC)
+	var bars []bar
+	for i := range historyBars {
+		class := "up"
+		switch i {
+		case 31:
+			class = "partial"
+		case 32:
+			class = "down"
+		}
+		from := at.Add(time.Duration(i-historyBars) * 30 * time.Minute)
+		bars = append(bars, bar{Class: class, From: from, To: from.Add(30 * time.Minute), Summary: "60 bien"})
+	}
+	const here = "/muestrario"
+	svc = serviceDetail{
+		ID: "muestra", Name: "Jellyfin", Description: "Películas y series", Icon: "deployed_code",
+		URL: "https://jellyfin.example", State: StateDegraded, Reasons: []string{"check http: timeout después de 10 s"},
+		Source: "compose · media", Host: "vm", ReportURL: "/api/services/muestra/report",
+		PageURL: here, MetricsURL: here, StackURL: here,
+		Containers: []containerRow{{Name: "jellyfin", Image: "jellyfin/jellyfin:10.11", State: "running", Health: "healthy"}},
+		Checks: []checkPanel{{
+			Kind: "HTTP", Target: "http://jellyfin:8096/health", State: StateDegraded, Last: "timeout", LastAt: at,
+			Latency: "10 s", Uptime: "98,9 %", Bars: bars,
+		}},
+	}
+	stack = serviceDetail{
+		ID: "stack:vm/immich", Name: "Immich", Description: "Fotos · 3 servicios", Icon: "stacks", State: StateUp,
+		Source: "compose · immich", Host: "vm", StackURL: here,
+		Members: []memberChip{
+			{Name: "immich-server", Href: here, State: StateUp},
+			{Name: "postgres", Href: here, State: StateUp},
+			{Name: "redis", Href: here, State: StateUp},
+		},
+	}
+	if ic != nil {
+		svc.Logo, svc.Icon = logoFor(ic, iconHint{hints: []string{"jellyfin"}}, svc.Icon)
+		stack.Logo, stack.Icon = logoFor(ic, iconHint{hints: []string{"immich"}}, stack.Icon)
+	}
+	return svc, stack
 }
 
 // muestraNotifs son las notificaciones de ejemplo: las del muestrario y las
@@ -75,6 +122,7 @@ func muestraData(ic *icons.Resolver) pageData {
 		},
 		Notifs: muestraNotifs(),
 	}
+	m.Service, m.Stack = muestraService(ic)
 	// Una hora fija para "Actualizado" del encabezado de la portada.
 	updated := time.Date(2026, 11, 13, 21, 5, 48, 0, time.UTC)
 	return pageData{Title: "Muestrario", Muestra: m, Updated: updated}

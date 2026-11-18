@@ -54,7 +54,7 @@
       <span>{c.Name} · {c.State}{c.Health ? " (" + c.Health + ")" : ""}{c.Restarts ? " · " + c.Restarts + " reinicios" : ""}</span>
     </span>
   {/each}
-  {#each svc.Members ?? [] as m (m.Href)}
+  {#each svc.Members ?? [] as m (m.Href + m.Name)}
     <a class="chip no-border surface-container" href={m.Href} title={stateLabel(m.State)}>
       <span class="dot {m.State}"></span><span>{m.Name}</span>
     </a>
