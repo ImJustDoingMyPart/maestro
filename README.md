@@ -161,6 +161,23 @@ Los resultados se guardan 7 días; después quedan resúmenes por hora (cantidad
 
 En la página del servicio, cada check muestra su último resultado, la latencia, el certificado, la disponibilidad de las últimas 24 horas y una barra por media hora. Se refresca cada minuto; el semáforo, los contenedores y los motivos, cada 15 segundos. La disponibilidad de un push es por tiempo: cada llamada cubre su intervalo más la gracia, y cuenta la parte del día que estuvo cubierta. La pestaña Actividad intercala los cambios de estado con las líneas de log; un servicio sin logs (externo) muestra la lista. Las horas se ven en la zona del navegador.
 
+## Notificaciones y alarmas
+
+La campanita de la barra (Avisos, en el celular) junta las alarmas activas y, debajo, lo que pasó en los últimos 30 días: alarmas resueltas y caídas de los servicios que tienen los avisos prendidos. La insignia cuenta lo que no se leyó y abrirla lo marca como leído. Mientras haya una alarma activa, la campana queda en el color de la peor.
+
+Las alarmas salen de las muestras de los agents. Un **aviso** queda en la campanita; una **crítica** además va a Telegram, una vez al abrirse y otra al resolverse.
+
+| Señal | Aviso | Crítica | Se cierra debajo de |
+|---|---|---|---|
+| Temperatura de CPU o placa (el sensor más caliente) | 80 °C, 5 min | 90 °C, 2 min | 75 °C |
+| Temperatura de un disco | 60 °C, 10 min | 70 °C, 5 min | 55 °C |
+| Memoria | 90 %, 10 min | 95 %, 10 min | 85 % |
+| Espacio de un sistema de archivos | 90 % | 95 % | 88 % |
+| Autoevaluación SMART | | falló | cuando vuelve a pasar |
+| Agent sin responder | | 3 min | cuando responde |
+
+Los sectores malos avisan cuando el contador sube, no por su valor: suben los reasignados (aviso), los pendientes o los incorregibles (crítica). Con un agent sin responder, las demás alarmas de ese host quedan como estaban hasta tener datos.
+
 ## Avisos a Telegram
 
 Con `telegram:` en `maestro.yaml`, el hub avisa cuando un servicio pasa a **Caído** y cuando sale de Caído, como Uptime Kuma. Degradado (una falla de un check, un reinicio) no avisa, y tampoco quedarse sin datos: si un agent deja de responder, sus servicios pasan a Sin datos y no se avisa (lo cubren los checks, que corren en el hub).

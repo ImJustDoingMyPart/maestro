@@ -12,6 +12,8 @@
   import { getPage } from "./lib/api.js";
   import { dur, ease } from "./lib/motion.js";
   import IconDialog from "./lib/IconDialog.svelte";
+  import Bell from "./lib/Bell.svelte";
+  import Notifications from "./lib/Notifications.svelte";
   import Portada from "./pages/Portada.svelte";
   import Hardware from "./pages/Hardware.svelte";
   import Service from "./pages/Service.svelte";
@@ -43,6 +45,9 @@
   // current es lo que se ve: la ruta, su URL y sus datos.
   let current = $state(null);
   let loadError = $state("");
+  let notifications = $state();
+  let unread = $state(0);
+  let alarmLevel = $state("");
   let seq = 0; // descarta una carga vieja si llegó otra navegación
   let abort = null;
 
@@ -165,12 +170,14 @@
     </a>
   </nav>
   <div class="max"></div>
+  <Bell {unread} level={alarmLevel} onclick={() => notifications.show()} />
   {#if !demo}{@render logout()}{/if}
 </header>
 
 <nav class="bottom s">
   <a href="/" class:active={active === "services"}><i>dashboard</i><span>Servicios</span></a>
   <a href="/hardware" class:active={active === "hardware"}><i>memory</i><span>Hardware</span></a>
+  <Bell nav {unread} level={alarmLevel} onclick={() => notifications.show()} />
 </nav>
 
 <main class="responsive">
@@ -190,3 +197,4 @@
 </main>
 
 <IconDialog />
+<Notifications bind:this={notifications} bind:unread bind:level={alarmLevel} {demo} />

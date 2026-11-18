@@ -10,6 +10,8 @@
   import HwCard from "../lib/HwCard.svelte";
   import StatePill from "../lib/StatePill.svelte";
   import Ranges from "../lib/Ranges.svelte";
+  import Bell from "../lib/Bell.svelte";
+  import NotifList from "../lib/NotifList.svelte";
   import { stateLabel } from "../lib/states.js";
   import { time } from "../lib/format.js";
 
@@ -182,6 +184,17 @@
       </li>
     {/each}
   </ul>
+
+  <h2 class="section-title">Notificaciones</h2>
+  <div class="mu-row">
+    <Bell />
+    <Bell unread={3} />
+    <Bell unread={1} level="degraded" />
+    <Bell unread={120} level="down" />
+    <Bell level="down" />
+  </div>
+  <NotifList items={m.Notifs.active} />
+  <NotifList items={m.Notifs.items} />
 
   <h2 class="section-title">Vacío</h2>
   <article class="empty-state">

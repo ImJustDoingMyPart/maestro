@@ -243,7 +243,7 @@ article.svc-card.svc-card > ul.stack-members.stack-members.stack-members {
    que cambian solo el color: dentro de un botón ("Descubiertos 12"), la
    cantidad de un grupo, la de un stack en Hardware y, en la esquina de un
    botón circular, la de servicios de un stack (esa, más baja). */
-:is(.btn-badge, .group-count, .hw-count, .icon-btn > .count) {
+:is(.btn-badge, .group-count, .hw-count, .icon-btn > .count, .nav-bell > .count) {
   flex: none;
   min-inline-size: 1.25rem;
   padding: 0 var(--sp-1);
@@ -253,7 +253,8 @@ article.svc-card.svc-card > ul.stack-members.stack-members.stack-members {
   font-variant-numeric: tabular-nums;
 }
 .btn-badge,
-.icon-btn > .count {
+.icon-btn > .count,
+.nav-bell > .count {
   background: var(--primary);
   color: var(--on-primary);
 }
@@ -2163,6 +2164,58 @@ dialog.modal {
 }
 dialog.modal::backdrop {
   transition: opacity var(--dur-m) var(--ease);
+}
+
+/* ---------- Notificaciones ----------
+
+   La campanita es un .icon-btn (o un lugar más de la barra de abajo) con la
+   insignia de siempre; con una alarma activa toma el color de su estado.
+   La lista son filas (.rows) dentro de un diálogo. */
+.bell:is(.down, .degraded),
+.nav-bell:is(.down, .degraded) > i {
+  color: var(--state);
+}
+.nav-bell {
+  position: relative;
+}
+.nav-bell > .count {
+  position: absolute;
+  inset-block-start: var(--sp-1);
+  inset-inline-start: 50%;
+  margin-inline-start: var(--sp-1);
+  line-height: 1rem;
+}
+.notif-dialog {
+  inline-size: min(100%, 40rem);
+}
+.notif-body > .section-title:first-child {
+  margin-block-start: 0;
+}
+/* En el diálogo la lista no es otra caja: va sobre su fondo. */
+.notif-dialog .notif-list {
+  background: transparent;
+  border-radius: 0;
+}
+.notif-list .row-item {
+  gap: var(--sp-3);
+  padding-inline: var(--sp-2);
+}
+.notif-list .row-item.unread {
+  background: color-mix(in srgb, var(--primary) var(--a-tint), transparent);
+}
+/* El título y el detalle se leen enteros, también en el celular. */
+.notif-list .row-title > span:last-child,
+.notif-list .row-sub {
+  white-space: normal;
+}
+.notif-icon > i {
+  color: var(--state, var(--outline));
+}
+.notif-time {
+  font: var(--type-caption);
+  color: var(--on-surface-variant);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* ---------- Muestrario (/muestrario) ---------- */
