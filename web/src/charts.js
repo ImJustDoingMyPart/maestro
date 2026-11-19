@@ -43,6 +43,19 @@ const FORMAT = {
   plain: (v) => (v == null ? "–" : n2.format(v)),
 };
 
+// axisLabels formatea las marcas del eje. Con valores chicos, un porcentaje
+// redondeado a un decimal repite la misma marca: se agregan los decimales
+// que hagan falta para distinguirlas.
+function axisLabels(unit, fmt, ticks) {
+  const labels = ticks.map(fmt);
+  if (unit !== "pct" && unit !== "cores") return labels;
+  for (let digits = 2; digits <= 4 && new Set(labels).size < labels.length; digits++) {
+    const f = nf(digits);
+    ticks.forEach((t, i) => (labels[i] = t == null ? "–" : f.format(t) + " %"));
+  }
+  return labels;
+}
+
 // Paleta categórica de ocho colores, en orden fijo (la serie 1 siempre es
 // la misma), validada para daltonismo contra superficies clara y oscura: el
 // tema oscuro tiene sus propios tonos, no una inversión. Una serie nunca
@@ -230,7 +243,7 @@ function draw(el, spec, data) {
     },
     axes: [
       { ...axisCommon, values: (u, ticks) => ticks.map(fmtTime), space: 70 },
-      { ...axisCommon, size: axisSize, values: (u, ticks) => ticks.map(fmt), space: 36 },
+      { ...axisCommon, size: axisSize, values: (u, ticks) => axisLabels(el.dataset.unit, fmt, ticks), space: 36 },
     ],
     series: [
       {},

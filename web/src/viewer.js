@@ -44,6 +44,16 @@ function el(tag, cls, text) {
   return e;
 }
 
+// fillHeight es el alto para que el elemento llegue hasta abajo de la
+// pantalla, dejando lugar para below y para la barra de navegación del
+// celular si se ve.
+export function fillHeight(elem, below = 0, min = 240) {
+  const top = elem.getBoundingClientRect().top + window.scrollY;
+  const nav = document.querySelector("nav.bottom");
+  const navH = nav && nav.offsetParent !== null ? nav.getBoundingClientRect().height : 0;
+  return Math.max(min, window.innerHeight - top - navH - below - 16);
+}
+
 // Viewer es el visor. Opciones:
 //   autoconnect: false para no conectarse hasta llamar a open(url).
 //   fit: false para no estirarlo hasta el borde de la pantalla (la altura
@@ -146,17 +156,13 @@ export class Viewer {
       }, 150);
     });
 
-    for (const b of this.root.querySelectorAll(".log-levels button")) {
-      b.setAttribute("aria-pressed", String(b.classList.contains("active")));
-      b.addEventListener("click", () => {
-        for (const o of this.root.querySelectorAll(".log-levels button")) {
-          o.classList.toggle("active", o === b);
-          o.setAttribute("aria-pressed", String(o === b));
-        }
-        this.minLevel = MIN_LEVEL[b.dataset.level] ?? INFO;
-        this.applyFilter();
-      });
-    }
+    // El selector marca cuál está activo; acá solo se filtra.
+    this.root.querySelector(".log-levels").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-value]");
+      if (!b) return;
+      this.minLevel = MIN_LEVEL[b.dataset.value] ?? INFO;
+      this.applyFilter();
+    });
 
     if (this.replicas.length > 1) this.addReplicaSelect();
 
@@ -214,11 +220,7 @@ export class Viewer {
   // la barra de navegación del celular si se ve.
   fitHeight() {
     if (!this.opts.fit) return;
-    const top = this.scroll.getBoundingClientRect().top + window.scrollY;
-    const nav = document.querySelector("nav.bottom");
-    const navH = nav && nav.offsetParent !== null ? nav.getBoundingClientRect().height : 0;
-    const h = window.innerHeight - top - navH - 16;
-    this.scroll.style.height = Math.max(240, h) + "px";
+    this.scroll.style.height = fillHeight(this.scroll) + "px";
   }
 
   connect() {

@@ -9,6 +9,6 @@
 
 <nav class="segmented" class:fit role="group" aria-label={label}>
   {#each options as [v, text, title]}
-    <button type="button" class:active={value === v} aria-pressed={value === v} {title} onclick={() => onchange(v)}>{text}</button>
+    <button type="button" data-value={v} class:active={value === v} aria-pressed={value === v} {title} onclick={() => onchange(v)}>{text}</button>
   {/each}
 </nav>

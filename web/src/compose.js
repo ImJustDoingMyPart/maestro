@@ -19,7 +19,7 @@ import { setDiagnostics, lintGutter } from "@codemirror/lint";
 import { yaml } from "@codemirror/lang-yaml";
 import { tags as t } from "@lezer/highlight";
 
-import { Viewer } from "./viewer.js";
+import { Viewer, fillHeight } from "./viewer.js";
 import { dotenv } from "./dotenv.js";
 import { issuesFor, tabsToSpaces } from "./issues.js";
 
@@ -33,8 +33,6 @@ const theme = EditorView.theme({
   "&": {
     color: "var(--on-surface)",
     backgroundColor: "var(--surface-container-lowest)",
-    border: "1px solid var(--outline-variant)",
-    borderRadius: "0.5rem",
     fontSize: "0.875rem",
   },
   "&.cm-focused": { outline: "2px solid var(--primary)", outlineOffset: "-1px" },
@@ -45,7 +43,6 @@ const theme = EditorView.theme({
     backgroundColor: "var(--surface-container-low)",
     color: "var(--on-surface-variant)",
     border: "none",
-    borderRadius: "0.5rem 0 0 0.5rem",
   },
   ".cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--primary) 6%, transparent)" },
   ".cm-activeLineGutter": { backgroundColor: "color-mix(in srgb, var(--primary) 12%, transparent)", color: "var(--on-surface)" },
@@ -209,14 +206,15 @@ export class Compose {
     });
 
     this.bind();
+    this.fitHeight();
     this.showFile("compose");
     if (root.dataset.run) this.watchRun(root.dataset.run, root.dataset.runName);
     else if (root.hasAttribute("data-busy")) this.setBusy(true, true);
   }
 
   bind() {
-    for (const tab of this.root.querySelectorAll(".file-tabs [data-file]")) {
-      tab.addEventListener("click", () => this.showFile(tab.dataset.file));
+    for (const tab of this.fileTabs()) {
+      tab.addEventListener("click", () => this.showFile(tab.dataset.value));
     }
     this.saveBtn.addEventListener("click", () => this.save());
     this.revertBtn.addEventListener("click", () => this.revert());
@@ -233,6 +231,7 @@ export class Compose {
     window.addEventListener("beforeunload", (e) => {
       if (this.dirtyFiles().length) e.preventDefault();
     }, { signal });
+    window.addEventListener("resize", () => this.fitHeight(), { signal });
 
     for (const b of this.actionBtns) {
       b.addEventListener("click", () => {
@@ -250,8 +249,22 @@ export class Compose {
   setVisible(on) {
     this.hiddenTab = !on;
     if (!on) return;
-    this.view.requestMeasure();
+    this.fitHeight();
     this.viewer.setVisible(true);
+  }
+
+  // fitHeight hace que el editor llegue hasta abajo, como el visor de logs,
+  // dejando lugar para su pie.
+  fitHeight() {
+    if (this.hiddenTab) return;
+    const foot = this.root.querySelector(".editor-bar");
+    this.view.dom.style.height = fillHeight(this.view.dom, foot.offsetHeight + 8, 320) + "px";
+    this.view.requestMeasure();
+  }
+
+  // fileTabs son los botones del selector de archivo.
+  fileTabs() {
+    return this.root.querySelectorAll(".file-tabs [data-value]");
   }
 
   // dirty dice si hay cambios sin guardar (para no irse sin avisar).
@@ -284,11 +297,6 @@ export class Compose {
       this.files[this.current].state = this.view.state;
       this.view.setState(this.files[name].state);
       this.current = name;
-    }
-    for (const tab of this.root.querySelectorAll(".file-tabs [data-file]")) {
-      const on = tab.dataset.file === name;
-      tab.classList.toggle("active", on);
-      tab.setAttribute("aria-selected", String(on));
     }
     const f = this.files[name];
     this.pathEl.textContent = f.path + (f.hash ? "" : " (no existe: se crea al guardar)");
@@ -401,8 +409,8 @@ export class Compose {
 
   updateDirty() {
     const dirty = this.dirtyFiles();
-    for (const tab of this.root.querySelectorAll(".file-tabs [data-file]")) {
-      tab.classList.toggle("dirty", dirty.includes(tab.dataset.file));
+    for (const tab of this.fileTabs()) {
+      tab.classList.toggle("dirty", dirty.includes(tab.dataset.value));
     }
     const cur = dirty.includes(this.current);
     this.saveBtn.disabled = !cur || this.saving;
@@ -500,7 +508,7 @@ export class Compose {
   showError(res, conflict) {
     const t = this.showMessage("error", res.error || "Error desconocido.", res.output);
     if (conflict && /recarg/i.test(res.error || "")) {
-      const b = el("button", "small border", "Recargar");
+      const b = el("button", "btn outlined", "Recargar");
       b.addEventListener("click", () => {
         this.files[this.current].saved = this.text(this.current); // sin el aviso de cambios sin guardar
         for (const n of Object.keys(this.files)) this.files[n].saved = this.text(n);
@@ -540,6 +548,7 @@ export class Compose {
     this.output.hidden = false;
     this.output.querySelector(".run-title").textContent = `Salida de ${action}`;
     this.viewer.open(url);
+    this.fitHeight();
     this.output.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 

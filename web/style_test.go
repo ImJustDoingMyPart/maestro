@@ -216,3 +216,32 @@ func TestParseCSS(t *testing.T) {
 		}
 	}
 }
+
+// La página de un servicio usa solo los controles propios (.btn, .icon-btn y
+// el selector segmentado), no los botones de Beer CSS.
+func TestControlesDeLaPaginaDeServicio(t *testing.T) {
+	files := []string{
+		"src/app/pages/Service.svelte", "src/app/lib/ServiceShell.svelte", "src/app/lib/ComposeTab.svelte",
+		"src/app/lib/ComposeToolbar.svelte", "src/app/lib/LogPane.svelte", "src/app/lib/LogToolbar.svelte",
+		"src/app/lib/LogViewer.svelte", "src/app/lib/CheckList.svelte",
+	}
+	tag := regexp.MustCompile(`<(button|a)\b[^>]*>`)
+	class := regexp.MustCompile(`\bclass="([^"]*)"`)
+	own := regexp.MustCompile(`(^|\s)(btn|icon-btn)(\s|$)`)
+	beer := regexp.MustCompile(`(^|\s)button(\s|$)`)
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range tag.FindAllStringSubmatch(string(b), -1) {
+			c := ""
+			if cm := class.FindStringSubmatch(m[0]); cm != nil {
+				c = cm[1]
+			}
+			if beer.MatchString(c) || (m[1] == "button" && !own.MatchString(c)) {
+				t.Errorf("%s: %s: va .btn o .icon-btn", f, m[0])
+			}
+		}
+	}
+}

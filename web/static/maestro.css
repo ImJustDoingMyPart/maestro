@@ -1041,7 +1041,18 @@ html {
   margin-block-start: var(--sp-2);
 }
 .tab-surface-foot > :first-child {
-  flex: 1;
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+.tab-toolbar .segmented {
+  max-inline-size: 100%;
+}
+/* Una aclaración de la pestaña, y lo que reemplaza a su superficie. */
+.tab-note {
+  margin-block: var(--sp-2);
+}
+.tab-message {
+  margin-block: var(--sp-3);
 }
 .service-header h5 {
   margin: 0;
@@ -1054,12 +1065,6 @@ html {
 /* Visor de logs */
 .log-viewer {
   position: relative;
-  margin-block-start: var(--sp-3);
-}
-
-.log-toolbar {
-  margin-block-end: var(--sp-2);
-  align-items: center;
 }
 
 .log-search {
@@ -1077,9 +1082,6 @@ html {
   position: relative;
   overflow: auto;
   contain: strict;
-  border-radius: var(--r-m);
-  border: 0.0625rem solid var(--outline-variant);
-  background: var(--surface-container-lowest);
   overscroll-behavior: contain;
 }
 
@@ -1169,15 +1171,11 @@ html {
 
 /* Pestaña Compose */
 
-.stack-actions {
-  margin-block-start: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
-}
-.stack-actions > nav {
-  margin-block-end: var(--sp-2);
-}
 .compose-busy {
   color: var(--status-warn);
+}
+.compose-busy[hidden] {
+  display: none;
 }
 
 .run-output {
@@ -1194,19 +1192,16 @@ html {
   height: 16rem;
 }
 
-.file-tabs a.dirty span::after {
+.file-tabs button.dirty::after {
   content: " •";
   color: var(--primary);
 }
-.file-tabs a {
-  cursor: pointer;
-}
 
 .editor-host {
-  margin-block-start: var(--sp-2);
+  overflow: hidden;
 }
 .editor-host .cm-editor {
-  height: min(65vh, 48rem);
+  height: 20rem;
 }
 .editor-host textarea {
   width: 100%;
@@ -1215,7 +1210,7 @@ html {
 }
 
 .editor-bar {
-  margin-block: var(--sp-2);
+  margin-block-end: var(--sp-2);
 }
 .editor-path {
   overflow-wrap: anywhere;

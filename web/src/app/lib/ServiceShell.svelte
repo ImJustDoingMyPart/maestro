@@ -31,7 +31,7 @@
 
 <header class="transparent service-header">
   <nav>
-    <a class="button circle transparent" href={back} title="Volver" aria-label="Volver a Servicios"><i>arrow_back</i></a>
+    <a class="icon-btn" href={back} title="Volver" aria-label="Volver a Servicios"><i>arrow_back</i></a>
     <span class="m l"><SvcIcon logo={svc.Logo} icon={svc.Icon} /></span>
     <div class="max">
       <h5 class="small">{svc.Name}</h5>

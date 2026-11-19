@@ -8,6 +8,8 @@
 -->
 <script>
   import { getContext, onMount } from "svelte";
+  import ComposeToolbar from "./ComposeToolbar.svelte";
+  import LogPane from "./LogPane.svelte";
 
   let { stack: st, active = true, tabURLs = [] } = $props();
   const app = getContext("app");
@@ -15,6 +17,11 @@
 
   let root = $state();
   let editor = $state.raw(null);
+  let file = $state("compose");
+  const files = $derived([
+    ["compose", base(st.Compose?.path) || "compose.yml"],
+    ["env", ".env"],
+  ]);
 
   onMount(() => {
     let dead = false;
@@ -41,81 +48,39 @@
 </script>
 
 {#if st.Err}
-  <article class="small-round no-elevate surface-container-low center-align">
+  <article class="small-round no-elevate surface-container-low center-align tab-message">
     <p>{st.Err}</p>
   </article>
 {:else}
   <section class="compose" bind:this={root} data-base={st.Base} data-run={st.Run} data-run-name={st.RunName} data-busy={st.Busy ? "" : null}>
-    <article class="small-round no-elevate surface-container-low stack-actions">
-      <nav class="wrap small-space">
-        <button class="small" data-action="up" title="docker compose up -d"><i>play_arrow</i><span>Up</span></button>
-        <button class="small tonal" data-action="restart" title="docker compose restart"><i>restart_alt</i><span>Restart</span></button>
-        <button class="small tonal" data-action="pull" title="docker compose pull"><i>download</i><span>Pull</span></button>
-        <button class="small border error-border error-text" data-action="down" title="docker compose down"><i>stop</i><span>Down</span></button>
-      </nav>
-      <p class="small-text secondary-text no-margin">
-        {#if st.Services?.length > 1}
-          Los botones actúan sobre el stack entero, que tiene {st.Services.length} servicios:
-          {#each st.Services as s, i}{i ? ", " : ""}<a class="link" href={s.Href}>{s.Name}</a>{/each}.
-        {:else if !st.Services?.length}
-          El stack no tiene contenedores: está bajado o nunca se levantó.
+    <ComposeToolbar {files} {file} onfile={(v) => (file = v)} />
+    {#if st.Services?.length !== 1}
+      <p class="small-text secondary-text tab-note">
+        {#if st.Services?.length}
+          Las acciones valen para el stack entero: {#each st.Services as s, i}{i ? ", " : ""}<a class="link" href={s.Href}>{s.Name}</a>{/each}.
         {:else}
-          Los botones actúan sobre el stack {st.Project}.
+          El stack no tiene contenedores: está bajado o nunca se levantó.
         {/if}
       </p>
-      <p class="small-text no-margin compose-busy" hidden>Hay una operación en curso en este stack.</p>
-    </article>
+    {/if}
+    <p class="small-text tab-note compose-busy" hidden>Hay una operación en curso en este stack.</p>
 
     <section class="log-viewer run-output" hidden>
       <h6 class="small run-title">Salida</h6>
-      <nav class="log-toolbar wrap small-space">
-        <div class="field small prefix round border no-margin log-search">
-          <i>search</i>
-          <input type="search" placeholder="Buscar" aria-label="Buscar en la salida" autocomplete="off" />
-        </div>
-        <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
-        <nav class="group connected log-levels" role="radiogroup" aria-label="Nivel">
-          <button class="left-round small active" data-level="all">Todo</button>
-          <button class="no-round small" data-level="warn">Avisos</button>
-          <button class="right-round small" data-level="error">Errores</button>
-        </nav>
-        <span class="chip no-border surface-container log-status" role="status"><span class="dot unknown"></span><span>Conectando…</span></span>
-      </nav>
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="log-scroll" tabindex="0" aria-label="Salida">
-        <div class="log-spacer"></div>
-        <div class="log-window"></div>
-      </div>
-      <button class="log-bottom extend circle small-elevate" hidden aria-label="Ir al final"><i>arrow_downward</i><span>Ir al final</span></button>
-      <dialog class="bottom log-detail">
-        <nav>
-          <h6 class="max small">Línea</h6>
-          <button class="circle transparent" data-copy title="Copiar" aria-label="Copiar"><i>content_copy</i></button>
-          <button class="circle transparent" data-close title="Cerrar" aria-label="Cerrar"><i>close</i></button>
-        </nav>
-        <div class="small-text secondary-text log-detail-meta"></div>
-        <pre class="log-detail-text"></pre>
-      </dialog>
+      <LogPane label="la salida" />
     </section>
 
-    <div class="tabs left-align file-tabs" role="tablist">
-      <!-- svelte-ignore a11y_missing_attribute -->
-      <a class="active" data-file="compose" role="tab" aria-selected="true"><span>{base(st.Compose.path)}</span></a>
-      <!-- svelte-ignore a11y_missing_attribute -->
-      <a data-file="env" role="tab" aria-selected="false"><span>.env</span></a>
-    </div>
-
-    <div class="editor-host">
+    <div class="editor-host tab-surface">
       <textarea class="editor-source" data-file="compose" data-hash={st.Compose.hash} data-path={st.Compose.path} readonly aria-label={base(st.Compose.path)} value={st.Compose.content}></textarea>
       <textarea class="editor-source" data-file="env" data-hash={st.Env.hash} data-path={st.Env.path} readonly hidden aria-label=".env" value={st.Env.content}></textarea>
     </div>
 
-    <nav class="wrap small-space editor-bar">
-      <span class="small-text secondary-text max editor-path"></span>
+    <div class="tab-surface-foot editor-bar">
+      <span class="small-text secondary-text editor-path"></span>
       <span class="small-text secondary-text editor-check" role="status"></span>
-      <button class="small transparent" data-revert disabled><i>undo</i><span>Descartar</span></button>
-      <button class="small" data-save disabled><i>save</i><span>Guardar</span></button>
-    </nav>
+      <button type="button" class="btn text" data-revert disabled><i>undo</i><span>Descartar</span></button>
+      <button type="button" class="btn filled" data-save disabled><i>save</i><span>Guardar</span></button>
+    </div>
 
     <article class="small-round no-elevate state-reasons issue-box editor-issues" hidden>
       <nav><i class="issues-icon">warning</i><div class="max issues-list"></div></nav>
@@ -125,7 +90,7 @@
       <nav>
         <i class="msg-icon"></i>
         <div class="max msg-text"></div>
-        <button class="circle transparent small" data-dismiss aria-label="Cerrar"><i>close</i></button>
+        <button type="button" class="icon-btn small" data-dismiss aria-label="Cerrar"><i>close</i></button>
       </nav>
       <pre class="msg-output" hidden></pre>
     </article>
@@ -138,8 +103,8 @@
       </article>
       <pre class="diff"></pre>
       <nav class="right-align">
-        <button class="transparent" data-cancel>Cancelar</button>
-        <button data-confirm><i>save</i><span>Guardar</span></button>
+        <button type="button" class="btn text" data-cancel>Cancelar</button>
+        <button type="button" class="btn filled" data-confirm><i>save</i><span>Guardar</span></button>
       </nav>
     </dialog>
 
@@ -147,8 +112,8 @@
       <h6 class="small">¿Bajar el stack {st.Project}?</h6>
       <p>docker compose down detiene y borra los contenedores{st.Services?.length > 1 ? " de los " + st.Services.length + " servicios" : ""}. Los volúmenes y los datos quedan. Se vuelve a levantar con Up.</p>
       <nav class="right-align">
-        <button class="transparent" data-cancel>Cancelar</button>
-        <button class="error" data-confirm><i>stop</i><span>Down</span></button>
+        <button type="button" class="btn text" data-cancel>Cancelar</button>
+        <button type="button" class="btn danger" data-confirm><i>stop</i><span>Down</span></button>
       </nav>
     </dialog>
   </section>

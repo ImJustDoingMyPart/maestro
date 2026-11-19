@@ -16,6 +16,8 @@
   import ServiceShell from "../lib/ServiceShell.svelte";
   import CheckList from "../lib/CheckList.svelte";
   import Segmented from "../lib/Segmented.svelte";
+  import LogToolbar from "../lib/LogToolbar.svelte";
+  import ComposeToolbar from "../lib/ComposeToolbar.svelte";
   import { stateLabel } from "../lib/states.js";
   import { time } from "../lib/format.js";
 
@@ -30,9 +32,7 @@
 
   // La página de un servicio: pestaña, nivel y archivo de ejemplo.
   let svcTab = $state("activity");
-  let level = $state("all");
   let file = $state("compose");
-  const levels = [["all", "Todo"], ["warn", "Avisos"], ["error", "Errores"]];
   const files = [["compose", "compose.yml"], ["env", ".env"]];
   const logLines = [["", "21:04:58", "GET /health 200 3 ms"], ["lvl-warn", "21:05:00", "transcoding queue is full"], ["lvl-error", "21:05:02", "database is locked"], ["", "21:05:04", "GET /health 200 2 ms"]];
   const pick = (id, e) => {
@@ -203,11 +203,7 @@
     <div class="tab-panel">
       {#if svcTab === "activity"}
         <CheckList checks={m.Service.Checks} />
-        <div class="tab-toolbar">
-          <div class="field small prefix round border no-margin log-search"><i>search</i><input type="search" placeholder="Buscar" aria-label="Buscar" /></div>
-          <Segmented fit options={levels} value={level} label="Nivel" onchange={(v) => (level = v)} />
-          <span class="chip no-border surface-container"><span class="dot up"></span><span>En vivo</span></span>
-        </div>
+        <LogToolbar label="los logs" live />
         <div class="tab-surface mu-surface">
           {#each logLines as [cls, at, text]}<div class="log-line {cls}"><span class="log-time">{at}</span><span class="log-text">{text}</span></div>{/each}
         </div>
@@ -219,15 +215,7 @@
           {/each}
         </div>
       {:else}
-        <div class="tab-toolbar">
-          <Segmented fit options={files} value={file} label="Archivo" onchange={(v) => (file = v)} />
-          <div class="tab-toolbar-end">
-            <button type="button" class="btn filled"><i>play_arrow</i><span>Up</span></button>
-            <button type="button" class="btn tonal"><i>restart_alt</i><span>Restart</span></button>
-            <button type="button" class="btn tonal"><i>download</i><span>Pull</span></button>
-            <button type="button" class="btn danger"><i>stop</i><span>Down</span></button>
-          </div>
-        </div>
+        <ComposeToolbar {files} {file} onfile={(v) => (file = v)} />
         <div class="tab-surface mu-surface"><pre>{file === "compose" ? "services:\n  jellyfin:\n    image: jellyfin/jellyfin:10.11" : "TZ=America/Montevideo"}</pre></div>
         <div class="tab-surface-foot">
           <span class="small-text secondary-text">/home/anon/docker/media/{file === "compose" ? "compose.yml" : ".env"} · Sin problemas</span>

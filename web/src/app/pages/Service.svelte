@@ -68,7 +68,7 @@
             <LogViewer stream={svc.LogsURL} replicas={(svc.Containers ?? []).map((c) => c.Name)} active={tab === "activity"} />
           {/key}
         {:else}
-          <article class="small-round no-elevate surface-container-low center-align"><p>{svc.NoLogs}</p></article>
+          <article class="small-round no-elevate surface-container-low center-align tab-message"><p>{svc.NoLogs}</p></article>
           {#if svc.Events?.length}
             <ul class="list border state-events">
               {#each svc.Events as e}
@@ -87,11 +87,11 @@
     {/if}
     {#if seen.metrics && charts}
       <div class="tab-panel" hidden={tab !== "metrics"}>
-        <Ranges />
+        <div class="tab-toolbar"><Ranges /></div>
         <div class="hw-charts">
           {#each charts as c (c.Title)}<Chart spec={c} />{/each}
         </div>
-        <p class="small-text secondary-text">Métricas de cada contenedor según Docker: la CPU en porcentaje de un núcleo y la memoria sin la caché de archivos, como docker stats.</p>
+        <p class="small-text secondary-text tab-note">Métricas de cada contenedor según Docker: la CPU en porcentaje de un núcleo y la memoria sin la caché de archivos, como docker stats.</p>
       </div>
     {/if}
     {#if seen.compose && stack}
@@ -104,6 +104,6 @@
   <article class="small-round no-elevate surface-container-low center-align">
     <h6>Ese servicio no existe</h6>
     <p>Puede que se haya dado de baja o que su agent todavía no haya respondido.</p>
-    <a class="button" href="/">Volver a Servicios</a>
+    <a class="btn tonal" href="/">Volver a Servicios</a>
   </article>
 {/if}
