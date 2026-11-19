@@ -16,6 +16,7 @@
   import HwCard from "../lib/HwCard.svelte";
   import Chart from "../lib/Chart.svelte";
   import Ranges from "../lib/Ranges.svelte";
+  import PageHead from "../lib/PageHead.svelte";
   import SvcIcon from "../lib/SvcIcon.svelte";
   import StatePill from "../lib/StatePill.svelte";
   import Eye from "../lib/Eye.svelte";
@@ -185,17 +186,13 @@
   const plural = (n, one, many) => (n === 1 ? one : many);
 </script>
 
-<header class="page-head">
-  <h1 class="page-title">Hardware</h1>
-  <div class="page-actions">
-    <Ranges />
-    {#if editable}
-      <button type="button" class="btn outlined edit-toggle collapse" aria-pressed={editing} aria-label={editing ? "Listo" : "Editar"} title="Ordenar y ocultar lo que se ve de este host" onclick={() => setEditing(!editing)}>
-        {#if editing}<i>check</i><span>Listo</span>{:else}<i>edit</i><span>Editar</span>{/if}
-      </button>
-    {/if}
-  </div>
-</header>
+<PageHead title="Hardware" tools={rangeTool} actions={editable ? headActions : null} />
+{#snippet rangeTool()}<Ranges />{/snippet}
+{#snippet headActions()}
+  <button type="button" class="btn outlined edit-toggle collapse" aria-pressed={editing} aria-label={editing ? "Listo" : "Editar"} title="Ordenar y ocultar lo que se ve de este host" onclick={() => setEditing(!editing)}>
+    {#if editing}<i>check</i><span>Listo</span>{:else}<i>edit</i><span>Editar</span>{/if}
+  </button>
+{/snippet}
 
 {#if local && !hosts.length}
   <article class="empty-state">
@@ -205,7 +202,7 @@
 {/if}
 
 {#if hosts.length > 1}
-  <nav class="host-tabs" aria-label="Hosts" data-hw-hosts>
+  <nav class="page-bar" aria-label="Hosts" data-hw-hosts>
     {#each hosts as x (x.Name)}
       <a class="host-tab" class:active={x.Name === sel} href={"/hardware?host=" + encodeURIComponent(x.Name)} data-host={x.Name} aria-current={x.Name === sel ? "page" : null} onclick={tabClick}>
         <span class="dot {x.OK ? 'up' : 'down'}"></span><span>{x.Name}</span>

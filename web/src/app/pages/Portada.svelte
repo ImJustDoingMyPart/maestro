@@ -16,6 +16,7 @@
   import { flip } from "svelte/animate";
   import { crossfade, fade, fly, scale } from "svelte/transition";
   import Card from "./Card.svelte";
+  import PageHead from "../lib/PageHead.svelte";
   import Modal from "../lib/Modal.svelte";
   import { getPortada, post } from "../lib/api.js";
   import { dur, ease } from "../lib/motion.js";
@@ -305,25 +306,21 @@
 
 <svelte:document onclick={outside} onkeydown={keydown} />
 
-<header class="page-head">
-  <h1 class="page-title">Servicios</h1>
-  {#if demo}<span class="chip small tertiary-container no-border">demo</span>{/if}
-  <div class="page-actions">
-    {#if updated}
-      {#key updated}
-        <span class="updated" title="Se actualiza cada 15 segundos" in:fade={{ duration: dur("--dur-m"), easing: ease }}>Actualizado {updated}</span>
-      {/key}
-    {/if}
-    {#if live && !demo}
-      <button type="button" class="btn outlined edit-toggle collapse" aria-pressed={editing} aria-label={editing ? "Listo" : "Editar"} title="Ordenar, agrupar y ocultar tarjetas" onclick={() => setEditing(!editing)}>
-        {#if editing}<i>check</i><span>Listo</span>{:else}<i>edit</i><span>Editar</span>{/if}
-      </button>
-      <div class="s">
-        <form method="post" action="/logout"><button class="btn outlined collapse" title="Salir" aria-label="Salir"><i>logout</i><span>Salir</span></button></form>
-      </div>
-    {/if}
-  </div>
-</header>
+<PageHead title="Servicios" sub={updated || demo ? subline : null} actions={live && !demo ? headActions : null} />
+{#snippet subline()}
+  {#if demo}<span>demo</span>{/if}
+  {#if updated}
+    {#key updated}
+      <span class="updated" title="Se actualiza cada 15 segundos" in:fade={{ duration: dur("--dur-m"), easing: ease }}>Actualizado {updated}</span>
+    {/key}
+  {/if}
+{/snippet}
+{#snippet headActions()}
+  <button type="button" class="btn outlined edit-toggle collapse" aria-pressed={editing} aria-label={editing ? "Listo" : "Editar"} title="Ordenar, agrupar y ocultar tarjetas" onclick={() => setEditing(!editing)}>
+    {#if editing}<i>check</i><span>Listo</span>{:else}<i>edit</i><span>Editar</span>{/if}
+  </button>
+  <form class="s" method="post" action="/logout"><button class="btn outlined collapse" title="Salir" aria-label="Salir"><i>logout</i><span>Salir</span></button></form>
+{/snippet}
 
 {#if loadError}
   <article class="banner error" transition:fly={{ y: -8, duration: dur("--dur-m"), easing: ease }}>
@@ -356,7 +353,7 @@
       </a>
     {/if}
 
-    <div class="summary">
+    <div class="summary page-bar">
       <div class="summary-states">
         <span class="stat up"><span class="dot up"></span>{data.summary.up} arriba</span>
         {#if data.summary.degraded}<span class="stat degraded"><span class="dot degraded"></span>{plural(data.summary.degraded, "degradado", "degradados")}</span>{/if}

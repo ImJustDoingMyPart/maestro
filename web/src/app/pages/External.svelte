@@ -4,6 +4,7 @@
   hub rechaza algo, los errores vuelven en el JSON de la página.
 -->
 <script>
+  import PageHead from "../lib/PageHead.svelte";
   import { getContext } from "svelte";
   import { submit } from "../lib/api.js";
 
@@ -44,13 +45,8 @@
 </script>
 
 {#if f}
-  <header class="transparent">
-    <nav>
-      <a class="button circle transparent" href="/" title="Volver" aria-label="Volver a Servicios"><i>arrow_back</i></a>
-      <h5 class="max">{f.ID ? "Editar servicio externo" : "Nuevo servicio externo"}</h5>
-    </nav>
-  </header>
-  <p class="secondary-text">Algo que Maestro no puede descubrir (el router, un sitio web) y se vigila con un check. El check push va solo en <code>maestro.yaml</code>: su token es un secreto.</p>
+  <PageHead title={f.ID ? "Editar servicio externo" : "Nuevo servicio externo"} back="/" />
+  <p class="page-lead">Algo que Maestro no puede descubrir (el router, un sitio web) y se vigila con un check. El check push va solo en <code>maestro.yaml</code>: su token es un secreto.</p>
 
   {#if errors.length}
     <article class="small-round no-elevate error-container" role="alert">

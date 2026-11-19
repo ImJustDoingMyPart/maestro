@@ -4,6 +4,7 @@
   cambia desde acá.
 -->
 <script>
+  import PageHead from "../lib/PageHead.svelte";
   import { getContext } from "svelte";
   import { post } from "../lib/api.js";
   import { dateTime } from "../lib/format.js";
@@ -18,10 +19,7 @@
   }
 </script>
 
-<header class="page-head">
-  <a class="icon-btn" href="/" title="Volver" aria-label="Volver a Servicios"><i>arrow_back</i></a>
-  <h1 class="page-title">Ocultos</h1>
-</header>
+<PageHead title="Ocultos" back="/" />
 <p class="page-lead">No se muestran en la portada, pero se siguen vigilando y su página sigue existiendo.</p>
 
 {#if error}<article class="banner error"><i>error</i><div class="banner-text"><div class="banner-title">{error}</div></div></article>{/if}

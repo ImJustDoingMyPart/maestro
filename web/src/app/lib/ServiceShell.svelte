@@ -6,6 +6,7 @@
 -->
 <script>
   import SvcIcon from "./SvcIcon.svelte";
+  import PageHead from "./PageHead.svelte";
   import StatePill from "./StatePill.svelte";
   import ReportButton from "./ReportButton.svelte";
   import { stateLabel } from "./states.js";
@@ -29,23 +30,18 @@
   }
 </script>
 
-<header class="transparent service-header">
-  <nav>
-    <a class="icon-btn" href={back} title="Volver" aria-label="Volver a Servicios"><i>arrow_back</i></a>
-    <span class="m l"><SvcIcon logo={svc.Logo} icon={svc.Icon} /></span>
-    <div class="max">
-      <h5 class="small" title={svc.Name}>{svc.Name}</h5>
-      <div class="small-text secondary-text" title={svc.Description}>{svc.Description}</div>
-    </div>
-    <StatePill state={svc.State} label={stateLabel(svc.State)} />
-    {#if svc.ReportURL}<ReportButton url={svc.ReportURL} />{/if}
-    {#if svc.URL}
-      <a class="btn tonal m l" href={svc.URL} target="_blank" rel="noopener"><i>open_in_new</i><span>Abrir</span></a>
-    {/if}
-  </nav>
-</header>
+<PageHead title={svc.Name} {back} lead={icon} sub={subline} actions={svc.URL || svc.ReportURL ? headActions : null} />
+{#snippet icon()}<SvcIcon logo={svc.Logo} icon={svc.Icon} />{/snippet}
+{#snippet subline()}
+  <StatePill state={svc.State} label={stateLabel(svc.State)} />
+  {#if svc.Description}<span title={svc.Description}>{svc.Description}</span>{/if}
+{/snippet}
+{#snippet headActions()}
+  {#if svc.URL}<a class="btn tonal collapse" href={svc.URL} target="_blank" rel="noopener" title="Abrir" aria-label="Abrir"><i>open_in_new</i><span>Abrir</span></a>{/if}
+  {#if svc.ReportURL}<ReportButton url={svc.ReportURL} />{/if}
+{/snippet}
 
-<nav class="wrap service-facts">
+<nav class="page-bar">
   <span class="stat"><i>category</i><span>{svc.Source}</span></span>
   {#if svc.Host}<span class="stat"><i>dns</i><span>{svc.Host}</span></span>{/if}
   {#each svc.Containers ?? [] as c (c.Name)}
@@ -59,7 +55,6 @@
       <span class="dot {m.State}"></span><span>{m.Name}</span>
     </a>
   {/each}
-  {#if svc.URL}<a class="stat link s" href={svc.URL} target="_blank" rel="noopener"><i>open_in_new</i><span>Abrir</span></a>{/if}
 </nav>
 
 {#if svc.Reasons?.length && svc.State !== "up"}

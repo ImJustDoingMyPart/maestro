@@ -4,6 +4,7 @@
   pasa a la portada; Volver a la bandeja los saca.
 -->
 <script>
+  import PageHead from "../lib/PageHead.svelte";
   import { getContext } from "svelte";
   import { post } from "../lib/api.js";
   import SvcIcon from "../lib/SvcIcon.svelte";
@@ -36,10 +37,7 @@
   }
 </script>
 
-<header class="page-head">
-  <a class="icon-btn" href="/" title="Volver" aria-label="Volver a Servicios"><i>arrow_back</i></a>
-  <h1 class="page-title">Descubiertos</h1>
-</header>
+<PageHead title="Descubiertos" back="/" />
 <p class="page-lead">Unidades y timers de systemd, LXC y VMs de Proxmox que encontraron los agents. No van a la portada hasta que se los muestra; una unidad que falla avisa igual.</p>
 
 {#if error}<article class="banner error"><i>error</i><div class="banner-text"><div class="banner-title">{error}</div></div></article>{/if}

@@ -6,6 +6,7 @@
   cambiar el del sistema (ui() de Beer CSS).
 -->
 <script>
+  import PageHead from "../lib/PageHead.svelte";
   import Card from "./Card.svelte";
   import HwCard from "../lib/HwCard.svelte";
   import StatePill from "../lib/StatePill.svelte";
@@ -14,6 +15,7 @@
   import Menu from "../lib/Menu.svelte";
   import NotifPanel from "../lib/NotifPanel.svelte";
   import ServiceShell from "../lib/ServiceShell.svelte";
+  import SvcIcon from "../lib/SvcIcon.svelte";
   import CheckList from "../lib/CheckList.svelte";
   import Segmented from "../lib/Segmented.svelte";
   import LogToolbar from "../lib/LogToolbar.svelte";
@@ -51,12 +53,8 @@
   };
 </script>
 
-<header class="page-head">
-  <h1 class="page-title">Muestrario</h1>
-  <div class="page-actions">
-    <div class="mu-modes"><Segmented options={[["auto", "Sistema"], ["light", "Claro"], ["dark", "Oscuro"]]} value={mode} label="Tema" onchange={setMode} /></div>
-  </div>
-</header>
+<PageHead title="Muestrario" tools={modes} />
+{#snippet modes()}<div class="mu-modes"><Segmented options={[["auto", "Sistema"], ["light", "Claro"], ["dark", "Oscuro"]]} value={mode} label="Tema" onchange={setMode} /></div>{/snippet}
 <p class="page-lead">Cada pieza de la interfaz, por familia, con los mismos componentes que las páginas. Lo que se vive como el mismo tipo de cosa tiene que verse igual; las medidas salen de la escala de <code>maestro.css</code>.</p>
 
 {#if m}
@@ -110,13 +108,19 @@
     <Ranges />
   </div>
 
-  <h2 class="section-title">Encabezado de la portada</h2>
-  <div class="mu-row">
-    <div class="page-actions">
-      <span class="updated" title="Se actualiza cada 15 segundos">Actualizado {time(data.Updated)}</span>
-      <button type="button" class="btn outlined"><i>edit</i><span>Editar</span></button>
-    </div>
+  <h2 class="section-title">Encabezado de página</h2>
+  <p class="page-lead">El único (<code>PageHead</code>): el título y las acciones en la misma fila de 48 px, las acciones siempre arriba a la derecha; las herramientas, en el celular, en una fila propia.</p>
+  <div class="mu-box">
+    <PageHead title="Servicios" sub={muUpdated} actions={muEdit} />
+    <PageHead title="Hardware" tools={muRanges} actions={muEdit} />
+    <PageHead title="Jellyfin" back="/muestrario" lead={muIcon} sub={muState} actions={muSvc} />
   </div>
+  {#snippet muUpdated()}<span class="updated">Actualizado {time(data.Updated)}</span>{/snippet}
+  {#snippet muRanges()}<Ranges />{/snippet}
+  {#snippet muEdit()}<button type="button" class="btn outlined collapse" aria-label="Editar"><i>edit</i><span>Editar</span></button>{/snippet}
+  {#snippet muIcon()}<SvcIcon icon="movie" />{/snippet}
+  {#snippet muState()}<StatePill state="up" label="Arriba" /><span>Películas y series</span>{/snippet}
+  {#snippet muSvc()}<button type="button" class="btn tonal collapse" aria-label="Abrir"><i>open_in_new</i><span>Abrir</span></button><button type="button" class="btn outlined collapse" aria-label="Copiar informe"><i>content_copy</i><span>Copiar informe</span></button>{/snippet}
 
   <h2 class="section-title">Insignias y chips</h2>
   <div class="mu-row">

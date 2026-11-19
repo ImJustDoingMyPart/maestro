@@ -141,7 +141,7 @@ main.responsive {
    (:not(.grid, nav, .row) > :not(progress.max) + :is(…)). En los
    componentes propios el espacio lo da el gap del contenedor: ese margen
    desalinea (el pie de una tarjeta, el segundo gráfico de una fila). */
-:is(.topbar, .svc-card, .svc-foot, .svc-head, .cards, .card-slot, .groups, .group, .group-head, .page-head, .summary, .hw-sections, .hw-section, .hw-tiles, .hw-charts, .hw-cards, .hw-tile, .chart, .chart-head, .hw-host, .hw-host-head, .hw-table, .card-menu-list, .notif-scroll, .notif-list, .member-row, .mu-grid, .mu-box, .mu-row, .mu-radii, .mu-icons, .login, .login-card, .login-form, .tab-toolbar, .tab-toolbar-end, .tab-surface-foot) > :not(.stack-members) {
+:is(.topbar, .svc-card, .svc-foot, .svc-head, .cards, .card-slot, .groups, .group, .group-head, .page-head, .page-head-lead, .page-sub, .page-tools, .page-actions, .summary, .hw-sections, .hw-section, .hw-tiles, .hw-charts, .hw-cards, .hw-tile, .chart, .chart-head, .hw-host, .hw-host-head, .hw-table, .card-menu-list, .notif-scroll, .notif-list, .member-row, .mu-grid, .mu-box, .mu-row, .mu-radii, .mu-icons, .login, .login-card, .login-form, .tab-toolbar, .tab-toolbar-end, .tab-surface-foot) > :not(.stack-members) {
   margin-block-start: 0 !important;
 }
 /* Los servicios de un stack quedan afuera del !important: la portada de
@@ -427,30 +427,109 @@ article.svc-card.svc-card > ul.stack-members.stack-members.stack-members {
 
 /* ---------- Encabezado de página ---------- */
 
-/* Es un <header>: Beer le pone padding y alto mínimo. */
+/* La grilla de página (PageHead.svelte, criterio en PLAN.md): el título
+   y los botones caen en el mismo lugar en todas las pantallas.
+
+     lead   title   tools  actions     fila de 48 px
+            sub                        subtítulo, opcional
+     tools  (en el celular)
+
+   Las columnas vacías miden 0 y no hay column-gap: el espacio lo pone
+   cada pieza, así una página sin "volver" tiene el título en el borde. */
 header.page-head {
-  padding: 0;
+  padding: 0; /* Beer le pone relleno, fondo y alto mínimo a un header */
   background: none;
+  min-block-size: 0;
 }
 .page-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(3rem, auto);
+  grid-template-areas:
+    "lead title tools actions"
+    ". sub sub sub";
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
-  min-block-size: 3rem;
   margin: 0 0 var(--sp-4);
 }
+.page-head-lead {
+  grid-area: lead;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-inline-end: var(--sp-3);
+}
+/* La flecha queda con el dibujo en el borde, no su círculo. */
+.page-back {
+  margin-inline-start: calc(-1 * var(--sp-2));
+}
+.page-head-lead > .svc-icon {
+  inline-size: 3rem;
+  block-size: 3rem;
+  border-radius: var(--r-icon);
+}
+.page-head-lead > .svc-icon img {
+  inline-size: 2rem;
+  block-size: 2rem;
+}
 .page-title {
-  flex: 1 1 auto;
+  grid-area: title;
   margin: 0;
   font: var(--type-headline);
   letter-spacing: 0;
   color: var(--on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.page-actions {
+.page-sub {
+  grid-area: sub;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+  min-inline-size: 0;
+  color: var(--on-surface-variant);
+  font: var(--type-body-s);
+}
+.page-sub > :last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-sub > .state-pill {
+  flex: none;
+  min-inline-size: 0;
+  block-size: auto;
+}
+.page-tools {
+  grid-area: tools;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-inline-start: var(--sp-3);
+}
+.page-actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-inline-start: var(--sp-3);
+}
+@media (max-width: 600px) {
+  .page-head {
+    grid-template-areas:
+      "lead title title actions"
+      ". sub sub sub"
+      "tools tools tools tools";
+  }
+  .page-tools {
+    margin: 0;
+    padding-block-start: var(--sp-4); /* el margen de arriba lo anula la regla de Beer */
+  }
+  .page-tools > *,
+  .page-tools .segmented {
+    flex: 1;
+    inline-size: auto;
+  }
 }
 .page-lead {
   margin: calc(-1 * var(--sp-2)) 0 var(--sp-6);
@@ -540,16 +619,10 @@ header.page-head {
   line-height: 1;
   color: var(--primary);
 }
-/* Hora de la última vuelta, en el encabezado de la portada antes de
-   "Editar", a 16 px del botón para que no se lea como parte de él. */
+/* Hora de la última vuelta, en el subtítulo de la portada. */
 .updated {
-  color: var(--on-surface-variant);
-  font: var(--type-caption);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.page-actions > .updated {
-  margin-inline-end: var(--sp-2);
 }
 .updated:empty {
   display: none;
@@ -606,7 +679,6 @@ header.page-head {
   display: flex;
   flex-direction: column;
   gap: var(--sp-8);
-  margin-block-start: var(--sp-8);
 }
 .groups > .group {
   margin: 0;
@@ -1069,7 +1141,8 @@ html {
 }
 /* En el celular las tres pestañas entran sin correrse, y la barra de
    Compose va en dos filas parejas: el archivo a todo el ancho y las
-   cuatro acciones repartidas en una fila, sin ícono para que entren. */
+   cuatro acciones en una fila, con su ícono, cada una con el ancho de su
+   texto y repartiéndose lo que sobra. */
 @media (max-width: 600px) {
   .service-tabs > a {
     flex: 1;
@@ -1081,16 +1154,13 @@ html {
     inline-size: 100%;
   }
   .tab-toolbar-end {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    flex-wrap: nowrap;
     inline-size: 100%;
     margin-inline-start: 0;
   }
-  .tab-toolbar-end > .btn {
-    padding-inline: var(--sp-2);
-  }
-  .tab-toolbar-end > .btn > i {
-    display: none;
+  .tab-toolbar-end > .btn:has(> i) {
+    flex: 1 1 auto;
+    padding-inline: var(--sp-3);
   }
   /* El pie: la ruta en su fila y los botones juntos a la derecha. */
   .tab-surface-foot > :first-child {
@@ -1107,15 +1177,20 @@ html {
 .tab-message {
   margin-block: var(--sp-3);
 }
-.service-header h5 {
-  margin: 0;
-}
 
-/* Los datos del servicio son chips: van a 8 px, como el resumen de la
-   portada. */
-.service-facts {
+/* La barra de la página: la fila de chips que sigue al encabezado (el
+   resumen de la portada, los hosts de Hardware, los datos de un
+   servicio). Lo que sigue empieza siempre a la misma distancia. */
+.page-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--sp-2);
-  margin-block: var(--sp-1) 0;
+  margin: 0 0 var(--sp-6);
+}
+/* Beer le pone 1rem arriba a un nav que sigue a otro elemento. */
+.page-bar {
+  margin-block-start: 0 !important;
 }
 
 /* Visor de logs */
@@ -1516,19 +1591,14 @@ nav.segmented > button.active.active {
   border-radius: var(--r-full) !important;
 }
 
-/* Pestañas de host: una píldora por host, con su estado. */
-.host-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  margin: 0 0 var(--sp-6);
-}
+/* Pestañas de host: un chip por host, con su estado. Sin elegir, el
+   mismo fondo que los chips del resumen; el elegido, tonal. */
 .host-tab {
-  box-shadow: inset 0 0 0 1px var(--outline-variant);
-  color: var(--on-surface-variant);
+  background: var(--surface-container);
+  color: var(--on-surface);
 }
 .host-tab:hover {
-  background: color-mix(in srgb, var(--on-surface) var(--a-hover), transparent);
+  background: color-mix(in srgb, var(--on-surface) var(--a-hover), var(--surface-container));
 }
 .host-tab.active {
   background: var(--secondary-container);
@@ -1901,49 +1971,6 @@ a.hw-row:hover {
   font: var(--type-body-s);
 }
 
-/* En el celular: el selector de rango ocupa la fila y los botones se
-   reparten el ancho. */
-@media (max-width: 600px) {
-  .page-head .segmented {
-    flex: 1;
-    inline-size: auto;
-  }
-  .page-head:has(.segmented) .page-actions {
-    inline-size: 100%;
-  }
-}
-
-/* Cabecera de la página de un servicio o de un stack. */
-.service-header > nav {
-  gap: var(--sp-4);
-  min-inline-size: 0; /* Beer hace del header una grilla */
-}
-.service-header .svc-icon {
-  inline-size: 3.5rem;
-  block-size: 3.5rem;
-  border-radius: var(--r-icon);
-}
-.service-header .svc-icon img {
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-}
-.service-header h5 {
-  font: var(--type-headline);
-}
-/* Nombre y descripción en una línea cada uno, cortados con "…" como en
-   las tarjetas; el estado no reserva el ancho de una columna. */
-.service-header .max {
-  min-inline-size: 0;
-}
-.service-header .max > * {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.service-header .state-pill {
-  min-inline-size: 0;
-}
-
 .topbar > .max {
   flex: 1;
 }
@@ -2045,9 +2072,6 @@ a.row-main:hover .row-title > span:last-child {
 }
 .found-host > .section-title .state-pill {
   min-inline-size: 0;
-}
-.page-head > .icon-btn {
-  margin-inline-start: calc(-1 * var(--sp-2));
 }
 
 .hw-row.hw-row-more {
