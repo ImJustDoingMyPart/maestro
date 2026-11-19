@@ -155,6 +155,9 @@ func detail(svc catalog.Service, st status.Status) serviceDetail {
 		d.LogsURL = "/logs/" + escapeID(svc.ID)
 		d.MetricsURL = metricsPath(svc.ID)
 	}
+	if svc.Source == catalog.SourceCompose && len(svc.Containers) == 0 {
+		d.NoLogs = "El stack está bajado: no hay contenedores ni logs. Abajo, sus cambios de estado."
+	}
 	return d
 }
 

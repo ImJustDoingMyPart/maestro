@@ -141,6 +141,15 @@ func TestStackYRedirecciones(t *testing.T) {
 	}
 }
 
+// Un servicio de un stack bajado explica por qué no tiene logs.
+func TestServicioDeStackBajado(t *testing.T) {
+	srv := testServerWith(t, stackSnap(), nil, &fakeStacks{})
+	_, b := getPage(t, loggedIn(t, srv), srv.URL+"/services/media/jellyfin")
+	if !strings.Contains(b, "El stack está bajado") {
+		t.Errorf("falta el motivo:\n%s", b)
+	}
+}
+
 func TestPaginaDeStack(t *testing.T) {
 	fs := &fakeStacks{files: agent.StackFiles{Project: "media", Dir: "/srv/media", Files: []agent.StackFile{
 		{Name: agent.FileCompose, Path: "/srv/media/compose.yml", Exists: true, Content: "services:\n  x: {image: \"<script>\"}\n", Hash: "sha256:1"},

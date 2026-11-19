@@ -1047,6 +1047,14 @@ html {
 .tab-toolbar .segmented {
   max-inline-size: 100%;
 }
+/* En el celular las tres pestañas entran sin correrse. */
+@media (max-width: 600px) {
+  .service-tabs > a {
+    flex: 1;
+    min-inline-size: 0;
+    padding-inline: var(--sp-1);
+  }
+}
 /* Una aclaración de la pestaña, y lo que reemplaza a su superficie. */
 .tab-note {
   margin-block: var(--sp-2);
