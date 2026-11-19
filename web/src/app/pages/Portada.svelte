@@ -315,11 +315,11 @@
       {/key}
     {/if}
     {#if live && !demo}
-      <button type="button" class="btn outlined edit-toggle" aria-pressed={editing} onclick={() => setEditing(!editing)}>
+      <button type="button" class="btn outlined edit-toggle collapse" aria-pressed={editing} aria-label={editing ? "Listo" : "Editar"} title="Ordenar, agrupar y ocultar tarjetas" onclick={() => setEditing(!editing)}>
         {#if editing}<i>check</i><span>Listo</span>{:else}<i>edit</i><span>Editar</span>{/if}
       </button>
       <div class="s">
-        <form method="post" action="/logout"><button class="icon-btn" title="Salir" aria-label="Salir"><i>logout</i></button></form>
+        <form method="post" action="/logout"><button class="btn outlined collapse" title="Salir" aria-label="Salir"><i>logout</i><span>Salir</span></button></form>
       </div>
     {/if}
   </div>

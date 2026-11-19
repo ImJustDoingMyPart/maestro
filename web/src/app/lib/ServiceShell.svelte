@@ -34,8 +34,8 @@
     <a class="icon-btn" href={back} title="Volver" aria-label="Volver a Servicios"><i>arrow_back</i></a>
     <span class="m l"><SvcIcon logo={svc.Logo} icon={svc.Icon} /></span>
     <div class="max">
-      <h5 class="small">{svc.Name}</h5>
-      <div class="small-text secondary-text">{svc.Description}</div>
+      <h5 class="small" title={svc.Name}>{svc.Name}</h5>
+      <div class="small-text secondary-text" title={svc.Description}>{svc.Description}</div>
     </div>
     <StatePill state={svc.State} label={stateLabel(svc.State)} />
     {#if svc.ReportURL}<ReportButton url={svc.ReportURL} />{/if}
@@ -45,21 +45,21 @@
   </nav>
 </header>
 
-<nav class="wrap small-space service-facts">
-  <span class="chip no-border surface-container"><i>category</i><span>{svc.Source}</span></span>
-  {#if svc.Host}<span class="chip no-border surface-container"><i>dns</i><span>{svc.Host}</span></span>{/if}
+<nav class="wrap service-facts">
+  <span class="stat"><i>category</i><span>{svc.Source}</span></span>
+  {#if svc.Host}<span class="stat"><i>dns</i><span>{svc.Host}</span></span>{/if}
   {#each svc.Containers ?? [] as c (c.Name)}
-    <span class="chip no-border surface-container" title={c.Image}>
+    <span class="stat" title={c.Image}>
       <span class="dot {chipDot(c)}"></span>
       <span>{c.Name} · {c.State}{c.Health ? " (" + c.Health + ")" : ""}{c.Restarts ? " · " + c.Restarts + " reinicios" : ""}</span>
     </span>
   {/each}
   {#each svc.Members ?? [] as m (m.Href + m.Name)}
-    <a class="chip no-border surface-container" href={m.Href} title={stateLabel(m.State)}>
+    <a class="stat link" href={m.Href} title={stateLabel(m.State)}>
       <span class="dot {m.State}"></span><span>{m.Name}</span>
     </a>
   {/each}
-  {#if svc.URL}<a class="chip no-border surface-container s" href={svc.URL} target="_blank" rel="noopener"><i>open_in_new</i><span>Abrir</span></a>{/if}
+  {#if svc.URL}<a class="stat link s" href={svc.URL} target="_blank" rel="noopener"><i>open_in_new</i><span>Abrir</span></a>{/if}
 </nav>
 
 {#if svc.Reasons?.length && svc.State !== "up"}

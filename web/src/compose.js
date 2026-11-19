@@ -33,10 +33,8 @@ const theme = EditorView.theme({
   "&": {
     color: "var(--on-surface)",
     backgroundColor: "var(--surface-container-lowest)",
-    fontSize: "0.875rem",
   },
   "&.cm-focused": { outline: "2px solid var(--primary)", outlineOffset: "-1px" },
-  ".cm-scroller": { fontFamily: "ui-monospace, 'JetBrains Mono', 'Cascadia Code', Menlo, Consolas, monospace", lineHeight: "1.5" },
   ".cm-content": { caretColor: "var(--primary)" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--primary)" },
   ".cm-gutters": {
@@ -96,6 +94,7 @@ const highlight = HighlightStyle.define([
 ]);
 
 const editable = new Compartment(); // se apaga mientras se guarda
+const narrow = window.matchMedia("(max-width: 600px)");
 
 function extensions(file, onChange) {
   return [
@@ -121,6 +120,9 @@ function extensions(file, onChange) {
     // YAML no acepta tabulaciones en la sangría: lo pegado llega con
     // espacios. (La tecla Tab ya indenta con espacios: indentUnit.)
     file === "env" ? [] : EditorView.clipboardInputFilter.of((text) => tabsToSpaces(text)),
+    // En el celular las líneas largas siguen abajo: correr el editor de
+    // costado esconde el principio de cada línea detrás de los números.
+    narrow.matches ? EditorView.lineWrapping : [],
     EditorView.contentAttributes.of({ "aria-label": file === "env" ? ".env" : "compose.yml" }),
   ];
 }

@@ -65,9 +65,9 @@
   }
 </script>
 
-<button class="btn outlined" disabled={busy} title="Copia un resumen en Markdown (estado, checks, logs y compose, con los secretos censurados) para pegarlo en un agente de IA" {onclick}>
+<button class="btn outlined collapse" disabled={busy} aria-label={label || "Copiar informe"} title="Copia un resumen en Markdown (estado, checks, logs y compose, con los secretos censurados) para pegarlo en un agente de IA" {onclick}>
   <i>{icon || "content_copy"}</i>
-  <span class="m l">{label || "Copiar informe"}</span>
+  <span>{label || "Copiar informe"}</span>
 </button>
 
 {#if shown !== null}

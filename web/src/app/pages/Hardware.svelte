@@ -190,8 +190,8 @@
   <div class="page-actions">
     <Ranges />
     {#if editable}
-      <button type="button" class="btn outlined edit-toggle" aria-pressed={editing} title="Ordenar y ocultar lo que se ve de este host" onclick={() => setEditing(!editing)}>
-        {#if editing}<i>check</i><span class="m l">Listo</span>{:else}<i>edit</i><span class="m l">Editar</span>{/if}
+      <button type="button" class="btn outlined edit-toggle collapse" aria-pressed={editing} aria-label={editing ? "Listo" : "Editar"} title="Ordenar y ocultar lo que se ve de este host" onclick={() => setEditing(!editing)}>
+        {#if editing}<i>check</i><span>Listo</span>{:else}<i>edit</i><span>Editar</span>{/if}
       </button>
     {/if}
   </div>
