@@ -505,7 +505,11 @@ header.page-head {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+  min-block-size: 2.5rem; /* el alto de un control: con texto o con el rango, la barra que sigue cae igual */
+  box-sizing: content-box; /* en el celular el relleno de arriba va aparte */
   margin-inline-start: var(--sp-3);
+  color: var(--on-surface-variant);
+  font: var(--type-body-s);
 }
 .page-actions {
   grid-area: actions;
@@ -619,7 +623,8 @@ header.page-head {
   line-height: 1;
   color: var(--primary);
 }
-/* Hora de la última vuelta, en el subtítulo de la portada. */
+/* Hora de la última vuelta: la herramienta de la portada, en el lugar del
+   rango de Hardware. */
 .updated {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

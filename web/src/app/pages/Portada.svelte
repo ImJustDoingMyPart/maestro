@@ -306,7 +306,7 @@
 
 <svelte:document onclick={outside} onkeydown={keydown} />
 
-<PageHead title="Servicios" sub={updated || demo ? subline : null} actions={live && !demo ? headActions : null} />
+<PageHead title="Servicios" tools={updated || demo ? subline : null} actions={live && !demo ? headActions : null} />
 {#snippet subline()}
   {#if demo}<span>demo</span>{/if}
   {#if updated}

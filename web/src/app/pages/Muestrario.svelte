@@ -109,9 +109,9 @@
   </div>
 
   <h2 class="section-title">Encabezado de página</h2>
-  <p class="page-lead">El único (<code>PageHead</code>): el título y las acciones en la misma fila de 48 px, las acciones siempre arriba a la derecha; las herramientas, en el celular, en una fila propia.</p>
+  <p class="page-lead">El único (<code>PageHead</code>): el título y las acciones en la misma fila de 48 px, las acciones siempre arriba a la derecha; las herramientas (el rango, la hora de actualización), en el celular, en una fila propia de 40 px, así la barra que sigue cae a la misma altura.</p>
   <div class="mu-box">
-    <PageHead title="Servicios" sub={muUpdated} actions={muEdit} />
+    <PageHead title="Servicios" tools={muUpdated} actions={muEdit} />
     <PageHead title="Hardware" tools={muRanges} actions={muEdit} />
     <PageHead title="Jellyfin" back="/muestrario" lead={muIcon} sub={muState} actions={muSvc} />
   </div>
