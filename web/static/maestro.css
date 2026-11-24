@@ -940,8 +940,10 @@ body.light .svc-icon img.mono { filter: none; }
   inset-block-start: calc(100% + var(--sp-1));
   transform-origin: top right;
 }
+/* El menú mide lo que su ítem más largo: el ancho fijo dejaba un hueco
+   a la derecha que el texto no llenaba. */
 .card-menu-list {
-  min-inline-size: 13rem;
+  inline-size: max-content;
   padding-block: var(--sp-2);
   display: flex;
   flex-direction: column;
