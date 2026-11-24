@@ -944,7 +944,7 @@ body.light .svc-icon img.mono { filter: none; }
    a la derecha que el texto no llenaba. */
 .card-menu-list {
   inline-size: max-content;
-  padding-block: var(--sp-2);
+  padding: var(--sp-1);
   display: flex;
   flex-direction: column;
   cursor: default;
@@ -969,14 +969,17 @@ body.light .svc-icon img.mono { filter: none; }
   justify-content: flex-start;
   gap: var(--sp-3);
   /* El ancho incluye el relleno: si no, el ítem (y su resaltado al pasar
-     el mouse) se pasaba 28 px del borde del menú. */
+     el mouse) se pasaba 28 px del borde del menú. El ítem queda a --sp-1
+     del borde de la caja y su radio es el de la caja menos esa distancia
+     (--r-l − --sp-1 = --r-m): el resaltado sigue la curva de la caja. El
+     relleno descuenta esa distancia, así el ícono queda a --sp-3 del borde. */
   box-sizing: border-box;
   inline-size: 100%;
   block-size: 3rem;
   margin: 0;
-  padding: 0 var(--sp-4) 0 var(--sp-3);
+  padding: 0 var(--sp-3) 0 var(--sp-2);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-m);
   background: transparent;
   color: var(--on-surface);
   font: var(--type-body-m);
@@ -2372,13 +2375,13 @@ dialog.modal::backdrop {
 .notif-scroll {
   min-block-size: 0;
   overflow-y: auto;
-  padding-block: var(--sp-2);
+  padding: var(--sp-1);
 }
 /* Rótulos y aviso, alineados con los íconos de los ítems. */
 .notif-section,
 .notif-note {
   margin: 0;
-  padding: var(--sp-2) var(--sp-4) var(--sp-1) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3) var(--sp-1) var(--sp-2);
 }
 .notif-section {
   font: var(--type-label-m);
@@ -2386,7 +2389,7 @@ dialog.modal::backdrop {
 }
 .notif-panel .empty-state {
   margin: 0;
-  padding: var(--sp-6) var(--sp-4);
+  padding: var(--sp-6) var(--sp-3);
   background: transparent;
   box-shadow: none;
 }
