@@ -949,6 +949,11 @@ body.light .svc-icon img.mono { filter: none; }
   flex-direction: column;
   cursor: default;
 }
+/* Sin lugar debajo, encima del botón (lo decide Menu.svelte). */
+.card-menu-list.up {
+  inset-block: auto calc(100% + var(--sp-1));
+  transform-origin: bottom right;
+}
 .card-menu-list,
 .notif-panel {
   border-radius: var(--r-l);
