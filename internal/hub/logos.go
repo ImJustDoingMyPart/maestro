@@ -163,15 +163,17 @@ func (s *server) searchIcons(w http.ResponseWriter, r *http.Request) {
 	if len(q) > 60 {
 		q = q[:60]
 	}
-	type hit struct {
-		Spec    string `json:"spec"`
-		Title   string `json:"title"`
-		Src     string `json:"src"`
-		SrcDark string `json:"srcDark,omitempty"`
-	}
-	out := []hit{}
+	out := []iconHit{}
 	for _, h := range s.icons.Search(q, 24) {
-		out = append(out, hit{h.Spec, h.Title, h.Ref.Src, h.Ref.SrcDark})
+		out = append(out, iconHit{h.Spec, h.Title, h.Ref.Src, h.Ref.SrcDark})
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// iconHit es un resultado de /icons/search.
+type iconHit struct {
+	Spec    string `json:"spec"`
+	Title   string `json:"title"`
+	Src     string `json:"src"`
+	SrcDark string `json:"srcDark,omitempty"`
 }

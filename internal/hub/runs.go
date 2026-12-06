@@ -25,6 +25,18 @@ type runLine struct {
 	Line   string    `json:"line"`
 }
 
+// runStarted es la respuesta de POST .../actions/{action}: dónde seguir la
+// salida.
+type runStarted struct {
+	Run string `json:"run"`
+}
+
+// runEnd es el data del evento "end" de /runs/{id}: el resumen y si salió bien.
+type runEnd struct {
+	Text string `json:"text"`
+	OK   bool   `json:"ok"`
+}
+
 // run es una acción de compose en curso o terminada. El hub lee la salida
 // del agent hasta el final, haya o no un navegador mirando, y la guarda acá.
 type run struct {

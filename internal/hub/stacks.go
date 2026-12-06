@@ -266,7 +266,7 @@ func (s *server) startAction(w http.ResponseWriter, r *http.Request) {
 			run.append(runLine{TS: ev.TS, Stream: ev.Stream, Line: ev.Line})
 		}
 	}()
-	writeJSON(w, http.StatusOK, map[string]string{"run": "/runs/" + run.ID})
+	writeJSON(w, http.StatusOK, runStarted{Run: "/runs/" + run.ID})
 }
 
 // streamRun atiende GET /runs/{id}: la salida de una acción como
@@ -303,7 +303,7 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 		}
 		if done {
 			text, ok := run.summary()
-			data, _ := json.Marshal(map[string]any{"text": text, "ok": ok})
+			data, _ := json.Marshal(runEnd{Text: text, OK: ok})
 			sse.raw("event: end\ndata: " + string(data) + "\n\n")
 			_ = sse.flush()
 			return
