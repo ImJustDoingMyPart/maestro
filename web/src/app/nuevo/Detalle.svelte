@@ -7,7 +7,9 @@
   import { nuevo } from "$lib/rutas.ts";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Play from "@lucide/svelte/icons/play";
-  import type { ApiCard } from "$lib/api.gen.ts";
+  import type { ApiCard, PageData } from "$lib/api.gen.ts";
+  import { getPage } from "$lib/api.ts";
+  import Logs from "$lib/components/Logs.svelte";
   import { Button } from "$lib/components/ui/button/index.ts";
   import Estado from "$lib/components/Estado.svelte";
   import Horas from "$lib/components/Horas.svelte";
@@ -16,6 +18,22 @@
   import MenuServicio, { type Accion } from "./MenuServicio.svelte";
 
   let { card, act }: { card: ApiCard; act: (a: Accion) => void } = $props();
+
+  // Los logs salen de la página del servicio (un stack no tiene: los tiene
+  // cada uno de sus servicios).
+  let logs = $state<{ url: string; replicas: string[]; sin: string } | null>(null);
+  $effect(() => {
+    const href = card.href;
+    logs = null;
+    if (!href) return;
+    getPage<Pick<PageData, "Svc">>(href + "?shell=1").then(
+      ({ data }) => {
+        const s = data.Svc;
+        if (s && card.href === href) logs = { url: s.LogsURL, replicas: (s.Containers ?? []).map((c) => c.Name), sin: s.NoLogs };
+      },
+      () => {},
+    );
+  });
 </script>
 
 <header class="flex items-center gap-3 p-4">
@@ -37,6 +55,16 @@
       <div class="ring-border flex flex-col gap-1 rounded-caja p-3 ring-1">
         <span class="text-muted-foreground text-rotulo uppercase tracking-rotulo">RAM</span><span class="text-titulo tabular-nums">{bytes(card.mem)}</span>
       </div>
+    </section>
+  {/if}
+  {#if logs}
+    <section class="flex flex-col gap-2">
+      <h3 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">Logs</h3>
+      {#if logs.url}
+        {#key logs.url}<Logs stream={logs.url} replicas={logs.replicas} fijo />{/key}
+      {:else}
+        <p class="text-muted-foreground text-chico">{logs.sin}</p>
+      {/if}
     </section>
   {/if}
   {#if card.members.length}

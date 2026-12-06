@@ -440,8 +440,9 @@
 [data-compose] .msg-text button {
 	@apply border-border ms-2 rounded-control border px-2;
 }
-/* La salida de una acción es corta: alto fijo (el del panel lateral), no
-   hasta el borde como los logs del servicio. */
-[data-compose] .run-output .log-scroll {
+/* La salida de una acción y los logs del detalle de la portada: alto fijo
+   (el del panel lateral), no hasta el borde como los logs del servicio. */
+[data-compose] .run-output .log-scroll,
+[data-logs][data-fijo] .log-scroll {
 	height: var(--container-lateral);
 }
