@@ -275,7 +275,7 @@
           <Table.Row class={cn(r.Members?.length && "cursor-pointer")} onclick={() => r.Members?.length && alternarStack(r.Name)}>
             <Table.Cell class="max-w-0 ps-4">
               <div class="flex items-center gap-3">
-                <Sigla nombre={r.Name} logo={logoDe(r.Logo)} />
+                <Sigla nombre={r.Name} logo={logoDe(r.Logo)} icono={r.Icon} />
                 {#if r.Members?.length}
                   <span class="truncate font-medio">{r.Name}</span>
                   <span class="text-muted-foreground text-chico tabular-nums">{r.Members.length}</span>

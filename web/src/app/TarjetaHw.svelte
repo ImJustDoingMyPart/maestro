@@ -27,7 +27,7 @@
   data-hw-item={c.ID || undefined}
 >
   <div class="flex min-w-0 items-center gap-2">
-    {#if c.Logo}<Sigla nombre={c.Title} logo={logoDe(c.Logo)} />{/if}
+    {#if c.Logo || c.Key}<Sigla nombre={c.Title} logo={logoDe(c.Logo)} icono={c.Icon} />{/if}
     <span class="text-muted-foreground min-w-0 flex-1 truncate text-rotulo uppercase tracking-rotulo" title={c.Title}>
       {#if c.Href}<a class="after:absolute after:inset-0 hover:underline" href={c.Href}>{c.Title}</a>{:else}{c.Title}{/if}
     </span>

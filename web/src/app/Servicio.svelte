@@ -114,7 +114,7 @@
   <Aviso texto={error || pagina.error} />
   {#if svc}
     <div class="flex flex-wrap items-center gap-2">
-      <Sigla nombre={svc.Name} logo={logoDe(svc.Logo)} />
+      <Sigla nombre={svc.Name} logo={logoDe(svc.Logo)} icono={svc.Icon} />
       <Estado estado={svc.State} />
       <Badge variant="outline"><Shapes />{svc.Source}</Badge>
       {#if svc.Host}<Badge variant="outline"><Server />{svc.Host}</Badge>{/if}

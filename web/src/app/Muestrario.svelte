@@ -35,6 +35,8 @@
   import Estado from "$lib/components/Estado.svelte";
   import Horas from "$lib/components/Horas.svelte";
   import Sigla from "$lib/components/Sigla.svelte";
+  import { simbolos, delHub } from "$lib/simbolos.ts";
+  import { cn } from "$lib/utils.ts";
 
   // demo llega como a todas las páginas; el muestrario es igual en los dos.
   let {}: { demo?: boolean } = $props();
@@ -124,6 +126,19 @@
   <div class="flex items-end gap-3">
     {#each estados as e (e)}<Sigla nombre="Immich" estado={e} />{/each}
     <Sigla nombre="Immich" grande />
+    <Sigla nombre="Router" icono="router" />
+    <Sigla nombre="Router" icono="router" grande />
+  </div>
+{/snippet}
+
+{#snippet iconos()}
+  <div class="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3 lg:grid-cols-4">
+    {#each Object.keys(simbolos) as n (n)}
+      <div class="flex min-w-0 items-center gap-3">
+        <Sigla nombre={n} icono={n} />
+        <span class={cn("truncate text-chico", !delHub.includes(n) && "text-muted-foreground")}>{n}</span>
+      </div>
+    {/each}
   </div>
 {/snippet}
 
@@ -317,6 +332,7 @@
   {@render familia("Letra", letra, "JetBrains Mono para lo que nombra, mide o se toca; Inter para las oraciones que explican.")}
   {@render familia("Estado", estado)}
   {@render familia("Identidad", identidad)}
+  {@render familia("Íconos sin logo", iconos, "Los nombres de Material Symbols que entiende la interfaz, con su ícono de Lucide. En blanco, los que pone el hub; en gris, los comunes que se pueden declarar. Un nombre que no está deja las iniciales.")}
   {@render familia("Selección", seleccion, "Navegación y pestañas, invertidas. Rangos y opciones de un grupo, con la letra encendida y subrayada.")}
   {@render familia("Controles", controles)}
   {@render familia("Formularios", formularios)}

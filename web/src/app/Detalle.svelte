@@ -36,7 +36,7 @@
 </script>
 
 <header class="flex items-center gap-3 p-4">
-  <Sigla nombre={card.name} logo={card.logo} grande />
+  <Sigla nombre={card.name} logo={card.logo} icono={card.icon} grande />
   <div class="flex min-w-0 flex-1 flex-col">
     <span class="truncate text-titulo font-fuerte">{card.name}</span>
     <span class="text-muted-foreground truncate text-chico">{[card.host, card.description].filter(Boolean).join(" · ")}</span>

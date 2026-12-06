@@ -504,7 +504,7 @@
                   {/if}
                   <Table.Cell class="max-w-0 ps-4 md:w-1/3">
                     <div class="flex items-center gap-3">
-                      <Sigla nombre={c.name} logo={c.logo} />
+                      <Sigla nombre={c.name} logo={c.logo} icono={c.icon} />
                       {@render nombreYMotivo(c)}
                     </div>
                   </Table.Cell>
@@ -532,7 +532,7 @@
           <h2 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">Necesitan atención</h2>
           {#each mal as c (c.key)}
             <button class={cn("flex items-start gap-3 rounded-caja p-3 text-start ring-1", c.state === "down" ? "ring-mal" : "ring-aviso")} onclick={() => (elegida = c.key)}>
-              <Sigla nombre={c.name} logo={c.logo} estado={c.state} />
+              <Sigla nombre={c.name} logo={c.logo} icono={c.icon} estado={c.state} />
               {@render nombreYMotivo(c)}
               <ChevronRight class="text-muted-foreground ms-auto size-4 shrink-0 self-center" />
             </button>
@@ -554,7 +554,7 @@
                 {#each filas as c (c.key || c.name)}
                   <div class="flex items-center gap-3 px-3 py-3">
                     <button class="flex min-w-0 flex-1 items-center gap-3 text-start" onclick={() => (elegida = c.key)}>
-                      <Sigla nombre={c.name} logo={c.logo} estado={c.state} />
+                      <Sigla nombre={c.name} logo={c.logo} icono={c.icon} estado={c.state} />
                       {@render nombreYMotivo(c)}
                       {#if c.cpu != null}
                         <span class="text-muted-foreground ms-auto flex shrink-0 flex-col items-end text-chico tabular-nums"><span>{cpu(c.cpu)}</span><span>{bytes(c.mem)}</span></span>

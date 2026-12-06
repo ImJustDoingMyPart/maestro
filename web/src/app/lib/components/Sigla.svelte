@@ -1,6 +1,7 @@
 <!--
-  Identidad de un servicio: su logo, o sus dos primeras letras si no tiene,
-  en un cuadrado, con el punto de estado en la esquina si se lo pasa. El
+  Identidad de un servicio: su logo; si no tiene, el ícono de Lucide que
+  corresponde a su nombre de Material (lib/simbolos.ts), y si tampoco, sus
+  dos primeras letras. Va en un cuadrado, con el punto de estado en la esquina si se lo pasa. El
   logo trae a veces una variante para el tema oscuro; uno monocromo (negro)
   se invierte en oscuro. svc-icon es el gancho de lib/logos.ts, que centra
   el dibujo de cada logo.
@@ -9,8 +10,13 @@
   import Estado from "./Estado.svelte";
   import type { ApiLogo } from "$lib/api.gen.ts";
   import { cn } from "$lib/utils.ts";
+  import { simbolo } from "$lib/simbolos.ts";
 
-  let { nombre, logo = null, estado, grande = false }: { nombre: string; logo?: ApiLogo | null; estado?: string; grande?: boolean } = $props();
+  // icono es el nombre de Material Symbols que manda el hub sin logo (o el
+  // declarado); si lib/simbolos.ts lo conoce, va el de Lucide en lugar de
+  // las iniciales.
+  let { nombre, logo = null, icono = "", estado, grande = false }: { nombre: string; logo?: ApiLogo | null; icono?: string; estado?: string; grande?: boolean } = $props();
+  const Simbolo = $derived(simbolo(icono));
   // Un logo que no carga (el hub todavía no lo bajó, o no existe) deja las
   // iniciales en vez de la imagen rota; uno nuevo lo vuelve a probar.
   let roto = $state<string | null>(null);
@@ -26,6 +32,8 @@
     {:else}
       <img src={logo.src} alt="" loading="lazy" decoding="async" class={cn(img, logo.mono && "dark:invert")} onerror={() => (roto = logo.src)} />
     {/if}
+  {:else if Simbolo}
+    <Simbolo class={grande ? "size-8" : "size-6"} aria-hidden="true" />
   {:else}
     {nombre.slice(0, 2)}
   {/if}
