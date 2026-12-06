@@ -314,3 +314,22 @@
 		min-width: 0;
 	}
 }
+
+/* La leyenda de un gráfico (web/src/charts.ts la arma en el navegador):
+   un cuadradito del color de la serie, el nombre y el valor. Una serie
+   punteada (de la quinta en adelante) lleva el cuadradito hueco. */
+[data-chart] .lg-item {
+	@apply text-muted-foreground flex min-w-0 items-center gap-2 text-chico;
+}
+[data-chart] .lg-swatch {
+	@apply size-3 shrink-0 rounded-insignia;
+}
+[data-chart] .lg-swatch[data-dash] {
+	@apply border-2 border-dashed bg-transparent!;
+}
+[data-chart] .lg-label {
+	@apply max-w-menu truncate;
+}
+[data-chart] .lg-value {
+	@apply text-foreground font-medio whitespace-nowrap tabular-nums;
+}

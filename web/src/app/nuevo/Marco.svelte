@@ -75,7 +75,7 @@
   }
   const secciones: Destino[] = $derived([
     { t: "Servicios", i: Server, u: "/nuevo" },
-    { t: "Hardware", i: Cpu, u: "/hardware" },
+    { t: "Hardware", i: Cpu, u: "/nuevo/hardware" },
     { t: "Descubiertos", i: Radar, u: "/nuevo/descubiertos", n: descubiertos },
     { t: "Ocultos", i: EyeOff, u: "/nuevo/ocultos", n: ocultos },
   ]);

@@ -19,6 +19,7 @@
   import * as InputGroup from "$lib/components/ui/input-group/index.ts";
   import { Label } from "$lib/components/ui/label/index.ts";
   import Sigla from "$lib/components/Sigla.svelte";
+  import { logoDe } from "$lib/format.ts";
   import Marco from "./Marco.svelte";
   import Aviso from "./Aviso.svelte";
 
@@ -68,7 +69,7 @@
         <div class="bg-card ring-border divide-y overflow-hidden rounded-caja ring-1">
           {#each h.filas as r (r.Key)}
             <div class="flex items-center gap-3 px-3 py-3">
-              <Sigla nombre={r.Label} logo={r.Logo && { src: r.Logo.Src, srcDark: r.Logo.SrcDark, mono: r.Logo.Mono }} estado={r.State} />
+              <Sigla nombre={r.Label} logo={logoDe(r.Logo)} estado={r.State} />
               <a href={r.Href} class="flex min-w-0 flex-1 flex-col hover:underline">
                 <span class="truncate font-medio">{r.Label}</span>
                 <span class="text-muted-foreground truncate text-chico" title={r.Sub}>{r.Sub}</span>

@@ -11,6 +11,7 @@
   import Exportar from "./Exportar.svelte";
   import Descubiertos from "./Descubiertos.svelte";
   import Externo from "./Externo.svelte";
+  import Hardware from "./Hardware.svelte";
 
   const demo = document.getElementById("app")?.hasAttribute("data-demo") ?? false;
   const rutas: { re: RegExp; pagina: Component<{ demo?: boolean }> }[] = [
@@ -19,6 +20,7 @@
     { re: /^\/nuevo\/ocultos$/, pagina: Ocultos },
     { re: /^\/nuevo\/exportar$/, pagina: Exportar },
     { re: /^\/nuevo\/descubiertos$/, pagina: Descubiertos },
+    { re: /^\/nuevo\/hardware$/, pagina: Hardware },
     { re: /^\/nuevo\/externos\/[^/]+$/, pagina: Externo },
   ];
   const ruta = rutas.find((r) => r.re.test(location.pathname));

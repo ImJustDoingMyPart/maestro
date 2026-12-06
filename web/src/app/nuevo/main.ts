@@ -4,6 +4,7 @@
 // tiene su CSS y su plantilla (web/templates/nuevo.html), y el hub sirve
 // esta en las rutas /nuevo/….
 import { mount } from "svelte";
+import "uplot/dist/uPlot.min.css";
 import "../../app.css";
 import App from "./App.svelte";
 

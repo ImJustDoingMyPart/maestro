@@ -74,19 +74,59 @@ const SERIES = {
 };
 
 function isDark(): boolean {
-  if (document.body.classList.contains("dark")) return true;
+  if (document.body.classList.contains("dark") || document.documentElement.classList.contains("dark")) return true;
   if (document.body.classList.contains("light")) return false;
   return matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
-// Ejes y grilla con los colores del tema (variables de Beer CSS).
-function palette() {
+// rgb pasa cualquier color de CSS (oklch, var ya resuelta) a sus tres
+// canales, pintando un pixel: el lienzo entiende todo lo que entiende CSS.
+let probe: CanvasRenderingContext2D | null = null;
+function rgb(color: string): [number, number, number] {
+  probe ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  if (!probe) return [128, 128, 128];
+  probe.clearRect(0, 0, 1, 1);
+  probe.fillStyle = color;
+  probe.fillRect(0, 0, 1, 1);
+  const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+  return [r, g, b];
+}
+const hex = (c: [number, number, number]) => "#" + c.map((x) => x.toString(16).padStart(2, "0")).join("");
+
+// Paleta del gráfico. En la interfaz nueva (web/src/app.css), los roles
+// serie-1 a serie-4, la letra apagada y el borde; de la quinta serie en
+// adelante se repiten los grises con línea punteada (dash). En la de hoy,
+// las variables de Beer CSS y la paleta de ocho colores.
+interface Palette {
+  series: string[];
+  dash: (number[] | undefined)[];
+  axis: string;
+  grid: string;
+  dot: string;
+  font: string;
+}
+function palette(): Palette {
+  const root = getComputedStyle(document.documentElement);
+  if (root.getPropertyValue("--serie-1").trim()) {
+    const v = (name: string) => hex(rgb(root.getPropertyValue(name).trim()));
+    const grises = [1, 2, 3, 4].map((i) => v("--serie-" + i));
+    return {
+      series: [...grises, ...grises],
+      dash: [undefined, undefined, undefined, undefined, [6, 4], [6, 4], [6, 4], [6, 4]],
+      axis: v("--muted-foreground"),
+      grid: v("--border"),
+      dot: v("--card"),
+      font: '400 11px "JetBrains Mono", ui-monospace, monospace',
+    };
+  }
   const cs = getComputedStyle(document.body);
   const v = (name: string) => cs.getPropertyValue(name).trim();
   return {
     series: isDark() ? SERIES.dark : SERIES.light,
+    dash: [],
     axis: v("--on-surface-variant"),
     grid: v("--surface-container-highest"),
+    dot: v("--surface-container-low"),
     font: '500 11px "Google Sans Flex", system-ui, sans-serif',
   };
 }
@@ -145,7 +185,7 @@ async function load(el: ChartEl): Promise<void> {
     data = await res.json();
   } catch (err) {
     el.dataset.state = "error";
-    el.querySelector(".chart-msg")?.replaceChildren("No se pudieron leer los datos.");
+    el.querySelector("[data-chart-msg], .chart-msg")?.replaceChildren("No se pudieron leer los datos.");
     return;
   }
   if (!charts.has(el)) return; // se desmontó mientras esperaba
@@ -160,7 +200,7 @@ function lastValue(col: Value[]): Value {
 // Leyenda propia, en HTML: un punto del color, el nombre y el valor. Sin
 // el cursor encima muestra el último valor; con el cursor, el de ese
 // momento (y la hora va arriba a la derecha).
-function buildLegend(el: ChartEl, spec: ChartLine[], colors: string[]): HTMLSpanElement[] {
+function buildLegend(el: ChartEl, spec: ChartLine[], colors: string[], dash: (number[] | undefined)[]): HTMLSpanElement[] {
   const box = el.querySelector("[data-chart-legend]")!;
   box.replaceChildren();
   box.classList.toggle("single", spec.length === 1);
@@ -170,6 +210,8 @@ function buildLegend(el: ChartEl, spec: ChartLine[], colors: string[]): HTMLSpan
     const sw = document.createElement("span");
     sw.className = "lg-swatch";
     sw.style.background = colors[i];
+    sw.style.borderColor = colors[i];
+    if (dash[i]) sw.dataset.dash = "";
     const label = document.createElement("span");
     label.className = "lg-label";
     label.textContent = s.label;
@@ -187,10 +229,10 @@ function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
   const stacked = "stack" in el.dataset;
   const hasData = data.t.length > 0 && data.series.some((s) => s.avg.some((v) => v != null));
   el.dataset.state = hasData ? "ok" : "empty";
-  const msg = el.querySelector(".chart-msg");
+  const msg = el.querySelector("[data-chart-msg], .chart-msg");
   if (msg) msg.textContent = hasData ? "" : "Sin datos en este rango todavía.";
 
-  const box = el.querySelector<HTMLElement>(".chart-plot")!;
+  const box = el.querySelector<HTMLElement>("[data-chart-plot], .chart-plot")!;
   box.replaceChildren();
   el._plot?.destroy();
   el._plot = null;
@@ -219,7 +261,7 @@ function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
 
   const pal = palette();
   const colors = spec.map((_, i) => pal.series[i % pal.series.length]);
-  const legendValues = buildLegend(el, spec, colors);
+  const legendValues = buildLegend(el, spec, colors, spec.map((_, i) => pal.dash[i % pal.series.length]));
   const showLatest = () => {
     raw.forEach((col, i) => (legendValues[i].textContent = fmt(lastValue(col))));
     if (now) now.textContent = "";
@@ -242,7 +284,7 @@ function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
     padding: [8, 4, 0, 0],
     cursor: {
       drag: { x: false, y: false },
-      points: { size: 8, width: 2, stroke: (u: uPlot, si: number) => colors[si - 1], fill: getComputedStyle(document.body).getPropertyValue("--surface-container-low").trim() },
+      points: { size: 8, width: 2, stroke: (u: uPlot, si: number) => colors[si - 1], fill: pal.dot },
     },
     legend: { show: false },
     scales: {
@@ -259,6 +301,7 @@ function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
         label: s.label,
         stroke: colors[i],
         width: 2,
+        dash: pal.dash[i % pal.series.length],
         // Una sola serie: área con degradé. Apiladas: relleno plano suave.
         fill: stacked
           ? alpha(colors[i], 0.18)
@@ -335,7 +378,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", loadAll);
 // Svelte: update vuelve a pedir los datos (cambiaron las series).
 export function mountChart(el: ChartEl): { update(): void; destroy(): void } {
   charts.add(el);
-  const plot = el.querySelector(".chart-plot")!;
+  const plot = el.querySelector("[data-chart-plot], .chart-plot")!;
   resize.observe(plot);
   // Los ejes se miden con la fuente de la página: se espera a que cargue.
   (document.fonts?.ready ?? Promise.resolve()).then<unknown>(() => charts.has(el) && load(el));
