@@ -253,7 +253,7 @@ function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
   };
   const opts: uPlot.Options = {
     width: Math.max(box.clientWidth, 200),
-    height: 190,
+    height: alto(box),
     padding: [8, 4, 0, 0],
     cursor: {
       drag: { x: false, y: false },
@@ -334,12 +334,16 @@ export function onRange(f: (r: string) => void): () => boolean {
   return () => rangeListeners.delete(f);
 }
 
+// alto es el del área de dibujo, que app.css reserva antes de que el
+// gráfico exista (--container-grafico).
+const alto = (plot: Element) => parseFloat(getComputedStyle(plot).minHeight) || 192;
+
 // Al cambiar el ancho (girar el celular, achicar la ventana) se ajusta el
 // tamaño sin volver a pedir los datos.
 const resize = new ResizeObserver((entries) => {
   for (const e of entries) {
     const el = e.target.closest("[data-chart]") as ChartEl | null;
-    if (el?._plot) el._plot.setSize({ width: Math.max(e.contentRect.width, 200), height: 190 });
+    if (el?._plot) el._plot.setSize({ width: Math.max(e.contentRect.width, 200), height: alto(e.target) });
   }
 });
 

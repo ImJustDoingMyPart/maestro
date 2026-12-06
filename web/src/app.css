@@ -176,6 +176,8 @@
 	--container-menu: 14rem;
 	/* El lateral del marco en la computadora. */
 	--container-lateral: 15rem;
+	/* El alto del área de dibujo de un gráfico (charts.ts lo lee de acá). */
+	--container-grafico: 12rem;
 
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
@@ -451,6 +453,12 @@
 }
 [data-compose] .msg-text button {
 	@apply border-border ms-2 rounded-control border px-2;
+}
+/* Un gráfico ocupa su alto desde el principio, antes de que lleguen uPlot
+   y los datos: así no empuja lo que tiene debajo. Si los datos no llegan,
+   queda solo el mensaje. */
+[data-chart]:not([data-state="error"]) [data-chart-plot] {
+	min-height: var(--container-grafico);
 }
 /* La salida de una acción y los logs del detalle de la portada: alto fijo
    (el del panel lateral), no hasta el borde como los logs del servicio. */
