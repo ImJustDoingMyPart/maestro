@@ -25,19 +25,19 @@ type uiServiceSetter interface {
 // externalForm es el formulario de un servicio externo, con lo que la
 // persona escribió (también cuando hay errores).
 type externalForm struct {
-	ID          string // vacío al crear
-	Name        string
-	Group       string
-	URL         string
-	Description string
-	Kind        string // "http" o "tcp"
-	Target      string
-	Expect      string
-	Redirects   bool // seguir redirecciones
-	Interval    string
-	Timeout     string
-	Errors      []string
-	Groups      []string // para sugerir
+	ID          string   `json:"id"` // vacío al crear
+	Name        string   `json:"name"`
+	Group       string   `json:"group"`
+	URL         string   `json:"url"`
+	Description string   `json:"description"`
+	Kind        string   `json:"kind"` // "http" o "tcp"
+	Target      string   `json:"target"`
+	Expect      string   `json:"expect"`
+	Redirects   bool     `json:"redirects"` // seguir redirecciones
+	Interval    string   `json:"interval"`
+	Timeout     string   `json:"timeout"`
+	Errors      []string `json:"errors"`
+	Groups      []string `json:"groups"` // para sugerir
 }
 
 // externalServices lee los externos de la base en la forma que recibe el

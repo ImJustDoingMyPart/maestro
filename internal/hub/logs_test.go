@@ -450,17 +450,17 @@ func TestPaginaDeServicio(t *testing.T) {
 	}
 
 	_, b := getPage(t, c, srv.URL+"/services/media/jellyfin")
-	for _, want := range []string{"Jellyfin", `"LogsURL":"/logs/media/jellyfin"`, `"MetricsURL":"/metrics/media/jellyfin"`, "compose · media"} {
+	for _, want := range []string{"Jellyfin", `"logsURL":"/logs/media/jellyfin"`, `"metricsURL":"/metrics/media/jellyfin"`, "compose · media"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("falta %q en la página", want)
 		}
 	}
 
-	if _, b := getPage(t, c, srv.URL+"/services/router"); !strings.Contains(b, "no tiene logs") || !strings.Contains(b, `"LogsURL":""`) {
+	if _, b := getPage(t, c, srv.URL+"/services/router"); !strings.Contains(b, "no tiene logs") || !strings.Contains(b, `"logsURL":""`) {
 		t.Error("un servicio externo no tiene visor de logs")
 	}
 
-	if res, b := getPage(t, c, srv.URL+"/services/no-existe"); res.StatusCode != http.StatusNotFound || !strings.Contains(b, `"Svc":null`) {
+	if res, b := getPage(t, c, srv.URL+"/services/no-existe"); res.StatusCode != http.StatusNotFound || !strings.Contains(b, `"svc":null`) {
 		t.Errorf("servicio inexistente = %d", res.StatusCode)
 	}
 }

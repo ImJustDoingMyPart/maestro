@@ -54,13 +54,13 @@
   const problemas = "group flex items-start gap-3 rounded-caja p-3 ring-1 data-[estado=down]:ring-mal data-[estado=degraded]:ring-aviso";
 </script>
 
-{#if st.Err}
-  <p class="text-muted-foreground">{st.Err}</p>
+{#if st.err}
+  <p class="text-muted-foreground">{st.err}</p>
 {:else}
-  <section class="flex flex-col gap-4" data-compose bind:this={raiz} data-base={st.Base} data-run={st.Run || undefined} data-run-name={st.RunName || undefined} data-busy={st.Busy ? "" : undefined}>
+  <section class="flex flex-col gap-4" data-compose bind:this={raiz} data-base={st.base} data-run={st.run || undefined} data-run-name={st.runName || undefined} data-busy={st.busy ? "" : undefined}>
     <div class="flex flex-wrap items-center gap-3">
       <ToggleGroup.Root type="single" size="sm" variant="outline" class="file-tabs" aria-label="Archivo" value={archivo} onValueChange={(v) => v && (archivo = v)}>
-        <ToggleGroup.Item value="compose" data-value="compose">{base(st.Compose?.path) || "compose.yml"}</ToggleGroup.Item>
+        <ToggleGroup.Item value="compose" data-value="compose">{base(st.compose?.path) || "compose.yml"}</ToggleGroup.Item>
         <ToggleGroup.Item value="env" data-value="env">.env</ToggleGroup.Item>
       </ToggleGroup.Root>
       <div class="ms-auto flex flex-wrap gap-2">
@@ -70,10 +70,10 @@
         <Button size="sm" variant="destructive" data-action="down" title="docker compose down"><Square />Down</Button>
       </div>
     </div>
-    {#if st.Services?.length !== 1}
+    {#if st.services?.length !== 1}
       <p class="nota text-muted-foreground text-chico">
-        {#if st.Services?.length}
-          Las acciones valen para el stack entero: {#each st.Services as s, i (s.Href)}{i ? ", " : ""}<a class="underline" href={s.Href}>{s.Name}</a>{/each}.
+        {#if st.services?.length}
+          Las acciones valen para el stack entero: {#each st.services as s, i (s.href)}{i ? ", " : ""}<a class="underline" href={s.href}>{s.name}</a>{/each}.
         {:else}
           El stack no tiene contenedores: está bajado o nunca se levantó.
         {/if}
@@ -99,8 +99,8 @@
     </div>
 
     <div class="editor-host ring-border overflow-hidden rounded-caja ring-1">
-      <textarea class="editor-source" data-file="compose" data-hash={st.Compose.hash} data-path={st.Compose.path} readonly aria-label={base(st.Compose.path)} value={st.Compose.content}></textarea>
-      <textarea class="editor-source" data-file="env" data-hash={st.Env.hash} data-path={st.Env.path} readonly hidden aria-label=".env" value={st.Env.content}></textarea>
+      <textarea class="editor-source" data-file="compose" data-hash={st.compose.hash} data-path={st.compose.path} readonly aria-label={base(st.compose.path)} value={st.compose.content}></textarea>
+      <textarea class="editor-source" data-file="env" data-hash={st.env.hash} data-path={st.env.path} readonly hidden aria-label=".env" value={st.env.content}></textarea>
     </div>
 
     <div class="editor-bar flex flex-wrap items-center gap-3">
@@ -137,8 +137,8 @@
 
     <dialog class="down-dialog {dialogo}">
       <div class="flex flex-col gap-4">
-        <h2 class="font-medio">¿Bajar el stack {st.Project}?</h2>
-        <p>docker compose down detiene y borra los contenedores{(st.Services?.length ?? 0) > 1 ? " de los " + st.Services?.length + " servicios" : ""}. Los volúmenes y los datos quedan. Se vuelve a levantar con Up.</p>
+        <h2 class="font-medio">¿Bajar el stack {st.project}?</h2>
+        <p>docker compose down detiene y borra los contenedores{(st.services?.length ?? 0) > 1 ? " de los " + st.services?.length + " servicios" : ""}. Los volúmenes y los datos quedan. Se vuelve a levantar con Up.</p>
         <div class="flex justify-end gap-2">
           <Button variant="outline" data-cancel>Cancelar</Button>
           <Button variant="destructive" data-confirm><Square />Down</Button>

@@ -21,30 +21,31 @@ const (
 
 // checkPanel es un check en la página del servicio.
 type checkPanel struct {
-	Kind     string // "HTTP", "TCP", "Push"
-	Target   string // vacío en push: es el token
-	State    State
-	Last     string    // detalle del último resultado
-	LastAt   time.Time // cero si todavía no corrió
-	Latency  string    // del último resultado; vacío en push
-	Uptime   string    // disponibilidad en historySpan; vacío sin resultados
-	Cert     string    // "certificado hasta el 2027-02-01 (83 días)"; vacío si no aplica
-	CertWarn bool
-	Bars     []bar
+	Kind     string    `json:"kind"`   // "HTTP", "TCP", "Push"
+	Target   string    `json:"target"` // vacío en push: es el token
+	State    State     `json:"state"`
+	Last     string    `json:"last"`    // detalle del último resultado
+	LastAt   time.Time `json:"lastAt"`  // cero si todavía no corrió
+	Latency  string    `json:"latency"` // del último resultado; vacío en push
+	Uptime   string    `json:"uptime"`  // disponibilidad en historySpan; vacío sin resultados
+	Cert     string    `json:"cert"`    // "certificado hasta el 2027-02-01 (83 días)"; vacío si no aplica
+	CertWarn bool      `json:"certWarn"`
+	Bars     []bar     `json:"bars"`
 }
 
 // bar es una barra del historial.
 type bar struct {
-	Class    string // "up", "down", "partial" o "none"
-	From, To time.Time
-	Summary  string // "3 bien, 1 falla"
+	Class   string    `json:"class"` // "up", "down", "partial" o "none"
+	From    time.Time `json:"from"`
+	To      time.Time `json:"to"`
+	Summary string    `json:"summary"` // "3 bien, 1 falla"
 }
 
 // eventRow es un cambio de estado para mostrar.
 type eventRow struct {
-	At     time.Time
-	State  State
-	Reason string
+	At     time.Time `json:"at"`
+	State  State     `json:"state"`
+	Reason string    `json:"reason"`
 }
 
 // checkPanels arma los paneles de los checks del servicio y los cambios de

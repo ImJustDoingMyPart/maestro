@@ -17,7 +17,7 @@
   import Aviso from "./Aviso.svelte";
 
   let { demo = false }: { demo?: boolean } = $props();
-  const pagina = cargar<Pick<PageData, "Hidden">>("/hidden");
+  const pagina = cargar<Pick<PageData, "hidden">>("/hidden");
   let error = $state("");
 
   async function mostrar(key: string) {
@@ -29,17 +29,17 @@
 <Marco titulo="Ocultos" activo="Ocultos" {demo}>
   <p class="nota text-muted-foreground">No se muestran en la portada, pero se siguen vigilando y su página sigue existiendo.</p>
   <Aviso texto={error || pagina.error} />
-  {#if pagina.data?.Hidden?.length}
+  {#if pagina.data?.hidden?.length}
     <Item.Group class="max-w-pagina gap-2">
-      {#each pagina.data.Hidden as r (r.Key)}
+      {#each pagina.data.hidden as r (r.key)}
         <Item.Root variant="outline">
           <Item.Media variant="icon"><EyeOff /></Item.Media>
           <Item.Content>
-            <Item.Title>{r.Name}</Item.Title>
-            <Item.Description>{r.Detail} · {r.Locked ? "lo oculta maestro.yaml" : "oculto el " + dateTime(r.At)}</Item.Description>
+            <Item.Title>{r.name}</Item.Title>
+            <Item.Description>{r.detail} · {r.locked ? "lo oculta maestro.yaml" : "oculto el " + dateTime(r.at)}</Item.Description>
           </Item.Content>
           <Item.Actions>
-            <Button variant="outline" size="sm" disabled={r.Locked || demo} title={r.Locked ? "Se muestra sacando hidden: true de maestro.yaml" : undefined} onclick={() => mostrar(r.Key)}><Eye />Mostrar</Button>
+            <Button variant="outline" size="sm" disabled={r.locked || demo} title={r.locked ? "Se muestra sacando hidden: true de maestro.yaml" : undefined} onclick={() => mostrar(r.key)}><Eye />Mostrar</Button>
           </Item.Actions>
         </Item.Root>
       {/each}

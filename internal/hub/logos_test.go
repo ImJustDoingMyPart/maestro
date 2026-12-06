@@ -34,10 +34,10 @@ func TestCambiarIcono(t *testing.T) {
 		t.Fatalf("guardar = %d %s", res.StatusCode, res.Header.Get("Location"))
 	}
 	// Sin resolver de logos en el test, "router" queda como Material Symbol.
-	if _, b := getPage(t, c, srv.URL+"/discovered"); !strings.Contains(b, `"Icon":"router"`) || !strings.Contains(b, `"IconSet":"router"`) {
+	if _, b := getPage(t, c, srv.URL+"/discovered"); !strings.Contains(b, `"icon":"router"`) || !strings.Contains(b, `"iconSet":"router"`) {
 		t.Error("la bandeja no usa el ícono elegido")
 	}
-	if _, b := getPage(t, c, srv.URL+"/hardware?host=pve"); !strings.Contains(b, `"Icon":"router"`) {
+	if _, b := getPage(t, c, srv.URL+"/hardware?host=pve"); !strings.Contains(b, `"icon":"router"`) {
 		t.Error("la tarjeta de la LXC no usa el ícono elegido")
 	}
 
@@ -50,7 +50,7 @@ func TestCambiarIcono(t *testing.T) {
 	}
 	// Vacío vuelve al de siempre.
 	set("", "/")
-	if _, b := getPage(t, c, srv.URL+"/discovered"); strings.Contains(b, `"Icon":"router"`) {
+	if _, b := getPage(t, c, srv.URL+"/discovered"); strings.Contains(b, `"icon":"router"`) {
 		t.Error("vacío no sacó el ícono elegido")
 	}
 }

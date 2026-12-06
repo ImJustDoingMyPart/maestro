@@ -25,9 +25,9 @@ func TestDemoRoutes(t *testing.T) {
 	}{
 		{"/", false, http.StatusOK, []string{`<div id="app" data-demo>`}},
 		{"/api/portada", false, http.StatusOK, []string{"Jellyfin", "AdGuard Home", "Forgejo", `"demo":true`}},
-		{"/hardware", true, http.StatusOK, []string{`"Title":"Hardware"`}},
-		{"/discovered", true, http.StatusOK, []string{"AdGuardHome.service", `"InFile":"adguard"`, `"Shown":true`}},
-		{"/muestrario", true, http.StatusOK, []string{`"Title":"Muestrario"`}},
+		{"/hardware", true, http.StatusOK, []string{`"title":"Hardware"`}},
+		{"/discovered", true, http.StatusOK, []string{"AdGuardHome.service", `"inFile":"adguard"`, `"shown":true`}},
+		{"/muestrario", true, http.StatusOK, []string{`"title":"Muestrario"`}},
 		{"/static/gen/app/main.js", false, http.StatusOK, nil},
 		{"/static/gen/app/main.css", false, http.StatusOK, nil},
 		{"/no-existe", false, http.StatusNotFound, nil},

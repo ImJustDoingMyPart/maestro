@@ -17,12 +17,12 @@ import (
 
 // chartSpec es un gráfico de la página: sus series y en qué unidad.
 type chartSpec struct {
-	Title  string
-	Unit   string // pct, cores, bytes, rate, temp, plain (ver web/src/charts.ts)
-	Stack  bool
-	Series string // JSON [{key, label}] para data-series
-	ID     string // "chart:cpu" en Hardware (modo edición); vacío en Métricas
-	Hidden bool   // oculto desde el modo edición
+	Title  string `json:"title"`
+	Unit   string `json:"unit"` // pct, cores, bytes, rate, temp, plain (ver web/src/charts.ts)
+	Stack  bool   `json:"stack"`
+	Series string `json:"series"` // JSON [{key, label}] para data-series
+	ID     string `json:"id"`     // "chart:cpu" en Hardware (modo edición); vacío en Métricas
+	Hidden bool   `json:"hidden"` // oculto desde el modo edición
 }
 
 type chartLine struct {
@@ -48,25 +48,26 @@ func (c chartSpec) withID(id string) chartSpec {
 // número grande con su unidad; abajo, una barra (vacía si no aplica, para
 // que midan lo mismo) y una línea de detalle.
 type hwCard struct {
-	ID     string // "tile:cpu": su clave en el modo edición; vacío si no se ordena
-	Hidden bool   // oculto desde el modo edición
-	Icon   string // de Material Symbols
-	Logo   *icons.Ref
-	Title  string
-	Aside  string // al lado del título: "LXC 102"
-	Value  string
-	Unit   string // "129" y "MB": el número va grande y la unidad chica
-	HasBar bool
-	Pct    float64 // para la barra, de 0 a 100
-	Warn   bool    // pasa del 90 % (o 80 °C)
-	Sub    string
+	ID     string     `json:"id"`     // "tile:cpu": su clave en el modo edición; vacío si no se ordena
+	Hidden bool       `json:"hidden"` // oculto desde el modo edición
+	Icon   string     `json:"icon"`   // de Material Symbols
+	Logo   *icons.Ref `json:"logo"`
+	Title  string     `json:"title"`
+	Aside  string     `json:"aside"` // al lado del título: "LXC 102"
+	Value  string     `json:"value"`
+	Unit   string     `json:"unit"` // "129" y "MB": el número va grande y la unidad chica
+	HasBar bool       `json:"hasBar"`
+	Pct    float64    `json:"pct"`  // para la barra, de 0 a 100
+	Warn   bool       `json:"warn"` // pasa del 90 % (o 80 °C)
+	Sub    string     `json:"sub"`
 	// State y StateLabel: el estado, si tiene ("" si no).
-	State      State
-	StateLabel string
-	StateTitle string
-	Href       string
+	State      State  `json:"state"`
+	StateLabel string `json:"stateLabel"`
+	StateTitle string `json:"stateTitle"`
+	Href       string `json:"href"`
 	// Key e IconSet: para "Cambiar ícono" (LXC y VMs).
-	Key, IconSet string
+	Key     string `json:"key"`
+	IconSet string `json:"iconSet"`
 }
 
 // tile es un mosaico de arriba: una hwCard que se ordena y se oculta.
@@ -146,41 +147,54 @@ func (g guestRow) card() hwCard {
 }
 
 type fsRow struct {
-	Mount, Device, FSType string
-	Used, Total           string
-	Pct                   float64
-	PctText               string
-	Warn                  bool
+	Mount   string  `json:"mount"`
+	Device  string  `json:"device"`
+	FSType  string  `json:"fsType"`
+	Used    string  `json:"used"`
+	Total   string  `json:"total"`
+	Pct     float64 `json:"pct"`
+	PctText string  `json:"pctText"`
+	Warn    bool    `json:"warn"`
 }
 
 type smartRow struct {
-	TempC                 *float64
-	Device, Model, Serial string
-	State                 State // up: pasó; down: falló o sectores malos; unknown: sin dato
-	Verdict               string
-	Temp, Hours           string
-	Sectors               string
-	Note                  string
+	TempC   *float64 `json:"tempC"`
+	Device  string   `json:"device"`
+	Model   string   `json:"model"`
+	Serial  string   `json:"serial"`
+	State   State    `json:"state"` // up: pasó; down: falló o sectores malos; unknown: sin dato
+	Verdict string   `json:"verdict"`
+	Temp    string   `json:"temp"`
+	Hours   string   `json:"hours"`
+	Sectors string   `json:"sectors"`
+	Note    string   `json:"note"`
 }
 
 type guestRow struct {
-	Kind, Name, Status string
-	Icon               string
-	Logo               *icons.Ref
-	Key, IconSet       string // clave del descubierto e ícono elegido
-	VMID               int
-	Href               string // su página (descubierto)
-	State              State
-	CPU, Mem           string
-	MemPct             float64
+	Kind    string     `json:"kind"`
+	Name    string     `json:"name"`
+	Status  string     `json:"status"`
+	Icon    string     `json:"icon"`
+	Logo    *icons.Ref `json:"logo"`
+	Key     string     `json:"key"` // clave del descubierto e ícono elegido
+	IconSet string     `json:"iconSet"`
+	VMID    int        `json:"vmid"`
+	Href    string     `json:"href"` // su página (descubierto)
+	State   State      `json:"state"`
+	CPU     string     `json:"cpu"`
+	Mem     string     `json:"mem"`
+	MemPct  float64    `json:"memPct"`
 }
 
 type containerUse struct {
-	Name, Href   string
-	CPU, Mem     string
-	NetRx, NetTx string
-	cpu, mem     float64
-	rx, tx       float64
+	Name     string `json:"name"`
+	Href     string `json:"href"`
+	CPU      string `json:"cpu"`
+	Mem      string `json:"mem"`
+	NetRx    string `json:"netRx"`
+	NetTx    string `json:"netTx"`
+	cpu, mem float64
+	rx, tx   float64
 }
 
 // stackUse es una fila de "Lo que más memoria usa": un stack de compose
@@ -188,46 +202,46 @@ type containerUse struct {
 // o un contenedor suelto.
 type stackUse struct {
 	containerUse
-	Logo    *icons.Ref
-	Icon    string
-	Members []containerUse // vacío: un contenedor suelto
+	Logo    *icons.Ref     `json:"logo"`
+	Icon    string         `json:"icon"`
+	Members []containerUse `json:"members"` // vacío: un contenedor suelto
 	key     string         // la de "Cambiar ícono", para el logo elegido
 	hint    iconHint
 }
 
 // hostHardware es un host en la página de Hardware.
 type hostHardware struct {
-	Name        string
-	OK          bool
-	NoSystem    bool // el agent no manda métricas (es de antes de la etapa 7)
-	Waiting     bool // manda, pero todavía no tiene dos muestras
-	Info        agent.HostInfo
-	Uptime      string
-	At          time.Time
-	Errors      []string
-	Tiles       []tile
-	Charts      []chartSpec
-	FS          []fsRow
-	FSChart     *chartSpec
-	SMART       []smartRow
-	Guests      []guestRow
-	GuestCharts []chartSpec
-	Containers  []stackUse // los stacks y contenedores que más memoria usan
-	MoreCount   int        // cuántos más corren
+	Name        string         `json:"name"`
+	OK          bool           `json:"ok"`
+	NoSystem    bool           `json:"noSystem"` // el agent no manda métricas (es de antes de la etapa 7)
+	Waiting     bool           `json:"waiting"`  // manda, pero todavía no tiene dos muestras
+	Info        agent.HostInfo `json:"info"`
+	Uptime      string         `json:"uptime"`
+	At          time.Time      `json:"at"`
+	Errors      []string       `json:"errors"`
+	Tiles       []tile         `json:"tiles"`
+	Charts      []chartSpec    `json:"charts"`
+	FS          []fsRow        `json:"fs"`
+	FSChart     *chartSpec     `json:"fsChart"`
+	SMART       []smartRow     `json:"smart"`
+	Guests      []guestRow     `json:"guests"`
+	GuestCharts []chartSpec    `json:"guestCharts"`
+	Containers  []stackUse     `json:"containers"` // los stacks y contenedores que más memoria usan
+	MoreCount   int            `json:"moreCount"`  // cuántos más corren
 	// Storage son los sistemas de archivos y los discos; GuestCards, las LXC
 	// y VMs: como tarjetas, igual que los mosaicos.
-	Storage    []hwCard
-	GuestCards []hwCard
+	Storage    []hwCard `json:"storage"`
+	GuestCards []hwCard `json:"guestCards"`
 	// Sections son las secciones, en el orden en que se ven: lo de
 	// siempre (almacenamiento primero) o el elegido en el modo edición.
-	Sections []hwSection
+	Sections []hwSection `json:"sections"`
 }
 
 // hwSection es una sección de Hardware que se ordena y se oculta.
 type hwSection struct {
-	ID     string // "section:storage"
-	Title  string
-	Hidden bool
+	ID     string `json:"id"` // "section:storage"
+	Title  string `json:"title"`
+	Hidden bool   `json:"hidden"`
 }
 
 // sections arma las secciones que tiene el host, en el orden de siempre.

@@ -38,16 +38,17 @@ const (
 var keepalive = 15 * time.Second
 
 // logEvent es el data de cada evento SSE: una línea, con el contenedor si
-// el servicio tiene más de una réplica.
+// el servicio tiene más de una réplica. c y lvl son nombres cortos a
+// propósito (ts:"nombre"): van en cada una de las miles de líneas.
 type logEvent struct {
 	TS        time.Time `json:"ts"`
 	Stream    string    `json:"stream"`
 	Line      string    `json:"line"`
-	Container string    `json:"c,omitempty"`
+	Container string    `json:"c,omitempty" ts:"nombre"`
 	// Level es el nivel cuando la fuente lo dice ("error", "warn"): el
 	// journal tiene la prioridad de syslog. Vacío: el visor lo adivina por
 	// el texto.
-	Level string `json:"lvl,omitempty"`
+	Level string `json:"lvl,omitempty" ts:"nombre"`
 }
 
 // streamLogs atiende GET /logs/{id...}: los logs de un servicio como

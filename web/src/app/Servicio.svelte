@@ -18,7 +18,7 @@
   import type { ChartSpec, PageData, ServiceDetail } from "$lib/api.gen.ts";
   import { getPage } from "$lib/api.ts";
   import { cargar } from "$lib/cargar.svelte.ts";
-  import { dateTime, logoDe } from "$lib/format.ts";
+  import { dateTime } from "$lib/format.ts";
   import { stateLabel } from "$lib/states.ts";
   import { cn } from "$lib/utils.ts";
   import { Badge } from "$lib/components/ui/badge/index.ts";
@@ -36,7 +36,7 @@
   import Informe from "./Informe.svelte";
 
   let { demo = false }: { demo?: boolean } = $props();
-  type Datos = Pick<PageData, "Svc" | "Tab" | "Charts" | "Stack">;
+  type Datos = Pick<PageData, "svc" | "tab" | "charts" | "stack">;
   const pagina = cargar<Datos>(location.pathname + location.search);
 
 
@@ -44,17 +44,17 @@
   let svc = $state<ServiceDetail | null>(null);
   let pestania = $state<Pestania>("activity");
   let graficos = $state<ChartSpec[] | null>(null);
-  let stack = $state<PageData["Stack"]>(null);
+  let stack = $state<PageData["stack"]>(null);
   let vistas = $state<Record<string, boolean>>({});
   let error = $state("");
 
   $effect(() => {
     const d = pagina.data;
     if (!d) return;
-    svc = d.Svc;
-    pestania = (d.Tab as Pestania) || (d.Svc?.PageURL ? "activity" : "compose");
-    if (d.Charts) graficos = d.Charts;
-    if (d.Stack) stack = d.Stack;
+    svc = d.svc;
+    pestania = (d.tab as Pestania) || (d.svc?.pageURL ? "activity" : "compose");
+    if (d.charts) graficos = d.charts;
+    if (d.stack) stack = d.stack;
   });
   $effect(() => {
     vistas[pestania] = true;
@@ -63,9 +63,9 @@
   const pestanias = $derived(
     svc
       ? ([
-          { id: "activity", href: svc.PageURL, icono: History, rotulo: "Actividad" },
-          { id: "metrics", href: svc.MetricsURL, icono: ChartLine, rotulo: "Métricas" },
-          { id: "compose", href: svc.StackURL, icono: FileCode, rotulo: "Compose" },
+          { id: "activity", href: svc.pageURL, icono: History, rotulo: "Actividad" },
+          { id: "metrics", href: svc.metricsURL, icono: ChartLine, rotulo: "Métricas" },
+          { id: "compose", href: svc.stackURL, icono: FileCode, rotulo: "Compose" },
         ] as const).filter((t) => t.href)
       : [],
   );
@@ -78,8 +78,8 @@
     pestania = id;
     history.replaceState(null, "", href);
     try {
-      if (id === "metrics" && !graficos) graficos = (await getPage<Datos>(href)).data.Charts;
-      if (id === "compose" && (!stack || stack.Err)) stack = (await getPage<Datos>(href)).data.Stack;
+      if (id === "metrics" && !graficos) graficos = (await getPage<Datos>(href)).data.charts;
+      if (id === "compose" && (!stack || stack.err)) stack = (await getPage<Datos>(href)).data.stack;
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     }
@@ -90,7 +90,7 @@
       if (document.hidden || document.querySelector("[role=dialog], dialog[open]")) return;
       try {
         const { data: d } = await getPage<Datos>(location.pathname + "?shell=1");
-        if (d?.Svc && d.Svc.ID === svc?.ID) svc = d.Svc;
+        if (d?.svc && d.svc.id === svc?.id) svc = d.svc;
       } catch {
         // Un refresco que falla deja lo que había.
       }
@@ -98,40 +98,40 @@
     return () => clearInterval(t);
   });
 
-  const estadoContenedor = (c: { State: string; Health: string }) => (c.State === "running" ? (c.Health === "unhealthy" ? "down" : "up") : "down");
+  const estadoContenedor = (c: { state: string; health: string }) => (c.state === "running" ? (c.health === "unhealthy" ? "down" : "up") : "down");
 </script>
 
 {#snippet acciones()}
   {#if svc}
     <div class="flex items-center gap-2">
-      {#if svc.ReportURL}<Informe url={svc.ReportURL} />{/if}
-      {#if svc.URL}<Button size="sm" href={svc.URL} target="_blank" rel="noopener"><ExternalLink />Abrir</Button>{/if}
+      {#if svc.reportURL}<Informe url={svc.reportURL} />{/if}
+      {#if svc.url}<Button size="sm" href={svc.url} target="_blank" rel="noopener"><ExternalLink />Abrir</Button>{/if}
     </div>
   {/if}
 {/snippet}
 
-<Marco titulo={svc?.Name ?? "Servicio"} activo="Servicios" sub={svc?.Description ?? ""} {acciones} {demo}>
+<Marco titulo={svc?.name ?? "Servicio"} activo="Servicios" sub={svc?.description ?? ""} {acciones} {demo}>
   <Aviso texto={error || pagina.error} />
   {#if svc}
     <div class="flex flex-wrap items-center gap-2">
-      <Sigla nombre={svc.Name} logo={logoDe(svc.Logo)} icono={svc.Icon} />
-      <Estado estado={svc.State} />
-      <Badge variant="outline"><Shapes />{svc.Source}</Badge>
-      {#if svc.Host}<Badge variant="outline"><Server />{svc.Host}</Badge>{/if}
-      {#each svc.Containers ?? [] as c (c.Name)}
-        <Badge variant="outline" title={c.Image}>
-          <Estado estado={estadoContenedor(c)} soloPunto />{c.Name} · {c.State}{c.Health ? " (" + c.Health + ")" : ""}{c.Restarts ? " · " + c.Restarts + " reinicios" : ""}
+      <Sigla nombre={svc.name} logo={svc.logo} icono={svc.icon} />
+      <Estado estado={svc.state} />
+      <Badge variant="outline"><Shapes />{svc.source}</Badge>
+      {#if svc.host}<Badge variant="outline"><Server />{svc.host}</Badge>{/if}
+      {#each svc.containers ?? [] as c (c.name)}
+        <Badge variant="outline" title={c.image}>
+          <Estado estado={estadoContenedor(c)} soloPunto />{c.name} · {c.state}{c.health ? " (" + c.health + ")" : ""}{c.restarts ? " · " + c.restarts + " reinicios" : ""}
         </Badge>
       {/each}
-      {#each svc.Members ?? [] as m (m.Href + m.Name)}
-        <Badge variant="outline" href={m.Href} title={stateLabel(m.State)}><Estado estado={m.State} soloPunto />{m.Name}</Badge>
+      {#each svc.members ?? [] as m (m.href + m.name)}
+        <Badge variant="outline" href={m.href} title={stateLabel(m.state)}><Estado estado={m.state} soloPunto />{m.name}</Badge>
       {/each}
     </div>
 
-    {#if svc.Reasons?.length && svc.State !== "up"}
-      <div class={cn("flex items-start gap-3 rounded-caja p-3 ring-1", svc.State === "down" ? "ring-mal" : "ring-aviso")} role="status">
-        <CircleAlert class={cn("size-4 shrink-0", svc.State === "down" ? "text-mal" : "text-aviso")} />
-        <div class="flex flex-col">{#each svc.Reasons as r (r)}<span>{r}</span>{/each}</div>
+    {#if svc.reasons?.length && svc.state !== "up"}
+      <div class={cn("flex items-start gap-3 rounded-caja p-3 ring-1", svc.state === "down" ? "ring-mal" : "ring-aviso")} role="status">
+        <CircleAlert class={cn("size-4 shrink-0", svc.state === "down" ? "text-mal" : "text-aviso")} />
+        <div class="flex flex-col">{#each svc.reasons as r (r)}<span>{r}</span>{/each}</div>
       </div>
     {/if}
 
@@ -150,45 +150,45 @@
       </nav>
     {/if}
 
-    {#if vistas.activity && svc.PageURL}
+    {#if vistas.activity && svc.pageURL}
       <div class="flex flex-col gap-6" hidden={pestania !== "activity"}>
-        {#if svc.Checks?.length}<Checks checks={svc.Checks} />{/if}
-        {#if svc.LogsURL}
-          {#key svc.LogsURL}
-            <Logs stream={svc.LogsURL} replicas={(svc.Containers ?? []).map((c) => c.Name)} activo={pestania === "activity"} />
+        {#if svc.checks?.length}<Checks checks={svc.checks} />{/if}
+        {#if svc.logsURL}
+          {#key svc.logsURL}
+            <Logs stream={svc.logsURL} replicas={(svc.containers ?? []).map((c) => c.name)} activo={pestania === "activity"} />
           {/key}
         {:else}
-          <p class="text-muted-foreground">{svc.NoLogs}</p>
-          {#if svc.Events?.length}
+          <p class="text-muted-foreground">{svc.noLogs}</p>
+          {#if svc.events?.length}
             <div class="bg-card ring-border divide-y rounded-caja ring-1">
-              {#each svc.Events as e, i (i)}
+              {#each svc.events as e, i (i)}
                 <div class="flex items-center gap-3 px-4 py-2">
-                  <Estado estado={e.State} soloPunto />
-                  <span class="flex-1">{stateLabel(e.State)}{e.Reason ? " · " + e.Reason : ""}</span>
-                  <span class="text-muted-foreground text-chico tabular-nums">{dateTime(e.At)}</span>
+                  <Estado estado={e.state} soloPunto />
+                  <span class="flex-1">{stateLabel(e.state)}{e.reason ? " · " + e.reason : ""}</span>
+                  <span class="text-muted-foreground text-chico tabular-nums">{dateTime(e.at)}</span>
                 </div>
               {/each}
             </div>
-          {:else if svc.Checks?.length}
+          {:else if svc.checks?.length}
             <p class="text-muted-foreground text-chico">Sin cambios de estado en las últimas 24 horas.</p>
           {/if}
         {/if}
       </div>
     {/if}
 
-    {#if vistas.metrics && svc.MetricsURL}
+    {#if vistas.metrics && svc.metricsURL}
       <div class="flex flex-col gap-4" hidden={pestania !== "metrics"}>
         <Rangos />
         {#if graficos}
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {#each graficos as c (c.Title)}<Grafico spec={c} />{/each}
+            {#each graficos as c (c.title)}<Grafico spec={c} />{/each}
           </div>
         {/if}
         <p class="nota text-muted-foreground text-chico">Métricas de cada contenedor según Docker: la CPU en porcentaje de un núcleo y la memoria sin la caché de archivos, como docker stats.</p>
       </div>
     {/if}
 
-    {#if vistas.compose && svc.StackURL}
+    {#if vistas.compose && svc.stackURL}
       <div hidden={pestania !== "compose"}>
         {#if stack}<Compose {stack} activo={pestania === "compose"} />{/if}
       </div>

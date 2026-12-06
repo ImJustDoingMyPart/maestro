@@ -12,45 +12,45 @@ import (
 
 // serviceDetail es lo que muestra la página de un servicio.
 type serviceDetail struct {
-	ID          string
-	Name        string
-	Description string
-	Icon        string
-	Logo        *icons.Ref
-	URL         string
-	State       State
-	Reasons     []string // motivos del estado; vacío si está arriba
-	Source      string   // de dónde sale, en palabras
-	Host        string
-	Containers  []containerRow
-	StackURL    string // pestaña Compose; vacío si no es de compose
+	ID          string         `json:"id"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Icon        string         `json:"icon"`
+	Logo        *icons.Ref     `json:"logo"`
+	URL         string         `json:"url"`
+	State       State          `json:"state"`
+	Reasons     []string       `json:"reasons"` // motivos del estado; vacío si está arriba
+	Source      string         `json:"source"`  // de dónde sale, en palabras
+	Host        string         `json:"host"`
+	Containers  []containerRow `json:"containers"`
+	StackURL    string         `json:"stackURL"` // pestaña Compose; vacío si no es de compose
 	// Members son los servicios de un stack, cuando la página es la del
 	// stack entero y no la de uno de ellos.
-	Members    []memberChip
-	LogsURL    string // vacío si el servicio no tiene logs que mostrar
-	NoLogs     string // por qué no hay logs, si LogsURL está vacío
-	ReportURL  string // informe para IA
-	PageURL    string // la página (pestaña Actividad); vacío en un stack
-	MetricsURL string // pestaña Métricas; vacío si no tiene contenedores
-	Checks     []checkPanel
+	Members    []memberChip `json:"members"`
+	LogsURL    string       `json:"logsURL"`    // vacío si el servicio no tiene logs que mostrar
+	NoLogs     string       `json:"noLogs"`     // por qué no hay logs, si LogsURL está vacío
+	ReportURL  string       `json:"reportURL"`  // informe para IA
+	PageURL    string       `json:"pageURL"`    // la página (pestaña Actividad); vacío en un stack
+	MetricsURL string       `json:"metricsURL"` // pestaña Métricas; vacío si no tiene contenedores
+	Checks     []checkPanel `json:"checks"`
 	// Events son los cambios de estado recientes, para un servicio sin logs
 	// (la línea de tiempo de los que tienen logs va por el visor).
-	Events []eventRow
+	Events []eventRow `json:"events"`
 }
 
 type containerRow struct {
-	Name     string
-	Image    string
-	State    string
-	Health   string
-	Restarts int
+	Name     string `json:"name"`
+	Image    string `json:"image"`
+	State    string `json:"state"`
+	Health   string `json:"health"`
+	Restarts int    `json:"restarts"`
 }
 
 // memberChip es un servicio en la cabecera de la página de un stack.
 type memberChip struct {
-	Name  string
-	Href  string
-	State State
+	Name  string `json:"name"`
+	Href  string `json:"href"`
+	State State  `json:"state"`
 }
 
 // fullDetail arma la cabecera y lo de la pestaña Actividad de un servicio.

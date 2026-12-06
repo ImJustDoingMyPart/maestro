@@ -165,9 +165,9 @@ func TestPaginaDeStack(t *testing.T) {
 	for _, want := range []string{
 		`\u003cscript\u003e`,                   // el contenido, escapado en el JSON
 		`"hash":"sha256:1"`,                    // con el hash para guardar
-		`"Name":"Jellyfin"`,                    // la cabecera es la del servicio
-		`"PageURL":"/services/media/jellyfin"`, // con su pestaña Actividad
-		`"Tab":"compose"`,
+		`"name":"Jellyfin"`,                    // la cabecera es la del servicio
+		`"pageURL":"/services/media/jellyfin"`, // con su pestaña Actividad
+		`"tab":"compose"`,
 		`"path":"/srv/media/compose.yml"`, // nombre del archivo en la pestaña
 	} {
 		if !strings.Contains(b, want) {
@@ -268,7 +268,7 @@ func TestAccion(t *testing.T) {
 	}
 	// Mientras sigue, la página del stack la muestra.
 	fs.files = agent.StackFiles{Files: []agent.StackFile{{Name: agent.FileCompose, Path: "/x/compose.yml"}}}
-	if _, b := getPage(t, c, srv.URL+"/stacks/vm/media"); !strings.Contains(b, `"Run":"`+runURL+`"`) {
+	if _, b := getPage(t, c, srv.URL+"/stacks/vm/media"); !strings.Contains(b, `"run":"`+runURL+`"`) {
 		t.Error("la página no muestra la acción en curso")
 	}
 	cancel() // el navegador se va; la acción sigue

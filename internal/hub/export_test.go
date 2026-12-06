@@ -152,7 +152,7 @@ func TestExportarYVolverACargar(t *testing.T) {
 	if res.StatusCode != http.StatusConflict {
 		t.Errorf("mostrar un oculto del archivo = %d", res.StatusCode)
 	}
-	if _, b := getPage(t, c2, srv2.URL+"/hidden"); !strings.Contains(b, `"Locked":true`) {
+	if _, b := getPage(t, c2, srv2.URL+"/hidden"); !strings.Contains(b, `"locked":true`) {
 		t.Error("la lista de ocultos no marca los del archivo")
 	}
 }

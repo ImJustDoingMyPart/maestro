@@ -143,10 +143,10 @@ export interface ApiSummary {
 }
 
 export interface Bar {
-  Class: string;
-  From: GoTime;
-  To: GoTime;
-  Summary: string;
+  class: string;
+  from: GoTime;
+  to: GoTime;
+  summary: string;
 }
 
 export interface ChartLine {
@@ -155,192 +155,192 @@ export interface ChartLine {
 }
 
 export interface ChartSpec {
-  Title: string;
-  Unit: string;
-  Stack: boolean;
-  Series: string;
-  ID: string;
-  Hidden: boolean;
+  title: string;
+  unit: string;
+  stack: boolean;
+  series: string;
+  id: string;
+  hidden: boolean;
 }
 
 export interface CheckPanel {
-  Kind: string;
-  Target: string;
-  State: State;
-  Last: string;
-  LastAt: GoTime;
-  Latency: string;
-  Uptime: string;
-  Cert: string;
-  CertWarn: boolean;
-  Bars: Bar[] | null;
+  kind: string;
+  target: string;
+  state: State;
+  last: string;
+  lastAt: GoTime;
+  latency: string;
+  uptime: string;
+  cert: string;
+  certWarn: boolean;
+  bars: Bar[] | null;
 }
 
 export interface ContainerRow {
-  Name: string;
-  Image: string;
-  State: string;
-  Health: string;
-  Restarts: number;
+  name: string;
+  image: string;
+  state: string;
+  health: string;
+  restarts: number;
 }
 
 export interface ContainerUse {
-  Name: string;
-  Href: string;
-  CPU: string;
-  Mem: string;
-  NetRx: string;
-  NetTx: string;
+  name: string;
+  href: string;
+  cpu: string;
+  mem: string;
+  netRx: string;
+  netTx: string;
 }
 
 export interface EventRow {
-  At: GoTime;
-  State: State;
-  Reason: string;
+  at: GoTime;
+  state: State;
+  reason: string;
 }
 
 export interface ExternalForm {
-  ID: string;
-  Name: string;
-  Group: string;
-  URL: string;
-  Description: string;
-  Kind: string;
-  Target: string;
-  Expect: string;
-  Redirects: boolean;
-  Interval: string;
-  Timeout: string;
-  Errors: string[] | null;
-  Groups: string[] | null;
+  id: string;
+  name: string;
+  group: string;
+  url: string;
+  description: string;
+  kind: string;
+  target: string;
+  expect: string;
+  redirects: boolean;
+  interval: string;
+  timeout: string;
+  errors: string[] | null;
+  groups: string[] | null;
 }
 
 export interface FoundHost {
-  Host: string;
-  Rows: FoundRow[] | null;
-  Failing: number;
+  host: string;
+  rows: FoundRow[] | null;
+  failing: number;
 }
 
 export interface FoundRow {
-  Host: string;
-  Kind: string;
-  Name: string;
-  Label: string;
-  State: State;
-  Reason: string;
-  Detail: string;
-  InFile: string;
-  Key: string;
-  Href: string;
-  Icon: string;
-  Logo: IconsRef | null;
-  IconSet: string;
-  Sub: string;
-  Shown: boolean;
+  host: string;
+  kind: string;
+  name: string;
+  label: string;
+  state: State;
+  reason: string;
+  detail: string;
+  inFile: string;
+  key: string;
+  href: string;
+  icon: string;
+  logo: IconsRef | null;
+  iconSet: string;
+  sub: string;
+  shown: boolean;
 }
 
 export interface FsRow {
-  Mount: string;
-  Device: string;
-  FSType: string;
-  Used: string;
-  Total: string;
-  Pct: number;
-  PctText: string;
-  Warn: boolean;
+  mount: string;
+  device: string;
+  fsType: string;
+  used: string;
+  total: string;
+  pct: number;
+  pctText: string;
+  warn: boolean;
 }
 
 // Hora en RFC 3339. La hora cero de Go (0001-01-01T00:00:00Z) quiere decir "sin hora".
 export type GoTime = string;
 
 export interface Group {
-  Name: string;
-  Services: ServiceCard[] | null;
-  Otros: boolean;
-  Locked: boolean;
-  Empty: boolean;
-  OrderLocked: boolean;
+  name: string;
+  services: ServiceCard[] | null;
+  otros: boolean;
+  locked: boolean;
+  empty: boolean;
+  orderLocked: boolean;
 }
 
 export interface GuestRow {
-  Kind: string;
-  Name: string;
-  Status: string;
-  Icon: string;
-  Logo: IconsRef | null;
-  Key: string;
-  IconSet: string;
-  VMID: number;
-  Href: string;
-  State: State;
-  CPU: string;
-  Mem: string;
-  MemPct: number;
+  kind: string;
+  name: string;
+  status: string;
+  icon: string;
+  logo: IconsRef | null;
+  key: string;
+  iconSet: string;
+  vmid: number;
+  href: string;
+  state: State;
+  cpu: string;
+  mem: string;
+  memPct: number;
 }
 
 export interface HiddenRow {
-  Key: string;
-  Name: string;
-  Detail: string;
-  At: GoTime;
-  Locked: boolean;
+  key: string;
+  name: string;
+  detail: string;
+  at: GoTime;
+  locked: boolean;
 }
 
 export interface HostHardware {
-  Name: string;
-  OK: boolean;
-  NoSystem: boolean;
-  Waiting: boolean;
-  Info: AgentHostInfo;
-  Uptime: string;
-  At: GoTime;
-  Errors: string[] | null;
-  Tiles: HwCard[] | null;
-  Charts: ChartSpec[] | null;
-  FS: FsRow[] | null;
-  FSChart: ChartSpec | null;
-  SMART: SmartRow[] | null;
-  Guests: GuestRow[] | null;
-  GuestCharts: ChartSpec[] | null;
-  Containers: StackUse[] | null;
-  MoreCount: number;
-  Storage: HwCard[] | null;
-  GuestCards: HwCard[] | null;
-  Sections: HwSection[] | null;
+  name: string;
+  ok: boolean;
+  noSystem: boolean;
+  waiting: boolean;
+  info: AgentHostInfo;
+  uptime: string;
+  at: GoTime;
+  errors: string[] | null;
+  tiles: HwCard[] | null;
+  charts: ChartSpec[] | null;
+  fs: FsRow[] | null;
+  fsChart: ChartSpec | null;
+  smart: SmartRow[] | null;
+  guests: GuestRow[] | null;
+  guestCharts: ChartSpec[] | null;
+  containers: StackUse[] | null;
+  moreCount: number;
+  storage: HwCard[] | null;
+  guestCards: HwCard[] | null;
+  sections: HwSection[] | null;
 }
 
 export interface HostStatus {
-  Name: string;
-  OK: boolean;
-  Err: string;
-  LastOK: GoTime;
+  name: string;
+  ok: boolean;
+  err: string;
+  lastOK: GoTime;
 }
 
 export interface HwCard {
-  ID: string;
-  Hidden: boolean;
-  Icon: string;
-  Logo: IconsRef | null;
-  Title: string;
-  Aside: string;
-  Value: string;
-  Unit: string;
-  HasBar: boolean;
-  Pct: number;
-  Warn: boolean;
-  Sub: string;
-  State: State;
-  StateLabel: string;
-  StateTitle: string;
-  Href: string;
-  Key: string;
-  IconSet: string;
+  id: string;
+  hidden: boolean;
+  icon: string;
+  logo: IconsRef | null;
+  title: string;
+  aside: string;
+  value: string;
+  unit: string;
+  hasBar: boolean;
+  pct: number;
+  warn: boolean;
+  sub: string;
+  state: State;
+  stateLabel: string;
+  stateTitle: string;
+  href: string;
+  key: string;
+  iconSet: string;
 }
 
 export interface HwSection {
-  ID: string;
-  Title: string;
-  Hidden: boolean;
+  id: string;
+  title: string;
+  hidden: boolean;
 }
 
 export interface IconHit {
@@ -351,9 +351,9 @@ export interface IconHit {
 }
 
 export interface IconsRef {
-  Src: string;
-  SrcDark: string;
-  Mono: boolean;
+  src: string;
+  srcDark: string;
+  mono: boolean;
 }
 
 export interface LogEvent {
@@ -365,22 +365,22 @@ export interface LogEvent {
 }
 
 export interface MemberChip {
-  Name: string;
-  Href: string;
-  State: State;
+  name: string;
+  href: string;
+  state: State;
 }
 
 export interface MemberRow {
-  Href: string;
-  Name: string;
-  Key: string;
-  NameLocked: boolean;
-  SeparateLocked: boolean;
-  HiddenLocked: boolean;
-  Alert: boolean;
-  AlertLocked: boolean;
-  State: State;
-  Reason: string;
+  href: string;
+  name: string;
+  key: string;
+  nameLocked: boolean;
+  separateLocked: boolean;
+  hiddenLocked: boolean;
+  alert: boolean;
+  alertLocked: boolean;
+  state: State;
+  reason: string;
 }
 
 export interface MetricSeries {
@@ -397,29 +397,29 @@ export interface MetricsData {
 }
 
 export interface PageData {
-  Title: string;
-  Demo: boolean;
-  Live: boolean;
-  Svc: ServiceDetail | null;
-  Ext: ExternalForm | null;
-  Stack: StackPage | null;
-  Groups: Group[] | null;
-  Summary: Summary;
-  HiddenCount: number;
-  FoundPending: number;
-  Found: FoundHost[] | null;
-  FoundFailing: number;
-  Hardware: HostHardware[] | null;
-  HWHost: string;
-  Charts: ChartSpec[] | null;
-  Tab: string;
-  Export: string;
-  Hidden: HiddenRow[] | null;
-  HostProblems: HostStatus[] | null;
-  Updated: GoTime;
-  Error: string;
-  Username: string;
-  Setup: boolean;
+  title: string;
+  demo: boolean;
+  live: boolean;
+  svc: ServiceDetail | null;
+  ext: ExternalForm | null;
+  stack: StackPage | null;
+  groups: Group[] | null;
+  summary: Summary;
+  hiddenCount: number;
+  foundPending: number;
+  found: FoundHost[] | null;
+  foundFailing: number;
+  hardware: HostHardware[] | null;
+  hwHost: string;
+  charts: ChartSpec[] | null;
+  tab: string;
+  export: string;
+  hidden: HiddenRow[] | null;
+  hostProblems: HostStatus[] | null;
+  updated: GoTime;
+  error: string;
+  username: string;
+  setup: boolean;
 }
 
 export interface RunEnd {
@@ -438,102 +438,102 @@ export interface RunStarted {
 }
 
 export interface ServiceCard {
-  UpHref: string;
-  Href: string;
-  Name: string;
-  Description: string;
-  Icon: string;
-  Logo: IconsRef | null;
-  IconSet: string;
-  IconLocked: boolean;
-  URL: string;
-  State: State;
-  Reason: string;
-  Group: string;
-  Key: string;
-  Members: MemberRow[] | null;
-  StackHref: string;
-  MetricsHref: string;
-  NameLocked: boolean;
-  GroupLocked: boolean;
-  Separated: boolean;
-  SeparateLocked: boolean;
-  EditHref: string;
-  Found: boolean;
-  HiddenLocked: boolean;
-  Alert: boolean;
-  AlertLocked: boolean;
-  Host: string;
-  CPU: number | null;
-  Mem: number | null;
-  Hours: number[] | null;
+  upHref: string;
+  href: string;
+  name: string;
+  description: string;
+  icon: string;
+  logo: IconsRef | null;
+  iconSet: string;
+  iconLocked: boolean;
+  url: string;
+  state: State;
+  reason: string;
+  group: string;
+  key: string;
+  members: MemberRow[] | null;
+  stackHref: string;
+  metricsHref: string;
+  nameLocked: boolean;
+  groupLocked: boolean;
+  separated: boolean;
+  separateLocked: boolean;
+  editHref: string;
+  found: boolean;
+  hiddenLocked: boolean;
+  alert: boolean;
+  alertLocked: boolean;
+  host: string;
+  cpu: number | null;
+  mem: number | null;
+  hours: number[] | null;
 }
 
 export interface ServiceDetail {
-  ID: string;
-  Name: string;
-  Description: string;
-  Icon: string;
-  Logo: IconsRef | null;
-  URL: string;
-  State: State;
-  Reasons: string[] | null;
-  Source: string;
-  Host: string;
-  Containers: ContainerRow[] | null;
-  StackURL: string;
-  Members: MemberChip[] | null;
-  LogsURL: string;
-  NoLogs: string;
-  ReportURL: string;
-  PageURL: string;
-  MetricsURL: string;
-  Checks: CheckPanel[] | null;
-  Events: EventRow[] | null;
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  logo: IconsRef | null;
+  url: string;
+  state: State;
+  reasons: string[] | null;
+  source: string;
+  host: string;
+  containers: ContainerRow[] | null;
+  stackURL: string;
+  members: MemberChip[] | null;
+  logsURL: string;
+  noLogs: string;
+  reportURL: string;
+  pageURL: string;
+  metricsURL: string;
+  checks: CheckPanel[] | null;
+  events: EventRow[] | null;
 }
 
 export interface ServiceLink {
-  Name: string;
-  Href: string;
+  name: string;
+  href: string;
 }
 
 export interface SmartRow {
-  TempC: number | null;
-  Device: string;
-  Model: string;
-  Serial: string;
-  State: State;
-  Verdict: string;
-  Temp: string;
-  Hours: string;
-  Sectors: string;
-  Note: string;
+  tempC: number | null;
+  device: string;
+  model: string;
+  serial: string;
+  state: State;
+  verdict: string;
+  temp: string;
+  hours: string;
+  sectors: string;
+  note: string;
 }
 
 export interface StackPage {
-  Host: string;
-  Project: string;
-  Base: string;
-  Dir: string;
-  Compose: AgentStackFile;
-  Env: AgentStackFile;
-  Busy: boolean;
-  Services: ServiceLink[] | null;
-  Run: string;
-  RunName: string;
-  Err: string;
+  host: string;
+  project: string;
+  base: string;
+  dir: string;
+  compose: AgentStackFile;
+  env: AgentStackFile;
+  busy: boolean;
+  services: ServiceLink[] | null;
+  run: string;
+  runName: string;
+  err: string;
 }
 
 export interface StackUse {
-  Name: string;
-  Href: string;
-  CPU: string;
-  Mem: string;
-  NetRx: string;
-  NetTx: string;
-  Logo: IconsRef | null;
-  Icon: string;
-  Members: ContainerUse[] | null;
+  name: string;
+  href: string;
+  cpu: string;
+  mem: string;
+  netRx: string;
+  netTx: string;
+  logo: IconsRef | null;
+  icon: string;
+  members: ContainerUse[] | null;
 }
 
 export type State = string;
@@ -546,9 +546,9 @@ export interface StateEvent {
 }
 
 export interface Summary {
-  Up: number;
-  Degraded: number;
-  Down: number;
-  Unknown: number;
-  Stopped: number;
+  up: number;
+  degraded: number;
+  down: number;
+  unknown: number;
+  stopped: number;
 }

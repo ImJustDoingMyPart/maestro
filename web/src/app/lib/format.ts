@@ -35,8 +35,3 @@ export function bytes(v: number | null | undefined): string {
 
 export const plural = (n: number, one: string, many: string): string => n + " " + (n === 1 ? one : many);
 
-// logoDe pasa el logo de las páginas de hoy (icons.Ref, con mayúsculas) al
-// de /api/portada, que es el que dibuja Sigla.
-export function logoDe(r: { Src: string; SrcDark: string; Mono: boolean } | null | undefined): { src: string; srcDark: string; mono: boolean } | null {
-  return r ? { src: r.Src, srcDark: r.SrcDark, mono: r.Mono } : null;
-}

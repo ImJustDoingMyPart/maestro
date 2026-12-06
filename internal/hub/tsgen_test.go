@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/ImJustDoingMyPart/maestro/internal/agent"
+	"github.com/ImJustDoingMyPart/maestro/internal/icons"
 )
 
 var updateTS = flag.Bool("update", false, "reescribe web/src/app/lib/api.gen.ts")
@@ -194,6 +195,31 @@ type tsField struct {
 // un embebido sin tag suben al nivel del que lo contiene; si dos tienen el
 // mismo nombre gana el menos profundo, a igual profundidad el que tiene tag,
 // y si siguen empatados no sale ninguno.
+// jsonName es el nombre JSON de un campo de Go, con la regla del código:
+// la sigla del principio va en minúscula (ID → id, URL → url, VMID →
+// vmid, HTTPCode → httpCode) y lo demás queda como está (LastOK → lastOK,
+// ReportURL → reportURL).
+var conRegla = map[string]bool{
+	reflect.TypeFor[pageData]().PkgPath():  true,
+	reflect.TypeFor[icons.Ref]().PkgPath(): true,
+}
+
+func jsonName(goName string) string {
+	r := []rune(goName)
+	n := 0
+	for n < len(r) && r[n] >= 'A' && r[n] <= 'Z' {
+		n++
+	}
+	switch {
+	case n == len(r): // todo sigla
+	case n > 1:
+		n-- // la última mayúscula abre la palabra que sigue
+	default:
+		n = 1
+	}
+	return strings.ToLower(string(r[:n])) + string(r[n:])
+}
+
 func (g *tsGen) fields(t reflect.Type) []tsField {
 	var all []tsField
 	var walk func(t reflect.Type, depth int, viaPtr bool)
@@ -219,6 +245,16 @@ func (g *tsGen) fields(t reflect.Type) []tsField {
 				continue
 			}
 			tf := tsField{name: name, depth: depth, tagged: name != "", index: len(all)}
+			// La regla de nombres vale para los tipos del hub y de los
+			// logos; el protocolo con los agents tiene la suya (snake_case).
+			// Un nombre que se aparta a propósito lo dice con ts:"nombre".
+			if conRegla[t.PkgPath()] && f.Tag.Get("ts") != "nombre" {
+				if tf.name == "" {
+					g.fail("%s.%s: sin tag json (va %q)", t, f.Name, jsonName(f.Name))
+				} else if want := jsonName(f.Name); name != want {
+					g.fail("%s.%s: el tag json es %q y la regla da %q", t, f.Name, name, want)
+				}
+			}
 			if tf.name == "" {
 				tf.name = f.Name
 			}
@@ -343,10 +379,10 @@ func TestTSGenEmbebidos(t *testing.T) {
 // campo que nunca es null.
 func TestTSGenNonNull(t *testing.T) {
 	type ok struct {
-		L []int `ts:"nonnull"`
+		L []int `json:"l" ts:"nonnull"`
 	}
 	type mal struct {
-		N int `ts:"nonnull"`
+		N int `json:"n" ts:"nonnull"`
 	}
 	g := newTSGen()
 	if f := g.fields(reflect.TypeFor[ok]()); f[0].ts != "number[]" {

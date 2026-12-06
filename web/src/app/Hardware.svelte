@@ -20,7 +20,6 @@
   import type { HostHardware, PageData } from "$lib/api.gen.ts";
   import { post } from "$lib/api.ts";
   import { cargar } from "$lib/cargar.svelte.ts";
-  import { logoDe } from "$lib/format.ts";
   import { sortable } from "$lib/sortable.ts";
   import { cn } from "$lib/utils.ts";
   import * as Empty from "$lib/components/ui/empty/index.ts";
@@ -38,17 +37,17 @@
   import Icono, { type ObjetivoIcono } from "./Icono.svelte";
 
   let { demo = false }: { demo?: boolean } = $props();
-  const pagina = cargar<Pick<PageData, "Hardware" | "HWHost" | "Live">>("/hardware" + location.search);
+  const pagina = cargar<Pick<PageData, "hardware" | "hwHost" | "live">>("/hardware" + location.search);
 
   let editando = $state(false);
   let arrastrando = false;
   let error = $state("");
   let icono = $state<ObjetivoIcono | null>(null);
 
-  const hosts = $derived(pagina.data?.Hardware ?? []);
-  const elegido = $derived(pagina.data?.HWHost ?? "");
-  const h = $derived(hosts.find((x) => x.Name === elegido));
-  const editable = $derived(!demo && !!pagina.data?.Live);
+  const hosts = $derived(pagina.data?.hardware ?? []);
+  const elegido = $derived(pagina.data?.hwHost ?? "");
+  const h = $derived(hosts.find((x) => x.name === elegido));
+  const editable = $derived(!demo && !!pagina.data?.live);
 
   onMount(() => {
     // Seguir editando al pasar a otro host desde su pestaña.
@@ -86,13 +85,13 @@
   }
 
   // El ojo: oculta o muestra una pieza (tarjeta, gráfico o sección).
-  function alternar(it: { ID: string; Hidden: boolean }) {
-    it.Hidden = !it.Hidden;
-    mandar("/hardware/hidden", { item: it.ID, hidden: it.Hidden ? "1" : "0" });
+  function alternar(it: { id: string; hidden: boolean }) {
+    it.hidden = !it.hidden;
+    mandar("/hardware/hidden", { item: it.id, hidden: it.hidden ? "1" : "0" });
   }
 
   // Las listas que se ordenan, por nombre.
-  type Lista = "Sections" | "Storage" | "Tiles" | "Charts" | "GuestCards" | "GuestCharts";
+  type Lista = "sections" | "storage" | "tiles" | "charts" | "guestCards" | "guestCharts";
   const arrastre = (on: boolean) => (arrastrando = on);
   function ordenar(host: HostHardware, lista: Lista) {
     return sortable(
@@ -100,7 +99,7 @@
         draggable: "[data-hw-item]",
         // Con manija también en las tarjetas: en el teléfono, apretar una
         // tarjeta abre su enlace o el menú del navegador, no el arrastre.
-        handle: lista === "Sections" ? "[data-manija-seccion]" : "[data-manija]",
+        handle: lista === "sections" ? "[data-manija-seccion]" : "[data-manija]",
         filter: "[data-hw-ojo]",
         ondrag: arrastre,
         onmove: (e: SortableEvent) => {
@@ -108,7 +107,7 @@
           if (!l || e.oldDraggableIndex == null || e.newDraggableIndex == null) return;
           const [it] = l.splice(e.oldDraggableIndex, 1);
           l.splice(e.newDraggableIndex, 0, it as never);
-          mandar("/hardware/order", { item: l.map((x) => x.ID) });
+          mandar("/hardware/order", { item: l.map((x) => x.id) });
         },
       },
     );
@@ -119,11 +118,11 @@
         draggable: "[data-host]",
         ondrag: arrastre,
         onmove: (e: SortableEvent) => {
-          const l = pagina.data?.Hardware;
+          const l = pagina.data?.hardware;
           if (!l || e.oldDraggableIndex == null || e.newDraggableIndex == null) return;
           const [it] = l.splice(e.oldDraggableIndex, 1);
           l.splice(e.newDraggableIndex, 0, it);
-          post("/hardware/hosts", { host: l.map((x) => x.Name) }).then((err) => (error = err));
+          post("/hardware/hosts", { host: l.map((x) => x.name) }).then((err) => (error = err));
         },
       },
     ),
@@ -153,7 +152,7 @@
   </div>
 {/snippet}
 
-<Marco titulo="Hardware" activo="Hardware" sub={h ? h.Name : ""} {acciones} {demo}>
+<Marco titulo="Hardware" activo="Hardware" sub={h ? h.name : ""} {acciones} {demo}>
   <Aviso texto={error || pagina.error} />
 
   {#if pagina.data && !hosts.length}
@@ -168,18 +167,18 @@
 
   {#if hosts.length > 1}
     <nav class="flex flex-wrap gap-2 border-b pb-2" aria-label="Hosts" {@attach ordenarHosts}>
-      {#each hosts as x (x.Name)}
-        {@const url = "/hardware?host=" + encodeURIComponent(x.Name)}
-        {@const clase = cn("flex items-center gap-2 rounded-control px-3 py-1 text-rotulo uppercase tracking-rotulo", x.Name === elegido ? "bg-primary text-primary-foreground" : "hover:bg-muted", editando && "cursor-grab touch-none")}
+      {#each hosts as x (x.name)}
+        {@const url = "/hardware?host=" + encodeURIComponent(x.name)}
+        {@const clase = cn("flex items-center gap-2 rounded-control px-3 py-1 text-rotulo uppercase tracking-rotulo", x.name === elegido ? "bg-primary text-primary-foreground" : "hover:bg-muted", editando && "cursor-grab touch-none")}
         <!-- En modo edición la pestaña es un botón: en el teléfono, mantener
              apretado un enlace abre el menú del navegador y no el arrastre. -->
         {#if editando}
-          <button type="button" data-host={x.Name} class={clase} aria-current={x.Name === elegido ? "page" : undefined} onclick={() => { pestania(); location.href = url; }}>
-            <Estado estado={x.OK ? "up" : "down"} soloPunto />{x.Name}
+          <button type="button" data-host={x.name} class={clase} aria-current={x.name === elegido ? "page" : undefined} onclick={() => { pestania(); location.href = url; }}>
+            <Estado estado={x.ok ? "up" : "down"} soloPunto />{x.name}
           </button>
         {:else}
-          <a data-host={x.Name} href={url} aria-current={x.Name === elegido ? "page" : undefined} class={clase}>
-            <Estado estado={x.OK ? "up" : "down"} soloPunto />{x.Name}
+          <a data-host={x.name} href={url} aria-current={x.name === elegido ? "page" : undefined} class={clase}>
+            <Estado estado={x.ok ? "up" : "down"} soloPunto />{x.name}
           </a>
         {/if}
       {/each}
@@ -188,59 +187,59 @@
 
   {#if h}
     {#if editando}
-      <p class="nota text-muted-foreground">Arrastrá las tarjetas, los gráficos y las secciones (desde su manija) para ordenarlos, y usá el ojo para ocultarlos; vale solo para {h.Name}.{#if hosts.length > 1} Las pestañas de los hosts también se arrastran: el primero es el que se abre al entrar.{/if}</p>
+      <p class="nota text-muted-foreground">Arrastrá las tarjetas, los gráficos y las secciones (desde su manija) para ordenarlos, y usá el ojo para ocultarlos; vale solo para {h.name}.{#if hosts.length > 1} Las pestañas de los hosts también se arrastran: el primero es el que se abre al entrar.{/if}</p>
     {/if}
 
     <div class="flex items-center gap-4">
       <span class="bg-muted flex size-10 items-center justify-center rounded-caja"><Server class="size-4" /></span>
       <div class="flex min-w-0 flex-1 flex-col">
-        <span class="font-medio">{h.Name}{#if h.Info.hostname && h.Info.hostname !== h.Name}<span class="text-muted-foreground ms-2">{h.Info.hostname}</span>{/if}</span>
-        <span class="text-muted-foreground truncate text-chico">{[h.Info.cpu_model, h.Uptime && "encendido hace " + h.Uptime].filter(Boolean).join(" · ")}</span>
+        <span class="font-medio">{h.name}{#if h.info.hostname && h.info.hostname !== h.name}<span class="text-muted-foreground ms-2">{h.info.hostname}</span>{/if}</span>
+        <span class="text-muted-foreground truncate text-chico">{[h.info.cpu_model, h.uptime && "encendido hace " + h.uptime].filter(Boolean).join(" · ")}</span>
       </div>
-      {#if !h.OK}<Estado estado="down" texto="Sin respuesta" />{/if}
+      {#if !h.ok}<Estado estado="down" texto="Sin respuesta" />{/if}
     </div>
 
-    {#if h.NoSystem || h.Waiting}
+    {#if h.noSystem || h.waiting}
       <Empty.Root class="border">
         <Empty.Header>
           <Empty.Media variant="icon"><Hourglass /></Empty.Media>
-          <Empty.Title>{h.NoSystem ? "El agent no manda métricas" : "El agent recién arranca"}</Empty.Title>
-          <Empty.Description>{h.NoSystem ? "Es de una versión anterior: actualizalo para ver el hardware de " + h.Name + "." : "Las métricas aparecen con la segunda muestra, en unos 15 segundos."}</Empty.Description>
+          <Empty.Title>{h.noSystem ? "El agent no manda métricas" : "El agent recién arranca"}</Empty.Title>
+          <Empty.Description>{h.noSystem ? "Es de una versión anterior: actualizalo para ver el hardware de " + h.name + "." : "Las métricas aparecen con la segunda muestra, en unos 15 segundos."}</Empty.Description>
         </Empty.Header>
       </Empty.Root>
     {/if}
 
-    <div class="flex flex-col gap-8" {@attach ordenar(h, "Sections")}>
-      {#each h.Sections ?? [] as sec (sec.ID)}
-        <section class={cn("flex flex-col gap-3", sec.Hidden && !editando && "hidden")} data-hw-item={sec.ID}>
+    <div class="flex flex-col gap-8" {@attach ordenar(h, "sections")}>
+      {#each h.sections ?? [] as sec (sec.id)}
+        <section class={cn("flex flex-col gap-3", sec.hidden && !editando && "hidden")} data-hw-item={sec.id}>
           <div class="flex items-center gap-2">
             {#if editando}<span data-manija-seccion class="text-muted-foreground cursor-grab touch-none [&_svg]:size-4" title="Arrastrar la sección"><GripVertical /></span>{/if}
-            <h2 class={cn("text-muted-foreground text-rotulo uppercase tracking-rotulo", sec.Hidden && "line-through")}>{sec.Title}</h2>
-            {#if editando}<Ojo oculto={sec.Hidden} onclick={() => alternar(sec)} />{/if}
+            <h2 class={cn("text-muted-foreground text-rotulo uppercase tracking-rotulo", sec.hidden && "line-through")}>{sec.title}</h2>
+            {#if editando}<Ojo oculto={sec.hidden} onclick={() => alternar(sec)} />{/if}
           </div>
-          {#if !sec.Hidden || editando}
-            <div class={cn("flex flex-col gap-4", sec.Hidden && "opacity-50")}>
-              {#if sec.ID === "section:storage"}
-                <div class={grilla} {@attach ordenar(h, "Storage")}>
-                  {#each h.Storage ?? [] as c (c.ID || c.Title)}<TarjetaHw {c} {editando} alternar={() => alternar(c)} cambiarIcono={() => (icono = { key: c.Key, name: c.Title, icon: c.IconSet })} />{/each}
+          {#if !sec.hidden || editando}
+            <div class={cn("flex flex-col gap-4", sec.hidden && "opacity-50")}>
+              {#if sec.id === "section:storage"}
+                <div class={grilla} {@attach ordenar(h, "storage")}>
+                  {#each h.storage ?? [] as c (c.id || c.title)}<TarjetaHw {c} {editando} alternar={() => alternar(c)} cambiarIcono={() => (icono = { key: c.key, name: c.title, icon: c.iconSet })} />{/each}
                 </div>
-                {#if h.FSChart}<Grafico spec={h.FSChart} />{/if}
-              {:else if sec.ID === "section:tiles"}
-                <div class={grilla} {@attach ordenar(h, "Tiles")}>
-                  {#each h.Tiles ?? [] as c (c.ID || c.Title)}<TarjetaHw {c} {editando} alternar={() => alternar(c)} cambiarIcono={() => (icono = { key: c.Key, name: c.Title, icon: c.IconSet })} />{/each}
+                {#if h.fsChart}<Grafico spec={h.fsChart} />{/if}
+              {:else if sec.id === "section:tiles"}
+                <div class={grilla} {@attach ordenar(h, "tiles")}>
+                  {#each h.tiles ?? [] as c (c.id || c.title)}<TarjetaHw {c} {editando} alternar={() => alternar(c)} cambiarIcono={() => (icono = { key: c.key, name: c.title, icon: c.iconSet })} />{/each}
                 </div>
-              {:else if sec.ID === "section:charts"}
-                <div class={grillaGraficos} {@attach ordenar(h, "Charts")}>
-                  {#each h.Charts ?? [] as c (c.ID || c.Title)}<Grafico spec={c} {editando} alternar={() => alternar(c)} />{/each}
+              {:else if sec.id === "section:charts"}
+                <div class={grillaGraficos} {@attach ordenar(h, "charts")}>
+                  {#each h.charts ?? [] as c (c.id || c.title)}<Grafico spec={c} {editando} alternar={() => alternar(c)} />{/each}
                 </div>
-              {:else if sec.ID === "section:guests"}
-                <div class={grilla} {@attach ordenar(h, "GuestCards")}>
-                  {#each h.GuestCards ?? [] as c (c.ID || c.Title)}<TarjetaHw {c} {editando} alternar={() => alternar(c)} cambiarIcono={() => (icono = { key: c.Key, name: c.Title, icon: c.IconSet })} />{/each}
+              {:else if sec.id === "section:guests"}
+                <div class={grilla} {@attach ordenar(h, "guestCards")}>
+                  {#each h.guestCards ?? [] as c (c.id || c.title)}<TarjetaHw {c} {editando} alternar={() => alternar(c)} cambiarIcono={() => (icono = { key: c.key, name: c.title, icon: c.iconSet })} />{/each}
                 </div>
-                <div class={grillaGraficos} {@attach ordenar(h, "GuestCharts")}>
-                  {#each h.GuestCharts ?? [] as c (c.ID || c.Title)}<Grafico spec={c} {editando} alternar={() => alternar(c)} />{/each}
+                <div class={grillaGraficos} {@attach ordenar(h, "guestCharts")}>
+                  {#each h.guestCharts ?? [] as c (c.id || c.title)}<Grafico spec={c} {editando} alternar={() => alternar(c)} />{/each}
                 </div>
-              {:else if sec.ID === "section:containers"}
+              {:else if sec.id === "section:containers"}
                 {@render contenedores(h)}
               {/if}
             </div>
@@ -249,10 +248,10 @@
       {/each}
     </div>
 
-    {#if h.Errors?.length}
+    {#if h.errors?.length}
       <details class="text-muted-foreground text-chico">
-        <summary class="cursor-pointer">El agent avisó {h.Errors.length} {h.Errors.length === 1 ? "problema" : "problemas"} al leer</summary>
-        <ul class="mt-2 list-inside list-disc">{#each h.Errors as e (e)}<li>{e}</li>{/each}</ul>
+        <summary class="cursor-pointer">El agent avisó {h.errors.length} {h.errors.length === 1 ? "problema" : "problemas"} al leer</summary>
+        <ul class="mt-2 list-inside list-disc">{#each h.errors as e (e)}<li>{e}</li>{/each}</ul>
       </details>
     {/if}
   {/if}
@@ -276,45 +275,45 @@
         </Table.Row>
       </Table.Header>
       <Table.Body>
-        {#each host.Containers ?? [] as r (r.Name)}
-          {@const abierto = abiertos.has(r.Name)}
-          <Table.Row class={cn(r.Members?.length && "cursor-pointer")} onclick={() => r.Members?.length && alternarStack(r.Name)}>
+        {#each host.containers ?? [] as r (r.name)}
+          {@const abierto = abiertos.has(r.name)}
+          <Table.Row class={cn(r.members?.length && "cursor-pointer")} onclick={() => r.members?.length && alternarStack(r.name)}>
             <Table.Cell class="max-w-0 ps-4">
               <div class="flex items-center gap-3">
-                <Sigla nombre={r.Name} logo={logoDe(r.Logo)} icono={r.Icon} />
-                {#if r.Members?.length}
-                  <span class="truncate font-medio">{r.Name}</span>
-                  <span class="text-muted-foreground text-chico tabular-nums">{r.Members.length}</span>
+                <Sigla nombre={r.name} logo={r.logo} icono={r.icon} />
+                {#if r.members?.length}
+                  <span class="truncate font-medio">{r.name}</span>
+                  <span class="text-muted-foreground text-chico tabular-nums">{r.members.length}</span>
                   <ChevronRight class={cn("text-muted-foreground size-4 shrink-0 transition-transform", abierto && "rotate-90")} />
-                {:else if r.Href}
-                  <a class="truncate font-medio hover:underline" href={r.Href}>{r.Name}</a>
+                {:else if r.href}
+                  <a class="truncate font-medio hover:underline" href={r.href}>{r.name}</a>
                 {:else}
-                  <span class="truncate font-medio">{r.Name}</span>
+                  <span class="truncate font-medio">{r.name}</span>
                 {/if}
               </div>
             </Table.Cell>
-            <Table.Cell class="tabular-nums">{r.CPU}</Table.Cell>
-            <Table.Cell class="text-muted-foreground hidden tabular-nums md:table-cell">{@render red(r.NetRx, r.NetTx)}</Table.Cell>
-            <Table.Cell class="tabular-nums">{r.Mem}</Table.Cell>
+            <Table.Cell class="tabular-nums">{r.cpu}</Table.Cell>
+            <Table.Cell class="text-muted-foreground hidden tabular-nums md:table-cell">{@render red(r.netRx, r.netTx)}</Table.Cell>
+            <Table.Cell class="tabular-nums">{r.mem}</Table.Cell>
           </Table.Row>
           {#if abierto}
-            {#each r.Members ?? [] as m (m.Name)}
+            {#each r.members ?? [] as m (m.name)}
               <Table.Row class="bg-muted/50">
                 <Table.Cell class="max-w-0 ps-16">
-                  {#if m.Href}<a class="block truncate hover:underline" href={m.Href}>{m.Name}</a>{:else}<span class="block truncate">{m.Name}</span>{/if}
+                  {#if m.href}<a class="block truncate hover:underline" href={m.href}>{m.name}</a>{:else}<span class="block truncate">{m.name}</span>{/if}
                 </Table.Cell>
-                <Table.Cell class="tabular-nums">{m.CPU}</Table.Cell>
-                <Table.Cell class="text-muted-foreground hidden tabular-nums md:table-cell">{@render red(m.NetRx, m.NetTx)}</Table.Cell>
-                <Table.Cell class="tabular-nums">{m.Mem}</Table.Cell>
+                <Table.Cell class="tabular-nums">{m.cpu}</Table.Cell>
+                <Table.Cell class="text-muted-foreground hidden tabular-nums md:table-cell">{@render red(m.netRx, m.netTx)}</Table.Cell>
+                <Table.Cell class="tabular-nums">{m.mem}</Table.Cell>
               </Table.Row>
             {/each}
             <Table.Row class="bg-muted/50">
-              <Table.Cell colspan={4} class="ps-16"><a class="hover:underline" href={r.Href}>Abrir el stack</a></Table.Cell>
+              <Table.Cell colspan={4} class="ps-16"><a class="hover:underline" href={r.href}>Abrir el stack</a></Table.Cell>
             </Table.Row>
           {/if}
         {/each}
-        {#if host.MoreCount}
-          <Table.Row class="hover:bg-transparent"><Table.Cell colspan={4} class="text-muted-foreground ps-4 text-chico">Y {host.MoreCount} más, que usan menos memoria.</Table.Cell></Table.Row>
+        {#if host.moreCount}
+          <Table.Row class="hover:bg-transparent"><Table.Cell colspan={4} class="text-muted-foreground ps-4 text-chico">Y {host.moreCount} más, que usan menos memoria.</Table.Cell></Table.Row>
         {/if}
       </Table.Body>
     </Table.Root>

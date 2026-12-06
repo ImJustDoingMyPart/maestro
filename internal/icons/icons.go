@@ -54,12 +54,12 @@ const (
 
 // Ref es un ícono listo para la plantilla.
 type Ref struct {
-	Src string // para fondo claro (o el único)
+	Src string `json:"src"` // para fondo claro (o el único)
 	// SrcDark es la variante para fondo oscuro, si el logo la tiene.
-	SrcDark string
+	SrcDark string `json:"srcDark"`
 	// Mono es un glifo de un color (negro): la interfaz lo invierte en el
 	// tema oscuro.
-	Mono bool
+	Mono bool `json:"mono"`
 }
 
 // entry es un logo de una colección.

@@ -23,16 +23,16 @@
   const id = location.pathname.replace(/^\/externals\/?/, "");
   const nuevo = id === "new" || id === "";
   const url = nuevo ? "/externals/new" : "/externals/" + id;
-  const pagina = cargar<Pick<PageData, "Ext">>(url);
+  const pagina = cargar<Pick<PageData, "ext">>(url);
 
   let f = $state<ExternalForm | null>(null);
   let errores = $state<string[]>([]);
   let guardando = $state(false);
   let borrar = $state(false);
   $effect(() => {
-    const e = pagina.data?.Ext;
+    const e = pagina.data?.ext;
     f = e ? { ...e } : null;
-    errores = e?.Errors ?? [];
+    errores = e?.errors ?? [];
   });
 
   async function guardar(e: SubmitEvent) {
@@ -40,20 +40,20 @@
     if (!f) return;
     guardando = true;
     const fields: Fields = {
-      name: f.Name, group: f.Group, url: f.URL, description: f.Description, kind: f.Kind,
-      target: f.Target, expect: f.Expect, interval: f.Interval, timeout: f.Timeout,
+      name: f.name, group: f.group, url: f.url, description: f.description, kind: f.kind,
+      target: f.target, expect: f.expect, interval: f.interval, timeout: f.timeout,
     };
-    if (f.Redirects) fields.redirects = "1";
-    const r = await submit<Pick<PageData, "Ext">>(f.ID ? "/externals/" + encodeURIComponent(f.ID) : "/externals", fields);
+    if (f.redirects) fields.redirects = "1";
+    const r = await submit<Pick<PageData, "ext">>(f.id ? "/externals/" + encodeURIComponent(f.id) : "/externals", fields);
     guardando = false;
     if (r.ok) location.href = "/";
-    else errores = r.data?.Ext?.Errors ?? [r.error ?? "No se pudo guardar."];
+    else errores = r.data?.ext?.errors ?? [r.error ?? "No se pudo guardar."];
   }
 
   async function quitar() {
     if (!f) return;
     guardando = true;
-    const r = await submit("/externals/" + encodeURIComponent(f.ID) + "/delete", {});
+    const r = await submit("/externals/" + encodeURIComponent(f.id) + "/delete", {});
     guardando = false;
     if (r.ok) location.href = "/";
     else {
@@ -75,42 +75,42 @@
   {#if f}
     <form class="grid max-w-pagina gap-6" onsubmit={guardar}>
       <div class="grid gap-4 md:grid-cols-2">
-        <div class="grid gap-2"><Label for="ext-nombre">Nombre</Label><Input id="ext-nombre" bind:value={f.Name} maxlength={80} required autocomplete="off" /></div>
+        <div class="grid gap-2"><Label for="ext-nombre">Nombre</Label><Input id="ext-nombre" bind:value={f.name} maxlength={80} required autocomplete="off" /></div>
         <div class="grid gap-2">
           <Label for="ext-grupo">Grupo (vacío: Otros)</Label>
-          <Input id="ext-grupo" bind:value={f.Group} maxlength={40} list="ext-grupos" autocomplete="off" />
-          <datalist id="ext-grupos">{#each f.Groups ?? [] as g (g)}<option value={g}></option>{/each}</datalist>
+          <Input id="ext-grupo" bind:value={f.group} maxlength={40} list="ext-grupos" autocomplete="off" />
+          <datalist id="ext-grupos">{#each f.groups ?? [] as g (g)}<option value={g}></option>{/each}</datalist>
         </div>
-        <div class="grid gap-2"><Label for="ext-link">Link (opcional)</Label><Input id="ext-link" type="url" bind:value={f.URL} autocomplete="off" /></div>
-        <div class="grid gap-2"><Label for="ext-desc">Descripción (opcional)</Label><Input id="ext-desc" bind:value={f.Description} maxlength={200} autocomplete="off" /></div>
+        <div class="grid gap-2"><Label for="ext-link">Link (opcional)</Label><Input id="ext-link" type="url" bind:value={f.url} autocomplete="off" /></div>
+        <div class="grid gap-2"><Label for="ext-desc">Descripción (opcional)</Label><Input id="ext-desc" bind:value={f.description} maxlength={200} autocomplete="off" /></div>
       </div>
 
       <section class="grid gap-4">
         <div class="flex items-center gap-4">
           <h2 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">Check</h2>
-          <ToggleGroup.Root type="single" size="sm" value={f.Kind} onValueChange={(v) => f && v && (f.Kind = v)}>
+          <ToggleGroup.Root type="single" size="sm" value={f.kind} onValueChange={(v) => f && v && (f.kind = v)}>
             <ToggleGroup.Item value="http">HTTP</ToggleGroup.Item>
             <ToggleGroup.Item value="tcp">TCP</ToggleGroup.Item>
           </ToggleGroup.Root>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
           <div class="grid gap-2 md:col-span-2">
-            <Label for="ext-destino">{f.Kind === "tcp" ? "host:puerto (192.168.0.1:53)" : "URL (http://192.168.0.1/)"}</Label>
-            <Input id="ext-destino" bind:value={f.Target} required autocomplete="off" />
+            <Label for="ext-destino">{f.kind === "tcp" ? "host:puerto (192.168.0.1:53)" : "URL (http://192.168.0.1/)"}</Label>
+            <Input id="ext-destino" bind:value={f.target} required autocomplete="off" />
           </div>
-          {#if f.Kind !== "tcp"}
-            <div class="grid gap-2"><Label for="ext-codigo">Código esperado (vacío: cualquier 2xx)</Label><Input id="ext-codigo" bind:value={f.Expect} inputmode="numeric" maxlength={3} autocomplete="off" /></div>
-            <div class="flex items-center gap-2 md:pt-6"><Checkbox id="ext-redir" bind:checked={f.Redirects} /><Label for="ext-redir">Seguir redirecciones</Label></div>
+          {#if f.kind !== "tcp"}
+            <div class="grid gap-2"><Label for="ext-codigo">Código esperado (vacío: cualquier 2xx)</Label><Input id="ext-codigo" bind:value={f.expect} inputmode="numeric" maxlength={3} autocomplete="off" /></div>
+            <div class="flex items-center gap-2 md:pt-6"><Checkbox id="ext-redir" bind:checked={f.redirects} /><Label for="ext-redir">Seguir redirecciones</Label></div>
           {/if}
-          <div class="grid gap-2"><Label for="ext-cada">Cada cuánto (vacío: 60s)</Label><Input id="ext-cada" bind:value={f.Interval} autocomplete="off" /></div>
-          <div class="grid gap-2"><Label for="ext-timeout">Timeout (vacío: 10s)</Label><Input id="ext-timeout" bind:value={f.Timeout} autocomplete="off" /></div>
+          <div class="grid gap-2"><Label for="ext-cada">Cada cuánto (vacío: 60s)</Label><Input id="ext-cada" bind:value={f.interval} autocomplete="off" /></div>
+          <div class="grid gap-2"><Label for="ext-timeout">Timeout (vacío: 10s)</Label><Input id="ext-timeout" bind:value={f.timeout} autocomplete="off" /></div>
         </div>
       </section>
 
       <div class="flex flex-wrap items-center gap-2">
-        {#if f.ID}<Button variant="destructive" disabled={guardando || demo} onclick={() => (borrar = true)}><Trash />Borrar</Button>{/if}
+        {#if f.id}<Button variant="destructive" disabled={guardando || demo} onclick={() => (borrar = true)}><Trash />Borrar</Button>{/if}
         <Button variant="outline" href="/" class="ms-auto">Cancelar</Button>
-        <Button type="submit" disabled={guardando || demo}>{f.ID ? "Guardar" : "Crear"}</Button>
+        <Button type="submit" disabled={guardando || demo}>{f.id ? "Guardar" : "Crear"}</Button>
       </div>
     </form>
   {:else if pagina.data}
@@ -127,7 +127,7 @@
 <Dialog.Root bind:open={borrar}>
   <Dialog.Content>
     <Dialog.Header>
-      <Dialog.Title>Borrar {f?.Name}</Dialog.Title>
+      <Dialog.Title>Borrar {f?.name}</Dialog.Title>
       <Dialog.Description>Se deja de vigilar y desaparece de la portada. Su historial de checks se va borrando con la compactación.</Dialog.Description>
     </Dialog.Header>
     <Dialog.Footer>

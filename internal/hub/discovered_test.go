@@ -41,7 +41,7 @@ func TestBandejaDeDescubiertos(t *testing.T) {
 	}
 	b := get("/discovered")
 	for _, want := range []string{"AdGuardHome.service", "unidad de systemd · AdGuard Home", "dns", "LXC 102 · 1,0 GB de RAM · 1 núcleo",
-		"timer de systemd · última corrida falló (exit 1)", `"Key":"found:adguard/unit/AdGuardHome.service"`, `"Key":"found:pve/lxc/102"`, `"Host":"vm","Rows":`, `"Failing":1`} {
+		"timer de systemd · última corrida falló (exit 1)", `"key":"found:adguard/unit/AdGuardHome.service"`, `"key":"found:pve/lxc/102"`, `"host":"vm","rows":`, `"failing":1`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("la bandeja no tiene %q", want)
 		}
@@ -57,7 +57,7 @@ func TestBandejaDeDescubiertos(t *testing.T) {
 		!strings.Contains(b, `"found":true`) || !strings.Contains(b, `"state":"down"`) {
 		t.Errorf("después de mostrar, la portada:\n%.3000s", b)
 	}
-	if b := get("/discovered"); !strings.Contains(b, `"Shown":true`) {
+	if b := get("/discovered"); !strings.Contains(b, `"shown":true`) {
 		t.Error("la bandeja no marca el mostrado")
 	}
 	// Se puede renombrar y mover como cualquier tarjeta.

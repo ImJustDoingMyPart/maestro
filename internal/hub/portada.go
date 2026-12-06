@@ -26,18 +26,18 @@ func stackHideLabel(host, project string) string { return project + " (" + host 
 
 // memberRow es un servicio dentro de la tarjeta de un stack.
 type memberRow struct {
-	Href       string
-	Name       string
-	Key        string // para ocultarlo o cambiarle el nombre
-	NameLocked bool   // el nombre viene del archivo: no se cambia desde acá
+	Href       string `json:"href"`
+	Name       string `json:"name"`
+	Key        string `json:"key"`        // para ocultarlo o cambiarle el nombre
+	NameLocked bool   `json:"nameLocked"` // el nombre viene del archivo: no se cambia desde acá
 	// SeparateLocked: separate viene del archivo, no se saca desde acá.
-	SeparateLocked bool
-	HiddenLocked   bool // hidden viene del archivo
+	SeparateLocked bool `json:"separateLocked"`
+	HiddenLocked   bool `json:"hiddenLocked"` // hidden viene del archivo
 	// Alert: avisa por Telegram. AlertLocked: eso viene del archivo.
-	Alert       bool
-	AlertLocked bool
-	State       State
-	Reason      string
+	Alert       bool   `json:"alert"`
+	AlertLocked bool   `json:"alertLocked"`
+	State       State  `json:"state"`
+	Reason      string `json:"reason"`
 }
 
 // stateRank ordena los estados de peor a mejor, para el semáforo de un

@@ -29,22 +29,22 @@ const actionTimeout = 35 * time.Minute
 
 // stackPage es lo que muestra la pestaña Compose.
 type stackPage struct {
-	Host     string
-	Project  string
-	Base     string // "/stacks/<host>/<proyecto>"
-	Dir      string
-	Compose  agent.StackFile
-	Env      agent.StackFile
-	Busy     bool
-	Services []serviceLink // los servicios del stack que se conocen
-	Run      string        // URL del stream de la última acción, si es reciente
-	RunName  string        // y qué acción es
-	Err      string        // por qué no se pudo leer el stack
+	Host     string          `json:"host"`
+	Project  string          `json:"project"`
+	Base     string          `json:"base"` // "/stacks/<host>/<proyecto>"
+	Dir      string          `json:"dir"`
+	Compose  agent.StackFile `json:"compose"`
+	Env      agent.StackFile `json:"env"`
+	Busy     bool            `json:"busy"`
+	Services []serviceLink   `json:"services"` // los servicios del stack que se conocen
+	Run      string          `json:"run"`      // URL del stream de la última acción, si es reciente
+	RunName  string          `json:"runName"`  // y qué acción es
+	Err      string          `json:"err"`      // por qué no se pudo leer el stack
 }
 
 type serviceLink struct {
-	Name string
-	Href string
+	Name string `json:"name"`
+	Href string `json:"href"`
 }
 
 // stackPath es la URL de la pestaña Compose de un stack.

@@ -81,7 +81,7 @@ func TestServiciosExternos(t *testing.T) {
 		return v
 	}
 
-	if res, b := getPage(t, c, srv.URL+"/externals/new"); res.StatusCode != 200 || !strings.Contains(b, `"Kind":"http"`) {
+	if res, b := getPage(t, c, srv.URL+"/externals/new"); res.StatusCode != 200 || !strings.Contains(b, `"kind":"http"`) {
 		t.Fatalf("formulario nuevo: %d", res.StatusCode)
 	}
 
@@ -90,7 +90,7 @@ func TestServiciosExternos(t *testing.T) {
 	if code != http.StatusBadRequest {
 		t.Fatalf("con errores = %d", code)
 	}
-	for _, want := range []string{"Falta el nombre", "Check TCP:", "Intervalo:", "sin usuario ni contraseña", `"Target":"sin-puerto"`} {
+	for _, want := range []string{"Falta el nombre", "Check TCP:", "Intervalo:", "sin usuario ni contraseña", `"target":"sin-puerto"`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("faltan %q en:\n%.2000s", want, b)
 		}
@@ -133,7 +133,7 @@ func TestServiciosExternos(t *testing.T) {
 	}
 
 	// Editar: el formulario viene lleno; cambiar el check.
-	if _, b := getPage(t, c, srv.URL+"/externals/router-2"); !strings.Contains(b, `"Name":"Router"`) || !strings.Contains(b, `"Target":"192.168.0.1:80"`) || !strings.Contains(b, `"Interval":"30s"`) {
+	if _, b := getPage(t, c, srv.URL+"/externals/router-2"); !strings.Contains(b, `"name":"Router"`) || !strings.Contains(b, `"target":"192.168.0.1:80"`) || !strings.Contains(b, `"interval":"30s"`) {
 		t.Errorf("el formulario de edición no viene lleno:\n%.1500s", b)
 	}
 	if code, _ := post("/externals/router-2", form("name", "Router casa", "kind", "http", "target", "http://192.168.0.1/")); code != http.StatusSeeOther {

@@ -36,10 +36,10 @@ type agentClient interface {
 
 // HostStatus es cómo le fue al último pedido a un agent.
 type HostStatus struct {
-	Name   string
-	OK     bool
-	Err    string    // vacío si OK
-	LastOK time.Time // cero si nunca respondió
+	Name   string    `json:"name"`
+	OK     bool      `json:"ok"`
+	Err    string    `json:"err"`    // vacío si OK
+	LastOK time.Time `json:"lastOK"` // cero si nunca respondió
 }
 
 // Discovered es algo que un agent encontró y que no va solo a la portada:
@@ -47,17 +47,17 @@ type HostStatus struct {
 // bandeja de Descubiertos, de donde "Mostrar" lo pasa a la portada. Lo
 // llenan los agents desde la etapa 7; hasta entonces la lista está vacía.
 type Discovered struct {
-	Host   string
-	Kind   string // "unit", "timer", "lxc" o "vm"
-	Name   string // nombre de la unidad o del timer, o VMID de la LXC o VM
-	Label  string // lo que se muestra: el nombre de la unidad o de la LXC o VM
-	State  State  // con la misma regla que el monitor (status.Evaluate)
-	Reason string // motivo del estado; vacío si está arriba
-	Detail string // descripción de la unidad, "corrió hace 3 horas", …
+	Host   string `json:"host"`
+	Kind   string `json:"kind"`   // "unit", "timer", "lxc" o "vm"
+	Name   string `json:"name"`   // nombre de la unidad o del timer, o VMID de la LXC o VM
+	Label  string `json:"label"`  // lo que se muestra: el nombre de la unidad o de la LXC o VM
+	State  State  `json:"state"`  // con la misma regla que el monitor (status.Evaluate)
+	Reason string `json:"reason"` // motivo del estado; vacío si está arriba
+	Detail string `json:"detail"` // descripción de la unidad, "corrió hace 3 horas", …
 	// InFile es el ID del servicio de maestro.yaml que declara esta misma
 	// unidad (host y unit); vacío si ninguno. Entonces la tarjeta es la
 	// del archivo y la de la bandeja no se suma.
-	InFile string
+	InFile string `json:"inFile"`
 }
 
 // Key es la clave de la tarjeta: "found:<host>/<tipo>/<nombre>".

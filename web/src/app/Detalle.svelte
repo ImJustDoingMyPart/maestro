@@ -25,10 +25,10 @@
     const href = card.href;
     logs = null;
     if (!href) return;
-    getPage<Pick<PageData, "Svc">>(href + "?shell=1").then(
+    getPage<Pick<PageData, "svc">>(href + "?shell=1").then(
       ({ data }) => {
-        const s = data.Svc;
-        if (s && card.href === href) logs = { url: s.LogsURL, replicas: (s.Containers ?? []).map((c) => c.Name), sin: s.NoLogs };
+        const s = data.svc;
+        if (s && card.href === href) logs = { url: s.logsURL, replicas: (s.containers ?? []).map((c) => c.name), sin: s.noLogs };
       },
       () => {},
     );

@@ -25,21 +25,21 @@ func decorateFound(r *icons.Resolver, hosts []foundHost, chosen map[string]strin
 // foundRow es un descubierto en la página de la bandeja.
 type foundRow struct {
 	Discovered
-	Key  string
-	Href string // su página
-	Icon string
-	Logo *icons.Ref
+	Key  string     `json:"key"`
+	Href string     `json:"href"` // su página
+	Icon string     `json:"icon"`
+	Logo *icons.Ref `json:"logo"`
 	// IconSet es el ícono elegido desde la interfaz ("" si no hay).
-	IconSet string
-	Sub     string // la segunda línea: tipo y motivo o detalle
-	Shown   bool
+	IconSet string `json:"iconSet"`
+	Sub     string `json:"sub"` // la segunda línea: tipo y motivo o detalle
+	Shown   bool   `json:"shown"`
 }
 
 // foundHost son los descubiertos de un host.
 type foundHost struct {
-	Host    string
-	Rows    []foundRow
-	Failing int // cuántos están caídos o degradados
+	Host    string     `json:"host"`
+	Rows    []foundRow `json:"rows"`
+	Failing int        `json:"failing"` // cuántos están caídos o degradados
 }
 
 // foundRows arma la bandeja: por host y, dentro, primero lo que falla y

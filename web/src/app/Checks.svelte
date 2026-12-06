@@ -13,20 +13,20 @@
 </script>
 
 <div class="grid gap-4 lg:grid-cols-2">
-  {#each checks as ch, i (ch.Kind + i)}
+  {#each checks as ch, i (ch.kind + i)}
     <article class="bg-card ring-border flex min-w-0 flex-col gap-3 rounded-caja p-4 ring-1">
       <div class="flex min-w-0 items-center gap-2">
-        <Estado estado={ch.State} soloPunto />
-        <span class="font-medio">{ch.Kind}</span>
-        {#if ch.Target}<span class="text-muted-foreground min-w-0 flex-1 truncate text-chico" title={ch.Target}>{ch.Target}</span>{:else}<span class="flex-1"></span>{/if}
-        {#if ch.Uptime}<span class="text-chico tabular-nums" title="Disponibilidad en las últimas 24 horas">{ch.Uptime}</span>{/if}
+        <Estado estado={ch.state} soloPunto />
+        <span class="font-medio">{ch.kind}</span>
+        {#if ch.target}<span class="text-muted-foreground min-w-0 flex-1 truncate text-chico" title={ch.target}>{ch.target}</span>{:else}<span class="flex-1"></span>{/if}
+        {#if ch.uptime}<span class="text-chico tabular-nums" title="Disponibilidad en las últimas 24 horas">{ch.uptime}</span>{/if}
       </div>
       <div class="flex h-8 items-stretch gap-0.5" role="img" aria-label="Historial de las últimas 24 horas">
-        {#each ch.Bars ?? [] as b, j (j)}<span class={cn("flex-1 rounded-insignia", color[b.Class] ?? "bg-muted")} title={dateTime(b.From) + " a " + time(b.To).slice(0, 5) + ": " + b.Summary}></span>{/each}
+        {#each ch.bars ?? [] as b, j (j)}<span class={cn("flex-1 rounded-insignia", color[b.class] ?? "bg-muted")} title={dateTime(b.from) + " a " + time(b.to).slice(0, 5) + ": " + b.summary}></span>{/each}
       </div>
       <div class="text-muted-foreground text-chico">
-        {#if !time(ch.LastAt)}Todavía no corrió.{:else}{ch.Last}{ch.Latency ? " · " + ch.Latency : ""} · {time(ch.LastAt)}{/if}
-        {#if ch.Cert}<span class={cn(ch.CertWarn && "text-aviso")}>· {ch.Cert}</span>{/if}
+        {#if !time(ch.lastAt)}Todavía no corrió.{:else}{ch.last}{ch.latency ? " · " + ch.latency : ""} · {time(ch.lastAt)}{/if}
+        {#if ch.cert}<span class={cn(ch.certWarn && "text-aviso")}>· {ch.cert}</span>{/if}
       </div>
     </article>
   {/each}

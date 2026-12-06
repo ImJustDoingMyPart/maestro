@@ -11,7 +11,7 @@
   import Aviso from "./Aviso.svelte";
 
   let { demo = false }: { demo?: boolean } = $props();
-  const pagina = cargar<Pick<PageData, "Export">>("/export");
+  const pagina = cargar<Pick<PageData, "export">>("/export");
 </script>
 
 {#snippet acciones()}<Button size="sm" href="/export.yaml" download><Download />Bajar</Button>{/snippet}
@@ -20,6 +20,6 @@
   <p class="nota text-muted-foreground">Lo configurado desde la interfaz (grupos, nombres, ocultos, stacks y servicios externos) como secciones de maestro.yaml, para versionarlo y rearmar el hub sin perderlo.</p>
   <Aviso texto={pagina.error} />
   {#if pagina.data}
-    <pre class="bg-muted overflow-x-auto rounded-caja p-4 text-chico">{pagina.data.Export}</pre>
+    <pre class="bg-muted overflow-x-auto rounded-caja p-4 text-chico">{pagina.data.export}</pre>
   {/if}
 </Marco>

@@ -29,7 +29,7 @@ func TestModoEdicionDeHardware(t *testing.T) {
 		return b
 	}
 
-	if b := page("vm"); !strings.Contains(b, `"Live":true`) || strings.Index(b, `"ID":"tile:cpu"`) > strings.Index(b, `"ID":"tile:ram"`) {
+	if b := page("vm"); !strings.Contains(b, `"live":true`) || strings.Index(b, `"id":"tile:cpu"`) > strings.Index(b, `"id":"tile:ram"`) {
 		t.Fatal("Hardware sin modo edición o con otro orden de siempre")
 	}
 
@@ -43,21 +43,21 @@ func TestModoEdicionDeHardware(t *testing.T) {
 		}
 	}
 	b := page("vm")
-	if strings.Index(b, `"ID":"tile:ram"`) > strings.Index(b, `"ID":"tile:cpu"`) {
+	if strings.Index(b, `"id":"tile:ram"`) > strings.Index(b, `"id":"tile:cpu"`) {
 		t.Error("no tomó el orden")
 	}
-	for _, want := range []string{`"ID":"tile:cpu","Hidden":true`, `"ID":"chart:temp","Hidden":true`} {
+	for _, want := range []string{`"id":"tile:cpu","hidden":true`, `"id":"chart:temp","hidden":true`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("falta %q", want)
 		}
 	}
-	if strings.Contains(page("pve"), `"Hidden":true`) {
+	if strings.Contains(page("pve"), `"hidden":true`) {
 		t.Error("lo oculto en vm se ocultó en pve")
 	}
 
 	// Mostrar de nuevo.
 	post("/hardware/hidden", url.Values{"host": {"vm"}, "item": {"tile:cpu"}, "hidden": {"0"}})
-	if strings.Contains(page("vm"), `"ID":"tile:cpu","Hidden":true`) {
+	if strings.Contains(page("vm"), `"id":"tile:cpu","hidden":true`) {
 		t.Error("no volvió a mostrarse")
 	}
 
@@ -95,7 +95,7 @@ func TestOrdenDeHostsEnHardware(t *testing.T) {
 		res.Body.Close()
 		return res.StatusCode
 	}
-	if b := page(); !strings.Contains(b, `"HWHost":"adguard"`) {
+	if b := page(); !strings.Contains(b, `"hwHost":"adguard"`) {
 		t.Fatal("sin orden, tenía que mostrar el primero")
 	}
 	// Un orden parcial: los que faltan van al final, en su orden.
@@ -103,18 +103,18 @@ func TestOrdenDeHostsEnHardware(t *testing.T) {
 		t.Fatalf("ordenar = %d", code)
 	}
 	b := page()
-	if !strings.Contains(b, `"HWHost":"vm"`) || strings.Index(b, `"Name":"vm","OK"`) > strings.Index(b, `"Name":"adguard","OK"`) ||
-		strings.Index(b, `"Name":"adguard","OK"`) > strings.Index(b, `"Name":"pve","OK"`) {
+	if !strings.Contains(b, `"hwHost":"vm"`) || strings.Index(b, `"name":"vm","OK"`) > strings.Index(b, `"name":"adguard","OK"`) ||
+		strings.Index(b, `"name":"adguard","OK"`) > strings.Index(b, `"name":"pve","OK"`) {
 		t.Error("el primero del orden no es el primero ni el que se muestra")
 	}
 	// Con ?host= se ve el pedido.
-	if _, b2 := getPage(t, c, srv.URL+"/hardware?host=pve"); !strings.Contains(b2, `"HWHost":"pve"`) {
+	if _, b2 := getPage(t, c, srv.URL+"/hardware?host=pve"); !strings.Contains(b2, `"hwHost":"pve"`) {
 		t.Error("?host= no manda")
 	}
 	if code := post("pve", "adguard", "vm"); code != http.StatusNoContent {
 		t.Fatalf("ordenar = %d", code)
 	}
-	if b := page(); !strings.Contains(b, `"HWHost":"pve"`) {
+	if b := page(); !strings.Contains(b, `"hwHost":"pve"`) {
 		t.Error("no tomó el orden nuevo")
 	}
 	for name, hosts := range map[string][]string{"vacío": nil, "desconocido": {"otro"}, "repetido": {"vm", "vm"}} {
@@ -152,7 +152,7 @@ func TestSeccionesDeHardware(t *testing.T) {
 	order := func(b string, items ...string) bool {
 		last := -1
 		for _, it := range items {
-			i := strings.Index(b, `"ID":"`+it+`"`)
+			i := strings.Index(b, `"id":"`+it+`"`)
 			if i < last {
 				return false
 			}
@@ -164,7 +164,7 @@ func TestSeccionesDeHardware(t *testing.T) {
 	if !order(b, "section:storage", "section:tiles", "section:charts", "section:guests") {
 		t.Error("almacenamiento no va primero")
 	}
-	if !order(b, "fs:/", "fs:/mnt/mis_datos", "disk:/dev/sda") || !strings.Contains(b, `"ID":"guest:102"`) {
+	if !order(b, "fs:/", "fs:/mnt/mis_datos", "disk:/dev/sda") || !strings.Contains(b, `"id":"guest:102"`) {
 		t.Error("tarjetas sin clave del modo edición")
 	}
 	post("/hardware/order", url.Values{"item": {"section:guests", "section:tiles"}})
@@ -177,7 +177,7 @@ func TestSeccionesDeHardware(t *testing.T) {
 	if !order(b, "disk:/dev/sda", "fs:/mnt/mis_datos", "fs:/") {
 		t.Error("no tomó el orden del almacenamiento")
 	}
-	if !strings.Contains(b, `"ID":"guest:102","Hidden":true`) {
+	if !strings.Contains(b, `"id":"guest:102","hidden":true`) {
 		t.Error("no ocultó la LXC")
 	}
 }

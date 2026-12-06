@@ -14,11 +14,11 @@ import (
 
 // hiddenRow es una tarjeta oculta en la lista de ocultos.
 type hiddenRow struct {
-	Key    string
-	Name   string
-	Detail string // "stack, 5 servicios", "servicio de immich", "ya no existe"
-	At     time.Time
-	Locked bool // lo oculta maestro.yaml: no se muestra desde la interfaz
+	Key    string    `json:"key"`
+	Name   string    `json:"name"`
+	Detail string    `json:"detail"` // "stack, 5 servicios", "servicio de immich", "ya no existe"
+	At     time.Time `json:"at"`
+	Locked bool      `json:"locked"` // lo oculta maestro.yaml: no se muestra desde la interfaz
 }
 
 // hide atiende POST /hidden: oculta la tarjeta de la clave "key" y vuelve

@@ -110,7 +110,7 @@ func TestPaginaConChecks(t *testing.T) {
 	_, b := getPage(t, c, srv.URL+"/services/red/router")
 	for _, want := range []string{
 		"https://192.168.0.1/", "timeout (10s)", "10,0 s",
-		"50,0 %", "(4 días)", `"CertWarn":true`, `"LastAt":"0001-01-01T00:00:00Z"`, `"Class":"partial"`, "Push",
+		"50,0 %", "(4 días)", `"certWarn":true`, `"lastAt":"0001-01-01T00:00:00Z"`, `"class":"partial"`, "Push",
 		"check http falla: timeout (10s)", // el evento, en la lista (externo, sin logs)
 	} {
 		if !strings.Contains(b, want) {
@@ -170,7 +170,7 @@ func TestPaginaDeServicioEnVivo(t *testing.T) {
 	c := loggedIn(t, srv)
 
 	res, b := getPage(t, c, srv.URL+"/services/a/parado")
-	for _, want := range []string{`"State":"down"`, "parado detenido (exit 1)", `"Name":"parado"`} {
+	for _, want := range []string{`"state":"down"`, "parado detenido (exit 1)", `"name":"parado"`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("la página no tiene %q", want)
 		}
@@ -180,7 +180,7 @@ func TestPaginaDeServicioEnVivo(t *testing.T) {
 	}
 
 	res, b = getPage(t, c, srv.URL+"/services/no/existe")
-	if res.StatusCode != http.StatusNotFound || !strings.Contains(b, `"Svc":null`) {
+	if res.StatusCode != http.StatusNotFound || !strings.Contains(b, `"svc":null`) {
 		t.Errorf("servicio inexistente = %d %s", res.StatusCode, b)
 	}
 	// Sin Accept: application/json, la misma URL es el shell.
