@@ -21,12 +21,16 @@
   import Download from "@lucide/svelte/icons/download";
   import LogOut from "@lucide/svelte/icons/log-out";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
+  import Bell from "@lucide/svelte/icons/bell";
+  import BellRing from "@lucide/svelte/icons/bell-ring";
+  import { onMount } from "svelte";
   import { Badge } from "$lib/components/ui/badge/index.ts";
   import { Button } from "$lib/components/ui/button/index.ts";
   import Estado from "$lib/components/Estado.svelte";
   import Hoja from "$lib/components/Hoja.svelte";
-  import { getPortada } from "$lib/api.ts";
-  import type { ApiPortada } from "$lib/api.gen.ts";
+  import { getJSON, getPortada, post } from "$lib/api.ts";
+  import type { ApiNotifications, ApiPortada } from "$lib/api.gen.ts";
+  import Avisos from "./Avisos.svelte";
   import { cn } from "$lib/utils.ts";
 
   let {
@@ -84,7 +88,50 @@
     { t: "Exportar maestro.yaml", i: Download, u: "/nuevo/exportar" },
   ];
   let mas = $state(false);
+
+  // Avisos: se piden cada 15 segundos mientras la pestaña se ve y la hoja
+  // está cerrada. Abrirla marca todo como leído.
+  let avisos = $state<ApiNotifications | null>(null);
+  let falloAvisos = $state(false);
+  let verAvisos = $state(false);
+  let marcando: Promise<unknown> = Promise.resolve();
+  const sinLeer = $derived(avisos?.unread ?? 0);
+  async function pedirAvisos() {
+    try {
+      avisos = await getJSON<ApiNotifications>("/api/notifications");
+      falloAvisos = false;
+    } catch {
+      falloAvisos = true; // queda lo último que se leyó
+    }
+  }
+  async function abrirAvisos() {
+    mas = false;
+    verAvisos = true;
+    await pedirAvisos();
+    if (avisos?.unread && !demo) marcando = post("/notifications/seen", { at: avisos.now });
+  }
+  function cerrarAvisos() {
+    verAvisos = false;
+    marcando.then(pedirAvisos);
+  }
+  onMount(() => {
+    const ciclo = () => !document.hidden && !verAvisos && pedirAvisos();
+    ciclo();
+    const t = setInterval(ciclo, 15000);
+    document.addEventListener("visibilitychange", ciclo);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", ciclo);
+    };
+  });
 </script>
+
+{#snippet botonAvisos()}
+  <button onclick={abrirAvisos} class={cn("hover:bg-muted flex w-full items-center gap-2 rounded-control px-2 py-2 text-rotulo font-medio uppercase tracking-rotulo [&_svg]:size-4", avisos?.level === "down" && "text-mal", avisos?.level === "degraded" && "text-aviso")}>
+    {#if avisos?.level}<BellRing />{:else}<Bell />{/if}Avisos
+    {#if sinLeer}<Badge class="ms-auto">{sinLeer > 99 ? "99+" : sinLeer}</Badge>{/if}
+  </button>
+{/snippet}
 
 {#snippet enlace(d: Destino, sel: boolean)}
   <a href={d.u} aria-current={sel ? "page" : undefined} class={cn("flex items-center gap-2 rounded-control px-2 py-2 text-rotulo font-medio uppercase tracking-rotulo [&_svg]:size-4", sel ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
@@ -117,6 +164,7 @@
     <a href="/nuevo" class="flex items-center gap-2 px-2 py-1 text-titulo font-fuerte"><Activity class="size-4" />Maestro</a>
     <nav class="flex flex-col gap-1">
       {#each secciones as d (d.t)}{@render enlace(d, d.t === activo)}{/each}
+      {@render botonAvisos()}
     </nav>
     {@render listaHosts()}
     <nav class="mt-auto flex flex-col gap-1">
@@ -140,7 +188,7 @@
   {#each secciones.slice(0, 3) as d (d.t)}
     {@render boton(d.t, d.i, d.t === activo, d.u, d.n)}
   {/each}
-  {@render boton("Más", Ellipsis, false, "", ocultos, () => (mas = true))}
+  {@render boton("Más", Ellipsis, false, "", ocultos + sinLeer, () => (mas = true))}
 </nav>
 
 {#snippet boton(t: string, Icono: Component, sel: boolean, u: string, n?: number, abrir?: () => void)}
@@ -163,6 +211,7 @@
 <Hoja abierta={mas} cerrar={() => (mas = false)} titulo="Más">
   <div class="flex flex-col gap-4 p-4">
     <nav class="flex flex-col gap-1">
+      {@render botonAvisos()}
       {#each [secciones[3], ...utilidades] as d (d.t)}{@render enlace(d, d.t === activo)}{/each}
       {@render salir()}
     </nav>
@@ -170,3 +219,5 @@
     <Button variant="outline" onclick={() => (mas = false)}>Cerrar</Button>
   </div>
 </Hoja>
+
+<Avisos abierta={verAvisos} cerrar={cerrarAvisos} datos={avisos} fallo={falloAvisos} />
