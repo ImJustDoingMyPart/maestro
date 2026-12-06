@@ -18,7 +18,7 @@
   import Card from "./Card.svelte";
   import PageHead from "../lib/PageHead.svelte";
   import Modal from "../lib/Modal.svelte";
-  import { getPortada, post } from "../lib/api.js";
+  import { getPortada, post } from "../lib/api.ts";
   import { sortable } from "../lib/sortable.ts";
   import { dur, ease } from "../lib/motion.ts";
 

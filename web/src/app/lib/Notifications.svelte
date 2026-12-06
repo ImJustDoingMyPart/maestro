@@ -9,7 +9,7 @@
 <script>
   import { onMount } from "svelte";
   import { scale } from "svelte/transition";
-  import { getJSON, post } from "./api.js";
+  import { getJSON, post } from "./api.ts";
   import { popIn, popOut } from "./motion.ts";
   import Bell from "./Bell.svelte";
   import NotifPanel from "./NotifPanel.svelte";

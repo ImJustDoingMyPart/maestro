@@ -7,8 +7,29 @@
 // error trae el texto en el cuerpo (400, 409) o, en los formularios de la
 // aplicación, JSON.
 
+import type { ApiPortada } from "./api.gen.ts";
+
+// Page es lo que devuelve getPage.
+export interface Page<T> {
+  status: number;
+  data: T;
+  moved: string; // la URL final si el hub redirigió; "" si no
+}
+
+// Fields son los campos de un formulario: un valor, varios o ninguno.
+export type Fields = Record<string, string | number | boolean | (string | number)[] | null | undefined>;
+
+// Submitted es el resultado de submit. data es el JSON de la respuesta si
+// lo hubo; error, el texto para mostrar si no salió bien.
+export interface Submitted<T = unknown> {
+  ok: boolean;
+  status: number;
+  data?: T | null;
+  error?: string;
+}
+
 // loginGone manda al login si la sesión venció (el hub redirige a /login).
-function loginGone(res) {
+function loginGone(res: Response): boolean {
   if (res.redirected && new URL(res.url).pathname === "/login") {
     location.href = "/login";
     return true;
@@ -16,10 +37,9 @@ function loginGone(res) {
   return false;
 }
 
-// getPage pide los datos de una página. Devuelve {status, data, moved}: data
-// es null si la respuesta no fue JSON y moved, la URL final si el hub
-// redirigió.
-export async function getPage(url, signal) {
+// getPage pide los datos de una página, que el que llama tipa con T (la
+// parte de PageData que usa). Si la respuesta no es JSON, tira un error.
+export async function getPage<T>(url: string, signal?: AbortSignal): Promise<Page<T>> {
   const res = await fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin", signal });
   if (loginGone(res)) throw new Error("sesión vencida");
   const type = res.headers.get("Content-Type") || "";
@@ -28,11 +48,11 @@ export async function getPage(url, signal) {
     throw new Error("El hub no respondió con datos: ¿la sesión venció?");
   }
   const final = new URL(res.url);
-  return { status: res.status, data: await res.json(), moved: res.redirected ? final.pathname + final.search : "" };
+  return { status: res.status, data: (await res.json()) as T, moved: res.redirected ? final.pathname + final.search : "" };
 }
 
 // getJSON pide un JSON cualquiera (la portada, la búsqueda de íconos).
-export async function getJSON(url, signal) {
+export async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { credentials: "same-origin", signal });
   if (loginGone(res)) throw new Error("sesión vencida");
   if (!res.ok) throw new Error("El hub respondió " + res.status + ".");
@@ -40,36 +60,36 @@ export async function getJSON(url, signal) {
 }
 
 // getPortada se queda por compatibilidad con la portada.
-export function getPortada() {
-  return getJSON("/api/portada").catch((e) => {
+export function getPortada(): Promise<ApiPortada> {
+  return getJSON<ApiPortada>("/api/portada").catch((e: Error) => {
     throw new Error(e.message === "sesión vencida" ? e.message : "No se pudo leer la portada.");
   });
 }
 
-function formBody(fields) {
+function formBody(fields: Fields): URLSearchParams {
   const body = new URLSearchParams();
   for (const [k, v] of Object.entries(fields)) {
-    if (Array.isArray(v)) v.forEach((x) => body.append(k, x));
-    else if (v !== undefined && v !== null) body.append(k, v);
+    if (Array.isArray(v)) v.forEach((x) => body.append(k, x as string));
+    else if (v !== undefined && v !== null) body.append(k, v as string);
   }
   return body;
 }
 
 // post manda un formulario. Devuelve "" si salió bien o el texto del error.
-export async function post(url, fields) {
+export async function post(url: string, fields: Fields | FormData): Promise<string> {
   const r = await submit(url, fields);
-  return r.ok ? "" : r.error;
+  return r.ok ? "" : r.error!;
 }
 
 // submit manda un formulario y devuelve {ok, status, data, error}: data es
 // el JSON de la respuesta si lo hubo (un formulario con errores de
 // validación vuelve con sus datos y los errores).
-export async function submit(url, fields) {
-  let res;
+export async function submit<T = unknown>(url: string, fields: Fields | FormData): Promise<Submitted<T>> {
+  let res: Response;
   try {
     res = await fetch(url, {
       method: "POST",
-      body: fields instanceof FormData ? new URLSearchParams(fields) : formBody(fields),
+      body: fields instanceof FormData ? new URLSearchParams(fields as unknown as Record<string, string>) : formBody(fields),
       headers: { Accept: "application/json" },
       credentials: "same-origin",
       redirect: "manual",
@@ -78,7 +98,7 @@ export async function submit(url, fields) {
     return { ok: false, status: 0, error: "Sin conexión con el hub." };
   }
   if (res.type === "opaqueredirect" || res.ok) {
-    let data = null;
+    let data: T | null = null;
     if ((res.headers.get("Content-Type") || "").includes("application/json")) data = await res.json().catch(() => null);
     return { ok: true, status: res.status, data };
   }

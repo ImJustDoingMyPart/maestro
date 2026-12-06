@@ -11,7 +11,7 @@
 -->
 <script>
   import { getContext, onMount } from "svelte";
-  import { post } from "../lib/api.js";
+  import { post } from "../lib/api.ts";
   import { sortable } from "../lib/sortable.ts";
   import HwCard from "../lib/HwCard.svelte";
   import Chart from "../lib/Chart.svelte";

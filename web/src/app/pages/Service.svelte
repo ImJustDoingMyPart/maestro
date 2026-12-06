@@ -13,7 +13,7 @@
   import ComposeTab from "../lib/ComposeTab.svelte";
   import Chart from "../lib/Chart.svelte";
   import Ranges from "../lib/Ranges.svelte";
-  import { getPage } from "../lib/api.js";
+  import { getPage } from "../lib/api.ts";
   import { stateLabel } from "../lib/states.ts";
   import { dateTime } from "../lib/format.ts";
 

@@ -6,7 +6,7 @@
 -->
 <script>
   import { getContext } from "svelte";
-  import { getJSON, post } from "./api.js";
+  import { getJSON, post } from "./api.ts";
   import Modal from "./Modal.svelte";
 
   const app = getContext("app");

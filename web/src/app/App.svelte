@@ -9,7 +9,7 @@
 <script>
   import { onMount, setContext, tick } from "svelte";
   import { fade } from "svelte/transition";
-  import { getPage } from "./lib/api.js";
+  import { getPage } from "./lib/api.ts";
   import { dur, ease } from "./lib/motion.ts";
   import IconDialog from "./lib/IconDialog.svelte";
   import Notifications from "./lib/Notifications.svelte";

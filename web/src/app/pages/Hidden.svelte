@@ -6,7 +6,7 @@
 <script>
   import PageHead from "../lib/PageHead.svelte";
   import { getContext } from "svelte";
-  import { post } from "../lib/api.js";
+  import { post } from "../lib/api.ts";
   import { dateTime } from "../lib/format.ts";
 
   let { data } = $props();

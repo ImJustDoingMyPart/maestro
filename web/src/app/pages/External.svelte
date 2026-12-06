@@ -6,7 +6,7 @@
 <script>
   import PageHead from "../lib/PageHead.svelte";
   import { getContext } from "svelte";
-  import { submit } from "../lib/api.js";
+  import { submit } from "../lib/api.ts";
 
   let { data } = $props();
   const app = getContext("app");
