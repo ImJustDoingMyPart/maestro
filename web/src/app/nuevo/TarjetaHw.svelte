@@ -4,6 +4,7 @@
   lugar: nombre, valor grande, barra y una línea de detalle.
 -->
 <script lang="ts">
+  import { nuevo } from "$lib/rutas.ts";
   import type { HwCard } from "$lib/api.gen.ts";
   import { logoDe } from "$lib/format.ts";
   import { cn } from "$lib/utils.ts";
@@ -27,7 +28,7 @@
   <div class="flex min-w-0 items-center gap-2">
     {#if c.Logo}<Sigla nombre={c.Title} logo={logoDe(c.Logo)} />{/if}
     <span class="text-muted-foreground min-w-0 flex-1 truncate text-rotulo uppercase tracking-rotulo" title={c.Title}>
-      {#if c.Href}<a class="after:absolute after:inset-0 hover:underline" href={c.Href}>{c.Title}</a>{:else}{c.Title}{/if}
+      {#if c.Href}<a class="after:absolute after:inset-0 hover:underline" href={nuevo(c.Href)}>{c.Title}</a>{:else}{c.Title}{/if}
     </span>
     {#if c.Aside}<span class="text-muted-foreground text-chico">{c.Aside}</span>{/if}
     {#if c.StateLabel}<span title={c.StateTitle || undefined}><Estado estado={c.State} texto={c.StateLabel} /></span>{/if}

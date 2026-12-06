@@ -9,6 +9,7 @@
   enseguida; si el hub lo rechaza, se recarga lo que había.
 -->
 <script lang="ts">
+  import { nuevo } from "$lib/rutas.ts";
   import { onMount } from "svelte";
   import type { SortableEvent } from "sortablejs";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -277,7 +278,7 @@
                   <span class="text-muted-foreground text-chico tabular-nums">{r.Members.length}</span>
                   <ChevronRight class={cn("text-muted-foreground size-4 shrink-0 transition-transform", abierto && "rotate-90")} />
                 {:else if r.Href}
-                  <a class="truncate font-medio hover:underline" href={r.Href}>{r.Name}</a>
+                  <a class="truncate font-medio hover:underline" href={nuevo(r.Href)}>{r.Name}</a>
                 {:else}
                   <span class="truncate font-medio">{r.Name}</span>
                 {/if}
@@ -291,7 +292,7 @@
             {#each r.Members ?? [] as m (m.Name)}
               <Table.Row class="bg-muted/50">
                 <Table.Cell class="max-w-0 ps-16">
-                  {#if m.Href}<a class="block truncate hover:underline" href={m.Href}>{m.Name}</a>{:else}<span class="block truncate">{m.Name}</span>{/if}
+                  {#if m.Href}<a class="block truncate hover:underline" href={nuevo(m.Href)}>{m.Name}</a>{:else}<span class="block truncate">{m.Name}</span>{/if}
                 </Table.Cell>
                 <Table.Cell class="tabular-nums">{m.CPU}</Table.Cell>
                 <Table.Cell class="text-muted-foreground hidden tabular-nums md:table-cell">{@render red(m.NetRx, m.NetTx)}</Table.Cell>
@@ -299,7 +300,7 @@
               </Table.Row>
             {/each}
             <Table.Row class="bg-muted/50">
-              <Table.Cell colspan={4} class="ps-16"><a class="hover:underline" href={r.Href}>Abrir el stack</a></Table.Cell>
+              <Table.Cell colspan={4} class="ps-16"><a class="hover:underline" href={nuevo(r.Href)}>Abrir el stack</a></Table.Cell>
             </Table.Row>
           {/if}
         {/each}

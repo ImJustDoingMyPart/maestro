@@ -58,6 +58,32 @@ var porDefecto = regexp.MustCompile(`defaultVariants:\s*\{[^}]*\}`)
 // elemento para las variantes group-* y peer-*.
 var marcadores = regexp.MustCompile(`^(group|peer)(/[\w-]+)?$`)
 
+// scriptsConGanchos son los módulos que manejan un pedazo de la página
+// por sus clases (el visor de logs y el editor de Compose, que sirven a las
+// dos interfaces). Una clase que no genera CSS pasa si alguno la busca.
+var scriptsConGanchos = []string{"src/viewer.ts", "src/compose.ts"}
+
+// selectorDeClase es una clase dentro de un selector escrito en un texto:
+// ".log-scroll", "textarea.editor-source", ".file-tabs [data-value]".
+var selectorDeClase = regexp.MustCompile(`\.([a-z][\w-]*)`)
+
+// ganchos son las clases que scriptsConGanchos buscan en sus querySelector.
+func ganchos(t *testing.T) map[string]bool {
+	g := map[string]bool{}
+	for _, a := range scriptsConGanchos {
+		src, err := os.ReadFile(a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, q := range regexp.MustCompile(`querySelector(?:All)?(?:<[^>]*>)?\("([^"]*)"\)`).FindAllStringSubmatch(string(src), -1) {
+			for _, m := range selectorDeClase.FindAllStringSubmatch(q[1], -1) {
+				g[m[1]] = true
+			}
+		}
+	}
+	return g
+}
+
 // claseLeida es una clase con el archivo y la línea donde aparece.
 type claseLeida struct {
 	clase   string
@@ -272,13 +298,14 @@ func TestClasesConRegla(t *testing.T) {
 		t.Fatalf("%v: correr go generate ./web", err)
 	}
 	vistas := map[string]bool{}
+	g := ganchos(t)
 	for _, a := range archivos {
 		src, err := os.ReadFile(a)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, c := range clasesDe(a, string(src)) {
-			if vistas[c.clase] || marcadores.MatchString(c.clase) {
+			if vistas[c.clase] || marcadores.MatchString(c.clase) || g[c.clase] {
 				continue
 			}
 			vistas[c.clase] = true

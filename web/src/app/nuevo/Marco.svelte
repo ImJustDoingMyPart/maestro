@@ -136,7 +136,7 @@
   </div>
 </div>
 
-<nav class="bg-background fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 border-t px-1 py-2 md:hidden">
+<nav data-nav-celu class="bg-background fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 border-t px-1 py-2 md:hidden">
   {#each secciones.slice(0, 3) as d (d.t)}
     {@render boton(d.t, d.i, d.t === activo, d.u, d.n)}
   {/each}

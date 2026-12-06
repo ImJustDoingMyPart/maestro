@@ -51,66 +51,66 @@ const checkDelay = 1000;
 // oscuro y al color semilla sin tocar nada acá.
 const theme = EditorView.theme({
   "&": {
-    color: "var(--on-surface)",
-    backgroundColor: "var(--surface-container-lowest)",
+    color: "var(--on-surface, var(--foreground))",
+    backgroundColor: "var(--surface-container-lowest, var(--card))",
   },
   "&.cm-focused": { outline: "2px solid var(--primary)", outlineOffset: "-1px" },
   ".cm-content": { caretColor: "var(--primary)" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--primary)" },
   ".cm-gutters": {
-    backgroundColor: "var(--surface-container-low)",
-    color: "var(--on-surface-variant)",
+    backgroundColor: "var(--surface-container-low, var(--muted))",
+    color: "var(--on-surface-variant, var(--muted-foreground))",
     border: "none",
   },
   ".cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--primary) 6%, transparent)" },
-  ".cm-activeLineGutter": { backgroundColor: "color-mix(in srgb, var(--primary) 12%, transparent)", color: "var(--on-surface)" },
+  ".cm-activeLineGutter": { backgroundColor: "color-mix(in srgb, var(--primary) 12%, transparent)", color: "var(--on-surface, var(--foreground))" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": {
     backgroundColor: "color-mix(in srgb, var(--primary) 28%, transparent)",
   },
-  ".cm-selectionMatch": { backgroundColor: "color-mix(in srgb, var(--tertiary) 20%, transparent)" },
-  ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--tertiary) 30%, transparent)", outline: "1px solid var(--tertiary)" },
-  ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "color-mix(in srgb, var(--tertiary) 55%, transparent)" },
-  ".cm-matchingBracket": { backgroundColor: "color-mix(in srgb, var(--secondary) 30%, transparent)", outline: "none" },
-  ".cm-foldPlaceholder": { backgroundColor: "var(--surface-container-high)", color: "var(--on-surface-variant)", border: "none" },
-  ".cm-panels": { backgroundColor: "var(--surface-container)", color: "var(--on-surface)" },
-  ".cm-panels.cm-panels-bottom": { borderTop: "1px solid var(--outline-variant)" },
+  ".cm-selectionMatch": { backgroundColor: "color-mix(in srgb, var(--tertiary, var(--foreground)) 20%, transparent)" },
+  ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--tertiary, var(--foreground)) 30%, transparent)", outline: "1px solid var(--tertiary, var(--foreground))" },
+  ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "color-mix(in srgb, var(--tertiary, var(--foreground)) 55%, transparent)" },
+  ".cm-matchingBracket": { backgroundColor: "color-mix(in srgb, var(--secondary, var(--muted-foreground)) 30%, transparent)", outline: "none" },
+  ".cm-foldPlaceholder": { backgroundColor: "var(--surface-container-high, var(--muted))", color: "var(--on-surface-variant, var(--muted-foreground))", border: "none" },
+  ".cm-panels": { backgroundColor: "var(--surface-container, var(--popover))", color: "var(--on-surface, var(--foreground))" },
+  ".cm-panels.cm-panels-bottom": { borderTop: "1px solid var(--outline-variant, var(--border))" },
   ".cm-panel.cm-search": { padding: "0.5rem" },
   ".cm-panel.cm-search input, .cm-panel.cm-search button": { fontSize: "0.875rem" },
   ".cm-textfield": {
-    backgroundColor: "var(--surface-container-lowest)", color: "var(--on-surface)",
-    border: "1px solid var(--outline)", borderRadius: "0.25rem",
+    backgroundColor: "var(--surface-container-lowest, var(--card))", color: "var(--on-surface, var(--foreground))",
+    border: "1px solid var(--outline, var(--muted-foreground))", borderRadius: "0.25rem",
   },
   ".cm-button": {
-    backgroundImage: "none", backgroundColor: "var(--secondary-container)",
-    color: "var(--on-secondary-container)", border: "none", borderRadius: "1rem", padding: "0.125rem 0.75rem",
+    backgroundImage: "none", backgroundColor: "var(--secondary-container, var(--muted))",
+    color: "var(--on-secondary-container, var(--foreground))", border: "none", borderRadius: "1rem", padding: "0.125rem 0.75rem",
   },
   // Problemas: subrayado ondulado y un punto en el margen, con los colores
   // de estado (los de CodeMirror vienen fijos en un SVG).
   ".cm-lintRange": { backgroundImage: "none", paddingBottom: "0", textDecoration: "underline wavy", textDecorationSkipInk: "none", textUnderlineOffset: "0.25rem" },
-  ".cm-lintRange-error": { textDecorationColor: "var(--error)" },
-  ".cm-lintRange-warning": { textDecorationColor: "var(--status-warn)" },
+  ".cm-lintRange-error": { textDecorationColor: "var(--error, var(--mal))" },
+  ".cm-lintRange-warning": { textDecorationColor: "var(--status-warn, var(--aviso))" },
   ".cm-lintRange-active": { backgroundColor: "color-mix(in srgb, var(--primary) 12%, transparent)" },
   ".cm-gutter-lint": { width: "1rem" },
   ".cm-gutter-lint .cm-gutterElement": { display: "flex", alignItems: "center", justifyContent: "center", padding: "0" },
   ".cm-lint-marker": { content: "normal", width: "0.5rem", height: "0.5rem", borderRadius: "50%" },
-  ".cm-lint-marker-error": { backgroundColor: "var(--error)" },
-  ".cm-lint-marker-warning": { backgroundColor: "var(--status-warn)" },
-  ".cm-tooltip": { backgroundColor: "var(--surface-container-high)", color: "var(--on-surface)", border: "none", borderRadius: "0.5rem" },
-  ".cm-tooltip-lint": { padding: "0.25rem 0", maxWidth: "min(32rem, 90vw)", fontFamily: "var(--font)" },
+  ".cm-lint-marker-error": { backgroundColor: "var(--error, var(--mal))" },
+  ".cm-lint-marker-warning": { backgroundColor: "var(--status-warn, var(--aviso))" },
+  ".cm-tooltip": { backgroundColor: "var(--surface-container-high, var(--muted))", color: "var(--on-surface, var(--foreground))", border: "none", borderRadius: "0.5rem" },
+  ".cm-tooltip-lint": { padding: "0.25rem 0", maxWidth: "min(32rem, 90vw)", fontFamily: "var(--font, var(--font-interfaz))" },
   ".cm-diagnostic": { padding: "0.25rem 0.75rem", borderLeftWidth: "0.25rem" },
-  ".cm-diagnostic-error": { borderLeftColor: "var(--error)" },
-  ".cm-diagnostic-warning": { borderLeftColor: "var(--status-warn)" },
+  ".cm-diagnostic-error": { borderLeftColor: "var(--error, var(--mal))" },
+  ".cm-diagnostic-warning": { borderLeftColor: "var(--status-warn, var(--aviso))" },
 });
 
 const highlight = HighlightStyle.define([
   { tag: [t.propertyName, t.definition(t.propertyName)], color: "var(--primary)" },
-  { tag: [t.string, t.special(t.string)], color: "var(--tertiary)" },
-  { tag: [t.number, t.bool, t.null, t.atom], color: "var(--secondary)", fontWeight: "500" },
-  { tag: [t.comment, t.lineComment], color: "var(--on-surface-variant)", fontStyle: "italic" },
-  { tag: [t.labelName, t.meta, t.typeName, t.annotation, t.special(t.variableName)], color: "var(--secondary)" },
-  { tag: [t.punctuation, t.separator, t.squareBracket, t.brace, t.operator], color: "var(--outline)" },
+  { tag: [t.string, t.special(t.string)], color: "var(--tertiary, var(--foreground))" },
+  { tag: [t.number, t.bool, t.null, t.atom], color: "var(--secondary, var(--muted-foreground))", fontWeight: "500" },
+  { tag: [t.comment, t.lineComment], color: "var(--on-surface-variant, var(--muted-foreground))", fontStyle: "italic" },
+  { tag: [t.labelName, t.meta, t.typeName, t.annotation, t.special(t.variableName)], color: "var(--secondary, var(--muted-foreground))" },
+  { tag: [t.punctuation, t.separator, t.squareBracket, t.brace, t.operator], color: "var(--outline, var(--muted-foreground))" },
   { tag: t.keyword, color: "var(--primary)", fontWeight: "500" },
-  { tag: t.invalid, color: "var(--error)" },
+  { tag: t.invalid, color: "var(--error, var(--mal))" },
 ]);
 
 const editable = new Compartment(); // se apaga mientras se guarda
@@ -201,12 +201,16 @@ export class Compose {
   declare viewer: Viewer;
   declare hiddenTab: boolean;
   declare saving: boolean;
+  // nuevo: la interfaz nueva (data-nuevo en la raíz). Sus elementos llevan
+  // las clases de Tailwind: acá no se pisan, el estado va en data-*.
+  declare nuevo: boolean;
 
   constructor(root: HTMLElement) {
     this.root = root;
     // Lo que se escucha afuera del editor se suelta en destroy().
     this.ac = new AbortController();
     this.base = root.dataset.base!;
+    this.nuevo = root.hasAttribute("data-nuevo");
     this.msg = root.querySelector<HTMLElement>(".compose-msg")!;
     this.saveBtn = root.querySelector<HTMLButtonElement>("[data-save]")!;
     this.revertBtn = root.querySelector<HTMLButtonElement>("[data-revert]")!;
@@ -409,7 +413,8 @@ export class Compose {
       text = [errors && plural(errors, "error", "errores"), warns && plural(warns, "aviso", "avisos")].filter(Boolean).join(" · ");
       cls = "reason " + (errors ? "down" : "degraded");
     }
-    c.className = "small-text editor-check " + cls;
+    if (this.nuevo) c.dataset.estado = cls.replace(/^reason /, "").replace("secondary-text", "");
+    else c.className = "small-text editor-check " + cls;
     c.textContent = text;
     this.fillIssues(this.issuesEl, issues, true);
   }
@@ -421,7 +426,9 @@ export class Compose {
     const errors = issues.some((i) => i.severity === "error");
     box.classList.toggle("down", errors);
     box.classList.toggle("degraded", !errors);
-    box.querySelector(".issues-icon")!.textContent = errors ? "error" : "warning";
+    box.dataset.estado = errors ? "down" : "degraded";
+    const icon = box.querySelector(".issues-icon");
+    if (icon) icon.textContent = errors ? "error" : "warning";
     const list = box.querySelector(".issues-list")!;
     list.replaceChildren();
     for (const i of issues) {
@@ -537,8 +544,10 @@ export class Compose {
   showMessage(kind: "ok" | "info" | "warn" | "error", text: string, output?: string): HTMLElement {
     const icons = { ok: "check_circle", info: "info", warn: "warning", error: "error" };
     // Con prefijo: "error" a secas es una clase de color de Beer CSS.
-    this.msg.className = "small-round no-elevate compose-msg msg-" + kind;
-    this.msg.querySelector(".msg-icon")!.textContent = icons[kind];
+    this.msg.dataset.kind = kind;
+    if (!this.nuevo) this.msg.className = "small-round no-elevate compose-msg msg-" + kind;
+    const icon = this.msg.querySelector(".msg-icon");
+    if (icon) icon.textContent = icons[kind];
     const t = this.msg.querySelector<HTMLElement>(".msg-text")!;
     t.replaceChildren(text);
     const pre = this.msg.querySelector<HTMLElement>(".msg-output")!;

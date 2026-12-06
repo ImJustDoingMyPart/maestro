@@ -4,6 +4,7 @@
   con su menú) y las acciones.
 -->
 <script lang="ts">
+  import { nuevo } from "$lib/rutas.ts";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Play from "@lucide/svelte/icons/play";
   import type { ApiCard } from "$lib/api.gen.ts";
@@ -46,7 +47,7 @@
           <div class="flex items-center gap-3 px-3 py-2">
             <Estado estado={m.state} soloPunto />
             <div class="flex min-w-0 flex-1 flex-col">
-              <a href={m.href} class="truncate hover:underline">{m.name}</a>
+              <a href={nuevo(m.href)} class="truncate hover:underline">{m.name}</a>
               {#if m.reason && m.state !== "up"}<span class="text-muted-foreground truncate text-chico">{m.reason}</span>{/if}
             </div>
             <MenuServicio {card} miembro={m} {act} />
@@ -57,7 +58,7 @@
   {/if}
 </div>
 <footer class="flex gap-2 border-t p-4">
-  {#if card.href}<Button href={card.href} size="lg" class="flex-1">Abrir la página</Button>{/if}
+  {#if card.href}<Button href={nuevo(card.href)} size="lg" class="flex-1">Abrir la página</Button>{/if}
   {#if card.upHref}
     <Button variant="outline" size="lg" onclick={() => act({ kind: "up", href: card.upHref ?? "", name: card.name })}><Play />Levantar</Button>
   {:else if card.url}

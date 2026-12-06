@@ -18,6 +18,7 @@
 </script>
 
 <script lang="ts">
+  import { nuevo } from "$lib/rutas.ts";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import FileText from "@lucide/svelte/icons/file-text";
@@ -63,17 +64,17 @@
   <DropdownMenu.Content align="end">
     <DropdownMenu.Label>{x.name}</DropdownMenu.Label>
     {#if !miembro}
-      {#if card.href}<DropdownMenu.Item onSelect={() => (location.href = card.href)}><FileText />Abrir la página</DropdownMenu.Item>{/if}
+      {#if card.href}<DropdownMenu.Item onSelect={() => (location.href = nuevo(card.href))}><FileText />Abrir la página</DropdownMenu.Item>{/if}
       {#if card.upHref}
         <DropdownMenu.Item onSelect={() => act({ kind: "up", href: card.upHref ?? "", name: card.name })}><Play />Levantar el stack</DropdownMenu.Item>
       {:else if card.url}
         <DropdownMenu.Item onSelect={() => window.open(card.url, "_blank", "noopener")}><ExternalLink />Abrir el servicio</DropdownMenu.Item>
       {/if}
-      {#if card.metricsHref}<DropdownMenu.Item onSelect={() => (location.href = card.metricsHref)}><ChartLine />Métricas</DropdownMenu.Item>{/if}
-      {#if card.stackHref}<DropdownMenu.Item onSelect={() => (location.href = card.stackHref)}><FileCode />Compose</DropdownMenu.Item>{/if}
+      {#if card.metricsHref}<DropdownMenu.Item onSelect={() => (location.href = nuevo(card.metricsHref))}><ChartLine />Métricas</DropdownMenu.Item>{/if}
+      {#if card.stackHref}<DropdownMenu.Item onSelect={() => (location.href = nuevo(card.stackHref))}><FileCode />Compose</DropdownMenu.Item>{/if}
       <DropdownMenu.Separator />
     {:else}
-      <DropdownMenu.Item onSelect={() => (location.href = miembro.href)}><FileText />Abrir la página</DropdownMenu.Item>
+      <DropdownMenu.Item onSelect={() => (location.href = nuevo(miembro.href))}><FileText />Abrir la página</DropdownMenu.Item>
       <DropdownMenu.Separator />
     {/if}
     <DropdownMenu.Item disabled={x.nameLocked} title={x.nameLocked ? archivo : undefined} onSelect={() => act({ kind: "rename", key: x.key, name: x.name })}><Pencil />Cambiar nombre</DropdownMenu.Item>

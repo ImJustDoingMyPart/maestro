@@ -333,3 +333,115 @@
 [data-chart] .lg-value {
 	@apply text-foreground font-medio whitespace-nowrap tabular-nums;
 }
+
+/* El visor de logs (web/src/viewer.ts dibuja las líneas en el navegador y
+   las encuentra por estas clases). Una línea mide siempre lo mismo: el
+   scroll virtual la mide una vez. contain: strict evita que el scroll
+   recalcule la página entera. */
+[data-logs] .log-scroll {
+	@apply bg-card ring-border relative overflow-auto overscroll-contain rounded-caja ring-1;
+	contain: strict;
+}
+[data-logs] .log-spacer {
+	@apply w-px;
+}
+[data-logs] .log-window {
+	@apply absolute start-0 top-0 min-w-full will-change-transform;
+}
+[data-logs] .log-line {
+	@apply h-6 cursor-pointer border-s-2 border-transparent ps-2 pe-4 font-interfaz text-chico leading-6 whitespace-pre;
+}
+[data-logs] .log-line:hover {
+	@apply bg-muted;
+}
+[data-logs] .log-line.lvl-warn {
+	@apply border-aviso;
+}
+[data-logs] .log-line.lvl-error {
+	@apply border-mal bg-mal/10;
+}
+[data-logs] .log-line.notice {
+	@apply text-muted-foreground italic;
+}
+[data-logs] .log-line.state {
+	@apply bg-muted font-medio;
+}
+[data-logs] .log-line.state-up {
+	@apply border-bien;
+}
+[data-logs] .log-time {
+	@apply text-muted-foreground me-3;
+}
+[data-logs] .log-container {
+	@apply me-3 underline;
+}
+[data-logs] .log-line mark {
+	@apply bg-foreground text-background rounded-insignia;
+}
+[data-logs] .log-window[data-empty]::before {
+	@apply text-muted-foreground block p-4;
+	content: attr(data-empty);
+}
+[data-logs] .log-line[hidden],
+[data-logs] .log-bottom[hidden] {
+	@apply hidden!;
+}
+/* Los puntos de estado que arma el visor (en la conexión y en los cambios
+   de estado), con los mismos colores que Estado.svelte. */
+[data-logs] .dot {
+	@apply bg-muted-foreground me-2 inline-block size-2 rounded-full align-middle;
+}
+[data-logs] .dot.up {
+	@apply bg-bien;
+}
+[data-logs] .dot.degraded {
+	@apply bg-aviso;
+}
+[data-logs] .dot.down {
+	@apply bg-mal;
+}
+[data-logs] .dot.stopped {
+	@apply bg-quieto;
+}
+[data-logs] .log-status.clickable {
+	@apply cursor-pointer underline;
+}
+/* El selector de réplica: el visor lo arma con el ícono de la interfaz de
+   hoy, que acá sobra. */
+[data-logs] .log-replicas > i {
+	@apply hidden;
+}
+[data-logs] .log-replicas select {
+	@apply border-input bg-background h-8 rounded-control border px-2 text-chico;
+}
+
+/* La pestaña Compose (web/src/compose.ts arma en el navegador la lista de
+   problemas, el diff y el botón de recargar). */
+[data-compose] .file-tabs .dirty::after {
+	@apply ms-1;
+	content: "•";
+}
+[data-compose] .issue-line {
+	@apply font-medio me-1 underline;
+}
+[data-compose] .issue-raw {
+	@apply text-muted-foreground font-interfaz text-chico;
+}
+[data-compose] .diff-add {
+	@apply text-bien;
+}
+[data-compose] .diff-del {
+	@apply text-mal;
+}
+[data-compose] .diff-hunk,
+[data-compose] .diff-meta {
+	@apply text-muted-foreground;
+}
+[data-compose] .msg-text button {
+	@apply border-border ms-2 rounded-control border px-2;
+}
+/* La salida de una acción es corta: alto fijo (el del panel lateral), no
+   hasta el borde como los logs del servicio. */
+[data-compose] .run-output .log-scroll {
+	height: var(--container-lateral);
+}

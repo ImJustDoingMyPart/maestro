@@ -4,6 +4,7 @@
   primero. Mostrar los pasa a la portada; Volver a la bandeja los saca.
 -->
 <script lang="ts">
+  import { nuevo } from "$lib/rutas.ts";
   import Eye from "@lucide/svelte/icons/eye";
   import FileText from "@lucide/svelte/icons/file-text";
   import Inbox from "@lucide/svelte/icons/inbox";
@@ -70,7 +71,7 @@
           {#each h.filas as r (r.Key)}
             <div class="flex items-center gap-3 px-3 py-3">
               <Sigla nombre={r.Label} logo={logoDe(r.Logo)} estado={r.State} />
-              <a href={r.Href} class="flex min-w-0 flex-1 flex-col hover:underline">
+              <a href={nuevo(r.Href)} class="flex min-w-0 flex-1 flex-col hover:underline">
                 <span class="truncate font-medio">{r.Label}</span>
                 <span class="text-muted-foreground truncate text-chico" title={r.Sub}>{r.Sub}</span>
               </a>

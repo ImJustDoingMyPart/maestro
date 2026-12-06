@@ -78,7 +78,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 // celular si se ve.
 export function fillHeight(elem: Element, below = 0, min = 240): number {
   const top = elem.getBoundingClientRect().top + window.scrollY;
-  const nav = document.querySelector("nav.bottom");
+  const nav = document.querySelector("nav.bottom, [data-nav-celu]");
   const navH = nav && (nav as HTMLElement).offsetParent !== null ? nav.getBoundingClientRect().height : 0;
   return Math.max(min, window.innerHeight - top - navH - below - 16);
 }
@@ -234,8 +234,14 @@ export class Viewer {
       const btn = e.currentTarget as HTMLElement;
       try {
         await navigator.clipboard.writeText(this.dialog.querySelector(".log-detail-text")!.textContent!);
-        btn.querySelector("i")!.textContent = "check";
-        setTimeout(() => { btn.querySelector("i")!.textContent = "content_copy"; }, 1500);
+        // La interfaz de hoy cambia el texto del ícono; la nueva mira data-copiado.
+        const i = btn.querySelector("i");
+        if (i) i.textContent = "check";
+        btn.dataset.copiado = "";
+        setTimeout(() => {
+          if (i) i.textContent = "content_copy";
+          delete btn.dataset.copiado;
+        }, 1500);
       } catch {
         // Sin HTTPS no hay portapapeles: queda seleccionar a mano.
       }
