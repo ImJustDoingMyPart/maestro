@@ -1,5 +1,5 @@
 <!--
-  Muestrario de la interfaz nueva (/muestrario): cada pieza de cada
+  Muestrario (/muestrario): cada pieza de cada
   familia con datos inventados y los componentes reales, en claro y
   oscuro. Es donde se aprueba la estética de una vez (PLAN.md, "Coherencia
   visual"); si algo se sale de su familia, se ve acá.

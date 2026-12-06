@@ -2,8 +2,8 @@
   Pestaña Compose: las acciones up/restart/pull/down con su salida en vivo
   y el editor del compose y del .env (web/src/compose.ts, con CodeMirror,
   que se carga aparte al entrar acá). compose.ts encuentra sus partes por
-  clases y atributos data-*; con data-nuevo no les toca las clases y deja
-  el estado en data-kind y data-estado, que acá se leen con variantes.
+  clases y atributos data-*; no les toca las clases y deja el estado en
+  data-kind y data-estado, que acá se leen con variantes.
   Irse con cambios sin guardar lo frena el navegador (beforeunload).
 -->
 <script lang="ts">
@@ -57,7 +57,7 @@
 {#if st.Err}
   <p class="text-muted-foreground">{st.Err}</p>
 {:else}
-  <section class="flex flex-col gap-4" data-compose data-nuevo bind:this={raiz} data-base={st.Base} data-run={st.Run || undefined} data-run-name={st.RunName || undefined} data-busy={st.Busy ? "" : undefined}>
+  <section class="flex flex-col gap-4" data-compose bind:this={raiz} data-base={st.Base} data-run={st.Run || undefined} data-run-name={st.RunName || undefined} data-busy={st.Busy ? "" : undefined}>
     <div class="flex flex-wrap items-center gap-3">
       <ToggleGroup.Root type="single" size="sm" variant="outline" class="file-tabs" aria-label="Archivo" value={archivo} onValueChange={(v) => v && (archivo = v)}>
         <ToggleGroup.Item value="compose" data-value="compose">{base(st.Compose?.path) || "compose.yml"}</ToggleGroup.Item>

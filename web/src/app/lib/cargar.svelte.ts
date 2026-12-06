@@ -1,5 +1,5 @@
-// cargar pide los datos de una página de la interfaz de hoy (la misma URL
-// con Accept: application/json) y los deja en un estado que la pantalla
+// cargar pide los datos de una página (la misma URL con Accept:
+// application/json) y los deja en un estado que la pantalla
 // lee. recargar los vuelve a pedir después de una acción.
 import { getPage } from "./api.ts";
 

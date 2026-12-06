@@ -50,7 +50,7 @@ const PAUSED_CAP = 50000;
 const OVERSCAN = 20; // filas de más arriba y abajo de lo visible
 const MAX_PENDING = CAP; // si la pestaña está oculta, lo que espera dibujarse
 
-// Con prefijo: "error" a secas es una clase de color de Beer CSS.
+// Con prefijo, para que no choquen con otras clases.
 const LEVEL_CLASS = ["", "lvl-warn", "lvl-error"];
 const MIN_LEVEL: Record<string, Level> = { all: INFO, warn: WARN, error: ERROR };
 
@@ -78,7 +78,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 // celular si se ve.
 export function fillHeight(elem: Element, below = 0, min = 240): number {
   const top = elem.getBoundingClientRect().top + window.scrollY;
-  const nav = document.querySelector("nav.bottom, [data-nav-celu]");
+  const nav = document.querySelector("[data-nav-celu]");
   const navH = nav && (nav as HTMLElement).offsetParent !== null ? nav.getBoundingClientRect().height : 0;
   return Math.max(min, window.innerHeight - top - navH - below - 16);
 }
@@ -234,14 +234,9 @@ export class Viewer {
       const btn = e.currentTarget as HTMLElement;
       try {
         await navigator.clipboard.writeText(this.dialog.querySelector(".log-detail-text")!.textContent!);
-        // La interfaz de hoy cambia el texto del ícono; la nueva mira data-copiado.
-        const i = btn.querySelector("i");
-        if (i) i.textContent = "check";
+        // El botón cambia el ícono con data-copiado.
         btn.dataset.copiado = "";
-        setTimeout(() => {
-          if (i) i.textContent = "content_copy";
-          delete btn.dataset.copiado;
-        }, 1500);
+        setTimeout(() => delete btn.dataset.copiado, 1500);
       } catch {
         // Sin HTTPS no hay portapapeles: queda seleccionar a mano.
       }
@@ -259,7 +254,7 @@ export class Viewer {
   }
 
   addReplicaSelect(): void {
-    const field = el("div", "field small suffix round border no-margin log-replicas");
+    const field = el("div", "log-replicas");
     const select = el("select");
     select.setAttribute("aria-label", "Réplica");
     select.append(el("option", "", "Todas las réplicas"));
@@ -269,7 +264,7 @@ export class Viewer {
       o.value = name;
       select.append(o);
     }
-    field.append(select, el("i", "", "arrow_drop_down"));
+    field.append(select);
     this.statusEl.before(field);
     select.addEventListener("change", () => {
       this.container = select.value;

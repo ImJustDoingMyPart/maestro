@@ -1,5 +1,5 @@
 <!--
-  Marco de la interfaz nueva: el lateral con las secciones, los hosts y
+  Marco de la interfaz: el lateral con las secciones, los hosts y
   las utilidades en la computadora; la barra de abajo con "Más" en el
   teléfono. La sección activa va invertida («Líneas»).
 -->

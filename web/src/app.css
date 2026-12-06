@@ -1,4 +1,4 @@
-/* Estilos de la interfaz nueva: Tailwind con una escala cerrada y el
+/* Estilos de la interfaz: Tailwind con una escala cerrada y el
    estilo «Líneas» (blanco y negro, filetes, JetBrains Mono para lo que
    nombra, mide o se toca e Inter para las oraciones que explican).
 
@@ -405,11 +405,7 @@
 [data-logs] .log-status.clickable {
 	@apply cursor-pointer underline;
 }
-/* El selector de réplica: el visor lo arma con el ícono de la interfaz de
-   hoy, que acá sobra. */
-[data-logs] .log-replicas > i {
-	@apply hidden;
-}
+/* El selector de réplica, que arma el visor. */
 [data-logs] .log-replicas select {
 	@apply border-input bg-background h-8 rounded-control border px-2 text-chico;
 }

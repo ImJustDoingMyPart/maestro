@@ -306,9 +306,9 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 // solo al hub. Los estilos en línea sí: los ponen Svelte (transiciones),
 // CodeMirror, uPlot y la barra de uso. Las imágenes
 // pueden venir de afuera porque un ícono puede ser una URL
-// (homepage.icon: https://…); data: es para los SVG que arma Beer CSS.
+// (homepage.icon: https://…).
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-	"img-src 'self' data: https: http:; font-src 'self'; connect-src 'self'; object-src 'none'; " +
+	"img-src 'self' https: http:; font-src 'self'; connect-src 'self'; object-src 'none'; " +
 	"base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 // securityHeaders agrega los headers que no dependen de la página.

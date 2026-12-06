@@ -64,21 +64,6 @@ function axisLabels(unit: string | undefined, fmt: (v: Value) => string, ticks: 
   return labels;
 }
 
-// Paleta categórica de ocho colores, en orden fijo (la serie 1 siempre es
-// la misma), validada para daltonismo contra superficies clara y oscura: el
-// tema oscuro tiene sus propios tonos, no una inversión. Una serie nunca
-// toma un color generado: los gráficos tienen como mucho ocho.
-const SERIES = {
-  light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"],
-  dark: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"],
-};
-
-function isDark(): boolean {
-  if (document.body.classList.contains("dark") || document.documentElement.classList.contains("dark")) return true;
-  if (document.body.classList.contains("light")) return false;
-  return matchMedia("(prefers-color-scheme: dark)").matches;
-}
-
 // rgb pasa cualquier color de CSS (oklch, var ya resuelta) a sus tres
 // canales, pintando un pixel: el lienzo entiende todo lo que entiende CSS.
 let probe: CanvasRenderingContext2D | null = null;
@@ -93,10 +78,9 @@ function rgb(color: string): [number, number, number] {
 }
 const hex = (c: [number, number, number]) => "#" + c.map((x) => x.toString(16).padStart(2, "0")).join("");
 
-// Paleta del gráfico. En la interfaz nueva (web/src/app.css), los roles
-// serie-1 a serie-4, la letra apagada y el borde; de la quinta serie en
-// adelante se repiten los grises con línea punteada (dash). En la de hoy,
-// las variables de Beer CSS y la paleta de ocho colores.
+// Paleta del gráfico: los roles serie-1 a serie-4 de app.css, la letra
+// apagada y el borde; de la quinta serie en adelante se repiten los grises
+// con línea punteada (dash).
 interface Palette {
   series: string[];
   dash: (number[] | undefined)[];
@@ -107,29 +91,17 @@ interface Palette {
 }
 function palette(): Palette {
   const root = getComputedStyle(document.documentElement);
-  if (root.getPropertyValue("--serie-1").trim()) {
-    // Las series pasan a hex porque alpha arma su relleno; ejes, grilla y
-    // punto van tal cual (el borde tiene transparencia).
-    const v = (name: string) => root.getPropertyValue(name).trim();
-    const grises = [1, 2, 3, 4].map((i) => hex(rgb(v("--serie-" + i))));
-    return {
-      series: [...grises, ...grises],
-      dash: [undefined, undefined, undefined, undefined, [6, 4], [6, 4], [6, 4], [6, 4]],
-      axis: v("--muted-foreground"),
-      grid: v("--border"),
-      dot: v("--card"),
-      font: '400 11px "JetBrains Mono", ui-monospace, monospace',
-    };
-  }
-  const cs = getComputedStyle(document.body);
-  const v = (name: string) => cs.getPropertyValue(name).trim();
+  // Las series pasan a hex porque alpha arma su relleno; ejes, grilla y
+  // punto van tal cual (el borde tiene transparencia).
+  const v = (name: string) => root.getPropertyValue(name).trim();
+  const grises = [1, 2, 3, 4].map((i) => hex(rgb(v("--serie-" + i))));
   return {
-    series: isDark() ? SERIES.dark : SERIES.light,
-    dash: [],
-    axis: v("--on-surface-variant"),
-    grid: v("--surface-container-highest"),
-    dot: v("--surface-container-low"),
-    font: '500 11px "Google Sans Flex", system-ui, sans-serif',
+    series: [...grises, ...grises],
+    dash: [undefined, undefined, undefined, undefined, [6, 4], [6, 4], [6, 4], [6, 4]],
+    axis: v("--muted-foreground"),
+    grid: v("--border"),
+    dot: v("--card"),
+    font: '400 11px "JetBrains Mono", ui-monospace, monospace',
   };
 }
 
@@ -187,7 +159,7 @@ async function load(el: ChartEl): Promise<void> {
     data = await res.json();
   } catch (err) {
     el.dataset.state = "error";
-    el.querySelector("[data-chart-msg], .chart-msg")?.replaceChildren("No se pudieron leer los datos.");
+    el.querySelector("[data-chart-msg]")?.replaceChildren("No se pudieron leer los datos.");
     return;
   }
   if (!charts.has(el)) return; // se desmontó mientras esperaba
@@ -231,10 +203,10 @@ function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
   const stacked = "stack" in el.dataset;
   const hasData = data.t.length > 0 && data.series.some((s) => s.avg.some((v) => v != null));
   el.dataset.state = hasData ? "ok" : "empty";
-  const msg = el.querySelector("[data-chart-msg], .chart-msg");
+  const msg = el.querySelector("[data-chart-msg]");
   if (msg) msg.textContent = hasData ? "" : "Sin datos en este rango todavía.";
 
-  const box = el.querySelector<HTMLElement>("[data-chart-plot], .chart-plot")!;
+  const box = el.querySelector<HTMLElement>("[data-chart-plot]")!;
   box.replaceChildren();
   el._plot?.destroy();
   el._plot = null;
@@ -380,7 +352,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", loadAll);
 // Svelte: update vuelve a pedir los datos (cambiaron las series).
 export function mountChart(el: ChartEl): { update(): void; destroy(): void } {
   charts.add(el);
-  const plot = el.querySelector("[data-chart-plot], .chart-plot")!;
+  const plot = el.querySelector("[data-chart-plot]")!;
   resize.observe(plot);
   // Los ejes se miden con la fuente de la página: se espera a que cargue.
   (document.fonts?.ready ?? Promise.resolve()).then<unknown>(() => charts.has(el) && load(el));
