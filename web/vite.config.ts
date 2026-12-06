@@ -42,7 +42,7 @@ const toHub: ProxyOptions = {
           .replace(`<link rel="stylesheet" href="${base}main.css">`, "")
           .replace(
             `<script type="module" src="${base}main.js"></script>`,
-            `<script type="module" src="${base}@vite/client"></script><script type="module" src="${base}src/app/main.js"></script>`,
+            `<script type="module" src="${base}@vite/client"></script><script type="module" src="${base}src/app/main.ts"></script>`,
           );
         const headers = { ...res.headers };
         delete headers["content-length"];
@@ -66,7 +66,7 @@ export default defineConfig({
     modulePreload: false,
     cssCodeSplit: false,
     rollupOptions: {
-      input: { main: "src/app/main.js" },
+      input: { main: "src/app/main.ts" },
       output: {
         entryFileNames: "[name].js",
         chunkFileNames: "chunk-[hash].js",
