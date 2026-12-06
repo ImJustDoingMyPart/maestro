@@ -1,8 +1,11 @@
 package web
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -60,5 +63,36 @@ func TestTipos(t *testing.T) {
 		if !strings.Contains(string(out), ": error TS") {
 			t.Fatalf("tsc: %v\n%s", err, out)
 		}
+	}
+}
+
+// etiquetaScript es la apertura de un <script> en un .svelte.
+var etiquetaScript = regexp.MustCompile(`<script\b[^>]*>`)
+
+// TestSinJS controla que la interfaz siga entera en TypeScript: con
+// allowJs en false, un .js en src/ no se revisaría y Vite lo armaría igual.
+func TestSinJS(t *testing.T) {
+	err := filepath.WalkDir("src", func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if strings.HasSuffix(p, ".js") || strings.HasSuffix(p, ".mjs") {
+			t.Errorf("%s: la interfaz va en TypeScript (.ts o .svelte con lang=\"ts\")", p)
+		}
+		if strings.HasSuffix(p, ".svelte") {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			for _, m := range etiquetaScript.FindAll(b, -1) {
+				if !bytes.Contains(m, []byte(`lang="ts"`)) {
+					t.Errorf("%s: %s sin lang=\"ts\"", p, m)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

@@ -396,16 +396,6 @@ export interface MetricsData {
   series: MetricSeries[];
 }
 
-export interface Muestra {
-  Cards: ApiCard[] | null;
-  Tiles: HwCard[] | null;
-  States: State[] | null;
-  Rows: HiddenRow[] | null;
-  Notifs: ApiNotifications;
-  Service: ServiceDetail;
-  Stack: ServiceDetail;
-}
-
 export interface PageData {
   Title: string;
   Demo: boolean;
@@ -427,7 +417,6 @@ export interface PageData {
   Hidden: HiddenRow[] | null;
   HostProblems: HostStatus[] | null;
   Updated: GoTime;
-  Muestra: Muestra | null;
   Error: string;
   Username: string;
   Setup: boolean;

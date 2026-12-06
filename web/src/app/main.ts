@@ -1,12 +1,16 @@
-// Entrada de la aplicación: se monta en #app (web/templates/app.html).
-// Las páginas pesadas (el editor de Compose con CodeMirror, los gráficos
-// con uPlot) son chunks aparte que se cargan al entrar a ellas.
+// Entrada de la interfaz: Tailwind con la escala de app.css, componentes de
+// shadcn-svelte y el estilo «Líneas». La plantilla es web/templates/app.html.
 import { mount } from "svelte";
-import App from "./App.svelte";
-import "./lib/logos.ts";
-// El CSS de uPlot va con la entrada: un chunk que se carga aparte no trae
-// su CSS solo.
 import "uplot/dist/uPlot.min.css";
+import "../app.css";
+import "./lib/logos.ts";
+import App from "./App.svelte";
+
+// Claro u oscuro según el sistema; el muestrario lo cambia a mano.
+const oscuro = matchMedia("(prefers-color-scheme: dark)");
+const tema = () => document.documentElement.classList.toggle("dark", oscuro.matches);
+tema();
+oscuro.addEventListener("change", tema);
 
 const target = document.getElementById("app");
-if (target) mount(App, { target, props: { demo: "demo" in target.dataset } });
+if (target) mount(App, { target });

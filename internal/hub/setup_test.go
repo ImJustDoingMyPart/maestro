@@ -32,7 +32,7 @@ func TestCrearPrimerUsuario(t *testing.T) {
 
 	// Sin usuarios, el login ofrece crearlo.
 	res, _ := c.Get(srv.URL + "/login")
-	if b := body(t, res); !strings.Contains(b, `action="/setup"`) || !strings.Contains(b, "password2") {
+	if b := body(t, res); !strings.Contains(b, `data-pantalla="login" data-setup`) {
 		t.Fatal("sin usuarios, /login no ofrece crear uno")
 	}
 
@@ -76,7 +76,7 @@ func TestCrearPrimerUsuario(t *testing.T) {
 	// Ya hay usuario: otro navegador ve el login normal y /setup se niega.
 	other := client(t)
 	res, _ = other.Get(srv.URL + "/login")
-	if b := body(t, res); strings.Contains(b, `action="/setup"`) {
+	if b := body(t, res); strings.Contains(b, `data-setup`) {
 		t.Error("con un usuario creado, /login sigue ofreciendo crear")
 	}
 	res = postForm(t, other, srv.URL+"/setup", form("intruso", "una-contraseña-larga", "una-contraseña-larga"), srv.URL)

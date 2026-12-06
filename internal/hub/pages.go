@@ -164,7 +164,6 @@ type pageData struct {
 	Hidden       []hiddenRow    // página de ocultos
 	HostProblems []HostStatus
 	Updated      time.Time // hora de la última vuelta del poller; cero si no hubo
-	Muestra      *muestra  // página del muestrario
 
 	// Login
 	Error    string
@@ -172,16 +171,14 @@ type pageData struct {
 	Setup    bool // no hay usuarios: el formulario crea el primero
 }
 
-// pages tiene una plantilla compilada por página: layout.html más el
-// archivo de la página (el login), o app.html sola (el shell de la
-// aplicación, que define su propio "layout").
+// pages tiene una plantilla compilada por página: app.html (el shell de la
+// aplicación) y login.html. Cada una define su "layout".
 type pages map[string]*template.Template
 
 func parsePages(tfs fs.FS, names ...string) (pages, error) {
 	p := make(pages, len(names))
 	for _, name := range names {
-		files := []string{"layout.html", name + ".html"}
-		t, err := template.New(name).ParseFS(tfs, files...)
+		t, err := template.New(name).ParseFS(tfs, name+".html")
 		if err != nil {
 			return nil, fmt.Errorf("plantilla %s: %w", name, err)
 		}
@@ -202,14 +199,6 @@ func (s *server) page(w http.ResponseWriter, r *http.Request, code int, data pag
 		return
 	}
 	s.pages.renderCode(w, s.logger, code, "app", pageData{Title: data.Title, Demo: data.Demo})
-}
-
-// nuevoPage sirve una pantalla de la interfaz nueva (web/src/app/nuevo,
-// etapa 12): por ahora solo el shell, que la dibuja sin pedir datos.
-func (s *server) nuevoPage(title string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		s.pages.render(w, s.logger, "nuevo", pageData{Title: title})
-	}
 }
 
 // wantsJSON dice si el pedido es del router de la aplicación.

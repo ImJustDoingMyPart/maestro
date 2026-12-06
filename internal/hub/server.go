@@ -197,7 +197,7 @@ func withAlarms(e *alarmEngine) handlerOption {
 }
 
 func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon monitorView, prefs prefStore, sessions *auth.Sessions, apiToken string, logger *slog.Logger, opts ...handlerOption) (http.Handler, error) {
-	p, err := parsePages(web.Templates, "app", "login", "nuevo")
+	p, err := parsePages(web.Templates, "app", "login")
 	if err != nil {
 		return nil, err
 	}
@@ -255,10 +255,6 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	private.HandleFunc("GET /data/metrics", s.metricsHandler)
 	private.HandleFunc("GET /hidden", s.hiddenPage)
 	private.HandleFunc("GET /muestrario", s.muestrarioPage)
-	// La interfaz nueva dibuja todas sus pantallas desde el mismo shell, y
-	// cada una pide sus datos a la URL de la interfaz de hoy.
-	private.HandleFunc("GET /nuevo", s.nuevoPage("Servicios"))
-	private.HandleFunc("GET /nuevo/", s.nuevoPage("Maestro"))
 	private.HandleFunc("POST /hidden", s.hide)
 	private.HandleFunc("POST /hidden/show", s.unhide)
 	private.HandleFunc("POST /names", s.rename)

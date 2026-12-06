@@ -17,10 +17,6 @@ package web
 //   - una clase que no generó ninguna regla en el CSS compilado, lo que
 //     atrapa errores de tipeo y utilidades que el tema borró (rounded-lg,
 //     text-sm, shadow-md).
-//
-// Mientras convivan las dos interfaces, mira solo la nueva (dirsNuevos):
-// la de hoy usa las clases de Beer CSS y maestro.css, que controla
-// style_test.go.
 
 import (
 	"bytes"
@@ -33,12 +29,9 @@ import (
 	"testing"
 )
 
-// dirsNuevos son las carpetas de la interfaz nueva.
-var dirsNuevos = []string{"src/app/lib/components", "src/app/nuevo", "src/app/lib/utils.ts"}
-
-// cssNuevo es el CSS compilado de la interfaz nueva; TestBundleAlDia
-// controla que esté al día con src/.
-const cssNuevo = "static/gen/app/nuevo.css"
+// cssCompilado es el CSS que arma Vite; TestBundleAlDia controla que esté
+// al día con src/.
+const cssCompilado = "static/gen/app/main.css"
 
 // escalaEspacios son los números de espacio que existen: la grilla de 4 px
 // de la escala (0.5 es la unión de 2 px).
@@ -59,9 +52,9 @@ var porDefecto = regexp.MustCompile(`defaultVariants:\s*\{[^}]*\}`)
 var marcadores = regexp.MustCompile(`^(group|peer)(/[\w-]+)?$`)
 
 // scriptsConGanchos son los módulos que manejan un pedazo de la página
-// por sus clases (el visor de logs y el editor de Compose, que sirven a las
-// dos interfaces). Una clase que no genera CSS pasa si alguno la busca.
-var scriptsConGanchos = []string{"src/viewer.ts", "src/compose.ts"}
+// por sus clases (el visor de logs, el editor de Compose y el centrado de
+// los logos). Una clase que no genera CSS pasa si alguno la busca.
+var scriptsConGanchos = []string{"src/viewer.ts", "src/compose.ts", "src/app/lib/logos.ts"}
 
 // selectorDeClase es una clase dentro de un selector escrito en un texto:
 // ".log-scroll", "textarea.editor-source", ".file-tabs [data-value]".
@@ -103,23 +96,24 @@ var (
 	estiloFijo = regexp.MustCompile(`\sstyle="`)
 )
 
-// archivosNuevos lista los .svelte y .ts de la interfaz nueva.
-func archivosNuevos(t *testing.T) []string {
+// archivosConClases lista lo que lleva clases: todos los .svelte de la
+// aplicación, los .ts de los componentes (las variantes de tv) y
+// lib/utils.ts (la configuración de cn). Los demás .ts no escriben clases
+// y sus textos no lo son.
+func archivosConClases(t *testing.T) []string {
 	t.Helper()
-	var out []string
-	for _, d := range dirsNuevos {
-		err := filepath.WalkDir(d, func(p string, e os.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if !e.IsDir() && (strings.HasSuffix(p, ".svelte") || strings.HasSuffix(p, ".ts")) {
-				out = append(out, p)
-			}
-			return nil
-		})
-		if err != nil && !os.IsNotExist(err) {
-			t.Fatal(err)
+	out := []string{"src/app/lib/utils.ts"}
+	err := filepath.WalkDir("src/app", func(p string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
 		}
+		if strings.HasSuffix(p, ".svelte") || (strings.HasSuffix(p, ".ts") && strings.HasPrefix(p, "src/app/lib/components/")) {
+			out = append(out, p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	return out
 }
@@ -242,10 +236,7 @@ func problemaDeEscala(c string) string {
 }
 
 func TestEscalaClases(t *testing.T) {
-	archivos := archivosNuevos(t)
-	if len(archivos) == 0 {
-		t.Skip("todavía no hay interfaz nueva")
-	}
+	archivos := archivosConClases(t)
 	for _, a := range archivos {
 		src, err := os.ReadFile(a)
 		if err != nil {
@@ -289,11 +280,8 @@ func escapar(c string) string {
 // TestClasesConRegla falla con una clase que no generó CSS: un error de
 // tipeo o una utilidad que el tema no tiene.
 func TestClasesConRegla(t *testing.T) {
-	archivos := archivosNuevos(t)
-	if len(archivos) == 0 {
-		t.Skip("todavía no hay interfaz nueva")
-	}
-	css, err := os.ReadFile(cssNuevo)
+	archivos := archivosConClases(t)
+	css, err := os.ReadFile(cssCompilado)
 	if err != nil {
 		t.Fatalf("%v: correr go generate ./web", err)
 	}

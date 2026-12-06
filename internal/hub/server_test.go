@@ -181,9 +181,10 @@ func TestRecorridoDeLogin(t *testing.T) {
 		}
 	}
 
-	// El login se ve, sin la navegación.
+	// El login: el shell con la pantalla de login (la dibuja la
+	// aplicación), sin ofrecer crear un usuario.
 	res, _ := c.Get(srv.URL + "/login")
-	if b := body(t, res); !strings.Contains(b, `name="password"`) || strings.Contains(b, "topbar") {
+	if b := body(t, res); !strings.Contains(b, `data-pantalla="login"`) || strings.Contains(b, "data-setup") {
 		t.Error("la página de login no es la esperada")
 	}
 
@@ -248,7 +249,7 @@ func TestRecorridoDeLogin(t *testing.T) {
 
 func TestEstaticosSinSesion(t *testing.T) {
 	srv := testServer(t, Snapshot{})
-	res, err := http.Get(srv.URL + "/static/maestro.css")
+	res, err := http.Get(srv.URL + "/static/gen/app/main.css")
 	if err != nil {
 		t.Fatal(err)
 	}

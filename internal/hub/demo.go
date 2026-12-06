@@ -134,7 +134,7 @@ var demoFound = []Discovered{
 // servicios falsos en la portada, Descubiertos con datos inventados,
 // Hardware vacío y el muestrario. Sin login ni agents.
 func newDemoHandler(logger *slog.Logger, ic *icons.Resolver) (http.Handler, error) {
-	p, err := parsePages(web.Templates, "app", "nuevo")
+	p, err := parsePages(web.Templates, "app")
 	if err != nil {
 		return nil, err
 	}
@@ -174,13 +174,8 @@ func newDemoHandler(logger *slog.Logger, ic *icons.Resolver) (http.Handler, erro
 		page(w, r, pageData{Title: "Descubiertos", Found: found})
 	})
 	mux.HandleFunc("GET /muestrario", func(w http.ResponseWriter, r *http.Request) {
-		page(w, r, muestraData(ic))
+		page(w, r, pageData{Title: "Muestrario"})
 	})
-	for path, title := range map[string]string{"/nuevo": "Servicios", "/nuevo/": "Maestro"} {
-		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
-			p.render(w, logger, "nuevo", pageData{Title: title, Demo: true})
-		})
-	}
 	mux.HandleFunc("GET /hardware", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r, pageData{Title: "Hardware"})
 	})
@@ -189,7 +184,7 @@ func newDemoHandler(logger *slog.Logger, ic *icons.Resolver) (http.Handler, erro
 
 // staticHandler sirve web/static. Con no-cache el navegador guarda los
 // archivos pero pregunta si cambiaron (responde 304 si no): mientras se
-// desarrolla, un cambio en maestro.css se ve sin forzar la recarga. Para
+// desarrolla, un cambio en la interfaz se ve sin forzar la recarga. Para
 // poder responder 304 hace falta un ETag: los archivos embebidos no tienen
 // fecha, y sin él el navegador bajaba todo de nuevo en cada página (la
 // fuente de íconos, 464 KB, llegaba tarde y se leían los nombres).

@@ -11,7 +11,7 @@ import (
 // llegaba tarde y se leían sus nombres).
 func TestStaticRevalida(t *testing.T) {
 	h := http.StripPrefix("/static/", staticHandler())
-	const path = "/static/beercss-5.0.3/material-symbols-outlined.woff2"
+	const path = "/static/gen/app/jetbrains-mono-400.woff2"
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))

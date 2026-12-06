@@ -13,9 +13,8 @@
 @import "tw-animate-css";
 @import "@fontsource-variable/inter/wght.css";
 
-/* Tailwind genera solo lo que usa la interfaz nueva. */
-@source "./app/lib/components";
-@source "./app/nuevo";
+/* Tailwind genera solo lo que usa la aplicación. */
+@source "./app";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -115,7 +114,7 @@
 	--serie-4: oklch(0.8 0 0);
 	color-scheme: light;
 	/* Duraciones y curva para lo que se anima desde JS (lib/motion.ts y
-	   el arrastre de lib/sortable.ts), con los nombres de maestro.css. */
+	   el arrastre de lib/sortable.ts). */
 	--dur-s: 150ms;
 	--dur-m: 200ms;
 	--dur-l: 300ms;
@@ -296,7 +295,7 @@
 	grid-template-columns: 1fr auto;
 }
 
-/* Disposición de widgets (la regla .balanced de maestro.css): columnas del
+/* Disposición de widgets (lo que era .balanced en maestro.css): columnas del
    mismo ancho y sin huecos al final. Mide el contenedor, no la ventana. */
 @utility medido {
 	container-type: inline-size;

@@ -1,11 +1,10 @@
 // Arma la interfaz (src/app) para el binario y la sirve en vivo para
 // desarrollar.
 //
-// npm run build deja en static/gen/app/ main.js, nuevo.js, nuevo.css,
-// uPlot.css (el CSS de los gráficos, que comparten las dos entradas) y los
-// chunks que se cargan aparte (el editor de Compose con CodeMirror y los
-// gráficos con uPlot, que se importan con import()). Esa carpeta se commitea y embed la
-// mete en el binario: go build no necesita Node.
+// npm run build deja en static/gen/app/ main.js, main.css, las fuentes y
+// los chunks que se cargan aparte (el editor de Compose con CodeMirror y
+// los gráficos con uPlot, que se importan con import()). Esa carpeta se
+// commitea y embed la mete en el binario: go build no necesita Node.
 //
 // npm run dev levanta Vite en el puerto 5173, que reemplaza en vivo el
 // componente editado. Lo que no es la interfaz (las páginas como JSON, los
@@ -39,20 +38,15 @@ const toHub: ProxyOptions = {
       const chunks: Buffer[] = [];
       res.on("data", (c: Buffer) => chunks.push(c));
       res.on("end", () => {
-        // Cada shell pide su entrada armada (main en app.html, nuevo en
-        // nuevo.html); en vivo va el fuente, que trae su CSS.
-        let page = Buffer.concat(chunks).toString("utf8");
-        for (const [entrada, fuente] of [
-          ["main", "src/app/main.ts"],
-          ["nuevo", "src/app/nuevo/main.ts"],
-        ]) {
-          page = page
-            .replace(`<link rel="stylesheet" href="${base}${entrada}.css">`, "")
-            .replace(
-              `<script type="module" src="${base}${entrada}.js"></script>`,
-              `<script type="module" src="${base}@vite/client"></script><script type="module" src="${base}${fuente}"></script>`,
-            );
-        }
+        // El shell pide la entrada armada; en vivo va el fuente, que trae
+        // su CSS.
+        const page = Buffer.concat(chunks)
+          .toString("utf8")
+          .replace(`<link rel="stylesheet" href="${base}main.css">`, "")
+          .replace(
+            `<script type="module" src="${base}main.js"></script>`,
+            `<script type="module" src="${base}@vite/client"></script><script type="module" src="${base}src/app/main.ts"></script>`,
+          );
         const headers = { ...res.headers };
         delete headers["content-length"];
         out.writeHead(res.statusCode ?? 502, headers);
@@ -73,17 +67,13 @@ export default defineConfig({
     emptyOutDir: true,
     target: "es2022",
     modulePreload: false,
-    // Cada entrada lleva su CSS: la interfaz nueva (nuevo, con Tailwind)
-    // no puede cargar en la de hoy (main, con Beer CSS), ni al revés.
-    cssCodeSplit: true,
     rollupOptions: {
-      input: { main: "src/app/main.ts", nuevo: "src/app/nuevo/main.ts" },
+      input: { main: "src/app/main.ts" },
       output: {
         entryFileNames: "[name].js",
         chunkFileNames: "chunk-[hash].js",
-        // El CSS sale con su nombre (nuevo.css, y uPlot.css, que comparten
-        // las dos entradas), que es el que piden las plantillas; las
-        // fuentes, con el suyo.
+        // El CSS sale como main.css, que es el que pide la plantilla; las
+        // fuentes, con su nombre.
         assetFileNames: "[name][extname]",
       },
     },
@@ -94,7 +84,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       // Bajo static/gen/app/ Vite sirve el código en vivo; todo lo demás
-      // (páginas, JSON, eventos, login, API, maestro.css, fuentes) es del hub.
+      // (páginas, JSON, eventos, login, API, íconos) es del hub.
       "^/(?!static/gen/app/)": toHub,
     },
   },

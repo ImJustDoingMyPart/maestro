@@ -4,9 +4,6 @@ Maestro es MIT (ver `LICENSE`). El binario lleva embebido esto, cada uno con su 
 
 | Qué | Dónde | Licencia |
 | --- | --- | --- |
-| Beer CSS 5.0.3 | `web/static/beercss-5.0.3` | MIT |
-| Material Symbols (la fuente de íconos que trae Beer CSS) | `web/static/beercss-5.0.3/*.woff2` | Apache-2.0 |
-| Google Sans Flex 5.3.2 | `web/static/fonts/google-sans-flex-5.3.2` | SIL Open Font License 1.1 (`OFL.txt`) |
 | Svelte, CodeMirror 6, uPlot, SortableJS (en el bundle de `web/static/gen/app`) | versiones en `web/package-lock.json` | MIT |
 | Tailwind CSS, bits-ui, tailwind-variants, cn y tw-animate-css (en el bundle de `web/static/gen/app`) | versiones en `web/package-lock.json` | MIT |
 | Componentes de shadcn-svelte, adaptados a la escala de Maestro | `web/src/app/lib/components/ui` | MIT |

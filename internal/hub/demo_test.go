@@ -27,10 +27,9 @@ func TestDemoRoutes(t *testing.T) {
 		{"/api/portada", false, http.StatusOK, []string{"Jellyfin", "AdGuard Home", "Forgejo", `"demo":true`}},
 		{"/hardware", true, http.StatusOK, []string{`"Title":"Hardware"`}},
 		{"/discovered", true, http.StatusOK, []string{"AdGuardHome.service", `"InFile":"adguard"`, `"Shown":true`}},
-		{"/muestrario", true, http.StatusOK, []string{`"Muestra":`, `"Cards":`}},
-		{"/static/beercss-5.0.3/beer.min.css", false, http.StatusOK, nil},
+		{"/muestrario", true, http.StatusOK, []string{`"Title":"Muestrario"`}},
 		{"/static/gen/app/main.js", false, http.StatusOK, nil},
-		{"/static/maestro.css", false, http.StatusOK, []string{".state-pill"}},
+		{"/static/gen/app/main.css", false, http.StatusOK, nil},
 		{"/no-existe", false, http.StatusNotFound, nil},
 	}
 	for _, tt := range tests {
