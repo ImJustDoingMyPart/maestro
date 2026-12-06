@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detectLevel, stripAnsi, INFO, WARN, ERROR } from "./level.js";
-import { LogBuffer } from "./buffer.js";
+import { LogBuffer } from "./buffer.ts";
 
 test("detectLevel", () => {
   const cases = [

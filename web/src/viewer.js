@@ -10,7 +10,7 @@
 // con altura fija, la fila i está en i * alto y no hace falta medir nada.
 // Una línea larga se lee entera tocándola.
 
-import { LogBuffer } from "./buffer.js";
+import { LogBuffer } from "./buffer.ts";
 import { detectLevel, stripAnsi, INFO, WARN, ERROR } from "./level.js";
 
 const CAP = 10000; // líneas que se guardan
