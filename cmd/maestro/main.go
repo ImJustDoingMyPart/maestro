@@ -29,6 +29,8 @@ import (
 	"github.com/ImJustDoingMyPart/maestro/internal/stacks"
 	"github.com/ImJustDoingMyPart/maestro/internal/store"
 	"github.com/ImJustDoingMyPart/maestro/internal/systemd"
+	"github.com/ImJustDoingMyPart/maestro/internal/telegram"
+	"github.com/ImJustDoingMyPart/maestro/internal/vigia"
 )
 
 // version se inyecta al compilar:
@@ -193,6 +195,8 @@ func runAgent(ctx context.Context, args []string, stderr io.Writer) error {
 	procDir := fs.String("proc", "/proc", "carpeta de /proc")
 	sysDir := fs.String("sys", "/sys", "carpeta de /sys")
 	hostFS := fs.String("hostfs", "", "dónde está montada la raíz del host si el agent corre en un contenedor (p. ej. /hostfs)")
+	vigilar := fs.String("vigilar", "", "URL del hub a vigilar desde esta máquina (p. ej. https://maestro.ejemplo/login): avisa por Telegram si deja de responder; pide MAESTRO_TELEGRAM_TOKEN y MAESTRO_TELEGRAM_CHAT")
+	vigilarIP := fs.String("vigilar-ip", "", "ip:puerto al que conectar para --vigilar en vez de lo que da el DNS (si el dominio resuelve a otra cosa en esta máquina)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -204,6 +208,17 @@ func runAgent(ctx context.Context, args []string, stderr io.Writer) error {
 	}
 
 	logger := slog.New(slog.NewTextHandler(stderr, nil))
+	if *vigilar != "" {
+		tgToken, chat := os.Getenv("MAESTRO_TELEGRAM_TOKEN"), os.Getenv("MAESTRO_TELEGRAM_CHAT")
+		if tgToken == "" || chat == "" {
+			return errors.New("agent: --vigilar necesita MAESTRO_TELEGRAM_TOKEN y MAESTRO_TELEGRAM_CHAT")
+		}
+		tg := telegram.New(tgToken, "")
+		send := func(ctx context.Context, text string) error { return tg.Send(ctx, chat, telegram.Escape(text)) }
+		go vigia.New(*vigilar, *vigilarIP, send, logger).Run(ctx)
+	} else if *vigilarIP != "" {
+		return errors.New("agent: --vigilar-ip va con --vigilar")
+	}
 	opts := collect.Options{Proc: *procDir, Sys: *sysDir, HostFS: *hostFS, Proxmox: *proxmox, SMART: *smart, Logger: logger}
 
 	// containers y stacksSrc son interfaces: quedan nil sin Docker o sin

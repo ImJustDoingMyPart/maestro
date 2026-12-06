@@ -313,10 +313,13 @@ El binario es estático: se copia al host y corre como servicio de systemd, sin 
 | `--systemd` | `true` | servicios y timers por el bus del sistema; en un contenedor hay que montar `/run/dbus/system_bus_socket` |
 | `--proxmox` | `false` | LXC y VMs con `pvesh` (en el host de Proxmox, como root) |
 | `--smart` | `false` | SMART con `smartctl` (como root) |
+| `--vigilar`, `--vigilar-ip` | | URL del hub a mirar cada minuto desde este host; avisa por Telegram (`MAESTRO_TELEGRAM_TOKEN` y `MAESTRO_TELEGRAM_CHAT`) si deja de responder y cuando vuelve. `--vigilar-ip` conecta a otro `ip:puerto` que el del DNS |
 | `--hostfs` | | en un contenedor, dónde está montada la raíz del host (`/:/hostfs:ro`): los sistemas de archivos se buscan ahí |
 | `--proc`, `--sys` | `/proc`, `/sys` | de dónde lee el host. En un contenedor con `network_mode: host`, el `/proc` propio ya da la CPU, la memoria, los discos y la red del host |
 
 En una LXC, el agent lo detecta solo y no manda la carga, las temperaturas ni la lectura y escritura de los discos: la LXC comparte el kernel del Proxmox y esos números son los de él (lxcfs separa la CPU, la memoria y el uptime, pero no la carga si no corre con `-l`). Quedan la CPU, la RAM, el swap, la red y el espacio de la LXC. Una VM tiene kernel propio y manda todo lo suyo, salvo temperaturas y SMART, que son del hardware y salen en el Proxmox.
+
+Si se cae la máquina del hub, el hub se cae con ella y no avisa nada. Para eso está `--vigilar` en el agent de otra máquina (en mi caso, el Proxmox que hospeda la VM del hub): pregunta por la URL cada minuto y, a las tres fallas seguidas (o un 5xx, que es Caddy diciendo que el hub no está), manda un mensaje a Telegram, y otro cuando vuelve a responder. No cubre que se caiga el Proxmox mismo.
 
 El token va siempre en `MAESTRO_AGENT_TOKEN` (no en un flag: se vería en `ps`). En el hub, cada host es una entrada de `hosts:` con la URL y el token.
 
