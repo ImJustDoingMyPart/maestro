@@ -156,6 +156,9 @@ type Service struct {
 	// contenedores. Containers está vacío; lo demás sale de los labels del
 	// compose y del archivo, como siempre.
 	StackDown bool
+	// StackErr: el compose del stack bajado no se pudo leer (no pasa
+	// docker compose config). El servicio lleva el nombre del proyecto.
+	StackErr string
 }
 
 // DownService es un servicio de un stack sin contenedores, según el
@@ -163,6 +166,8 @@ type Service struct {
 type DownService struct {
 	Host, Project, Service string
 	Labels                 map[string]string // los del compose, sin interpolar
+	// Err: el compose no se pudo leer; entonces Service es el proyecto.
+	Err string
 }
 
 // Catalog combina las fuentes. Guarda qué claves de labels desconocidas ya
@@ -234,7 +239,7 @@ func (c *Catalog) BuildWithDown(containers []Container, file map[string]FileServ
 		}
 		labels["com.docker.compose.project"], labels["com.docker.compose.service"] = d.Project, d.Service
 		if s, ok := c.fromContainers(id, []Container{{Host: d.Host, Name: d.Service, Labels: labels}}, file[id]); ok {
-			s.Containers, s.StackDown = nil, true
+			s.Containers, s.StackDown, s.StackErr = nil, true, d.Err
 			out = append(out, s)
 		}
 	}

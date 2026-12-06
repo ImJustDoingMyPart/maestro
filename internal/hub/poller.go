@@ -446,6 +446,13 @@ func (p *Poller) downLocked() []catalog.DownService {
 			if running[st.Project] {
 				continue
 			}
+			// Sin poder leer el compose no se sabe qué servicios tiene:
+			// va una tarjeta con el nombre del stack, para que no
+			// desaparezca.
+			if len(st.Services) == 0 && st.Err != "" {
+				out = append(out, catalog.DownService{Host: name, Project: st.Project, Service: st.Project, Err: st.Err})
+				continue
+			}
 			for _, svc := range st.Services {
 				out = append(out, catalog.DownService{Host: name, Project: st.Project, Service: svc.Name, Labels: svc.Labels})
 			}

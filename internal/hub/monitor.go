@@ -373,6 +373,7 @@ func buildInput(svc catalog.Service, hostOK bool, unit *status.Unit, restarted f
 		HostOK:         hostOK,
 		Unit:           unit,
 		StackDown:      svc.StackDown,
+		StackBroken:    svc.StackErr != "",
 	}
 	for _, c := range svc.Containers {
 		sc := status.Container{Name: c.Name, State: c.State, Health: c.Health, ExitCode: c.ExitCode}

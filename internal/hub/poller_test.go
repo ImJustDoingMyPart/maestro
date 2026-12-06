@@ -237,6 +237,7 @@ func TestPollerStackBajado(t *testing.T) {
 				{Name: "open-webui", Labels: map[string]string{"homepage.group": "IA", "homepage.name": "Open WebUI"}},
 				{Name: "ollama"},
 			}},
+			{Project: "roto", Err: "docker compose config falló: yaml: line 3: did not find expected key"},
 		},
 	}
 	file := map[string]catalog.FileService{"ia-stack/open-webui": {Checks: []catalog.Check{{Kind: catalog.CheckHTTP, Target: "http://open-webui:8080"}}}}
@@ -259,6 +260,15 @@ func TestPollerStackBajado(t *testing.T) {
 	}
 	if got := snapStatus(w.ID, snap); got.State != status.Stopped || got.Reason() != "stack bajado" {
 		t.Errorf("estado = %+v", got)
+	}
+	// Uno cuyo compose no se puede leer no desaparece: queda como una
+	// tarjeta con el nombre del stack y el motivo.
+	roto, ok := byID["roto/roto"]
+	if !ok || !roto.StackDown || roto.StackErr == "" || roto.Project != "roto" {
+		t.Fatalf("stack con el compose roto = %+v", roto)
+	}
+	if got := snapStatus(roto.ID, snap); got.State != status.Stopped || got.Reason() != "stack bajado, con el compose roto" {
+		t.Errorf("estado del roto = %+v", got)
 	}
 
 	// Se levanta: aparecen los contenedores y deja de estar bajado.

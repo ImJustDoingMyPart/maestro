@@ -289,7 +289,9 @@ func singleCard(svc catalog.Service, st status.Status) serviceCard {
 	}
 	if svc.Source == catalog.SourceCompose && svc.Project != "" && svc.Host != "" {
 		c.StackHref = composePath(svc.ID)
-		if svc.StackDown {
+		// Con el compose roto, levantar fallaría: queda Compose para
+		// arreglarlo.
+		if svc.StackDown && svc.StackErr == "" {
 			c.UpHref = stackPath(svc.Host, svc.Project) + "/actions/up"
 		}
 	}

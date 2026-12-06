@@ -89,6 +89,8 @@ type Input struct {
 	// sin contenedores. Si nada más da un estado, es Stopped con el motivo
 	// "stack bajado", no "sin contenedores".
 	StackDown bool
+	// StackBroken: el stack bajado tiene el compose roto.
+	StackBroken bool
 }
 
 // Params son los umbrales.
@@ -244,6 +246,8 @@ func Evaluate(in Input, now time.Time, p Params) Status {
 			return Status{Unknown, []string{"sin datos del agent"}}
 		}
 		return Status{Unknown, []string{"sin datos todavía"}}
+	case useContainers && len(in.Containers) == 0 && in.StackDown && in.StackBroken:
+		return Status{Stopped, []string{"stack bajado, con el compose roto"}}
 	case useContainers && len(in.Containers) == 0 && in.StackDown:
 		return Status{Stopped, []string{"stack bajado"}}
 	case useContainers && len(in.Containers) == 0:
