@@ -7,7 +7,7 @@
 -->
 <script>
   import { onMount } from "svelte";
-  import { dur, ease } from "./motion.js";
+  import { dur, ease } from "./motion.ts";
 
   let { title, onclose, children, class: cls = "" } = $props();
   let el;

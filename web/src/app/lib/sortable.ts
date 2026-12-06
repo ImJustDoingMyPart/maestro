@@ -8,7 +8,7 @@
 // edición), Svelte desarma el anterior y arma uno nuevo.
 import Sortable, { type Options, type SortableEvent } from "sortablejs";
 import type { Attachment } from "svelte/attachments";
-import { dur } from "./motion.js";
+import { dur } from "./motion.ts";
 
 export interface SortOptions {
   // Qué se arrastra y desde dónde, como en SortableJS.

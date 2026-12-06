@@ -1,7 +1,7 @@
 <!--
   Tarjeta de la portada. Lo que se mueve:
     - los servicios de un stack se despliegan con el alto (fold, en
-      motion.js);
+      motion.ts);
     - el punto de estado, cuando cambia, aparece con el color nuevo;
     - un servicio que se saca del stack viaja a su tarjeta (send/receive,
       el crossfade de la portada).
@@ -10,7 +10,7 @@
   import { scale } from "svelte/transition";
   import { flip } from "svelte/animate";
   import Menu from "../lib/Menu.svelte";
-  import { dur, ease, fold } from "../lib/motion.js";
+  import { dur, ease, fold } from "../lib/motion.ts";
 
   let { card, live, open, ontogglestack, menu, setmenu, act, send, receive, instant } = $props();
 

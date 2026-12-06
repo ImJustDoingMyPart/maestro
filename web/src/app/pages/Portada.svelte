@@ -20,7 +20,7 @@
   import Modal from "../lib/Modal.svelte";
   import { getPortada, post } from "../lib/api.js";
   import { sortable } from "../lib/sortable.ts";
-  import { dur, ease } from "../lib/motion.js";
+  import { dur, ease } from "../lib/motion.ts";
 
   let { live = false, demo = false } = $props();
 

@@ -6,7 +6,7 @@
 -->
 <script>
   import { scale } from "svelte/transition";
-  import { popIn, popOut } from "./motion.js";
+  import { popIn, popOut } from "./motion.ts";
 
   let { open, ontoggle, label, small = false, children } = $props();
 
