@@ -4,6 +4,7 @@
   internal/hub/hardware.go. Con alternar, el ojo del modo edición.
 -->
 <script lang="ts">
+  import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import type { ChartSpec } from "$lib/api.gen.ts";
   import { cn } from "$lib/utils.ts";
   import Ojo from "./Ojo.svelte";
@@ -38,6 +39,7 @@
   use:grafico={spec.Series}
 >
   <div class="flex items-baseline justify-between gap-4">
+    {#if editando && spec.ID}<span data-manija class="text-muted-foreground -ms-2 cursor-grab touch-none self-center [&_svg]:size-4" title="Arrastrar para ordenar"><GripVertical /></span>{/if}
     <h3 class="font-medio">{spec.Title}</h3>
     <span class="text-muted-foreground ms-auto text-chico tabular-nums" data-chart-now></span>
     {#if spec.ID && alternar && editando}<Ojo oculto={spec.Hidden} onclick={alternar} />{/if}

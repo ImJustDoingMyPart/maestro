@@ -387,7 +387,7 @@
         <Button size="sm" onclick={() => abrir({ kind: "grupo-nuevo" })}><Plus />Nuevo grupo</Button>
         <Button size="sm" variant="outline" href="/externals/new"><Plus />Servicio externo</Button>
         <p class="nota text-muted-foreground text-chico">
-          {celu.si ? 'Para cambiar de grupo, "Mover a grupo" en el menú de cada servicio.' : "Arrastrá las filas y los grupos por su manija."}
+          Arrastrá los servicios y los grupos por su manija.
         </p>
       </div>
     {:else}
@@ -539,20 +539,50 @@
           {/each}
         </section>
       {/if}
-      {#each bloques as b (b.g?.name ?? "")}
-        {@const filas = b.filas.filter((c) => !mal.includes(c))}
-        {#if filas.length || (b.g?.empty && editando)}
-          <section class="flex flex-col gap-2">
-            {#if b.g}
-              <div class="flex items-center gap-2">
-                <h2 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">{b.g.name}</h2>
-                {@render botonesGrupo(b.g)}
-              </div>
-            {/if}
-            {#if filas.length}
-              <div class="bg-card ring-border divide-y overflow-hidden rounded-caja ring-1">
+      <!-- En modo edición, la lista del teléfono se ordena como la tabla:
+           los servicios por su manija (también a otro grupo) y los grupos
+           por la suya. -->
+      <div
+        class="flex flex-col gap-4"
+        {@attach sortable(
+          editando && {
+            draggable: "section[data-grupo]:not([data-otros])",
+            handle: "[data-manija-grupo]",
+            ondrag: arrastre,
+            onmove: moverGrupo,
+          },
+        )}
+      >
+        {#each bloques as b (b.g?.name ?? "")}
+          {@const filas = b.filas.filter((c) => !mal.includes(c))}
+          {#if filas.length || editando}
+            <section class="flex flex-col gap-2" data-grupo={b.g?.name} data-otros={b.g?.otros || undefined}>
+              {#if b.g}
+                <div class="flex items-center gap-2">
+                  {#if editando && !b.g.otros && !b.g.orderLocked}
+                    <span data-manija-grupo class="text-muted-foreground -m-2 cursor-grab touch-none p-2 [&_svg]:size-4" title="Arrastrar para ordenar los grupos"><GripVertical /></span>
+                  {/if}
+                  <h2 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">{b.g.name}</h2>
+                  {@render botonesGrupo(b.g)}
+                </div>
+              {/if}
+              <div
+                class={cn("bg-card ring-border divide-y overflow-hidden rounded-caja ring-1", !filas.length && "min-h-16")}
+                {@attach sortable(
+                  editando && {
+                    draggable: "[data-key]",
+                    handle: "[data-manija]",
+                    group: "filas",
+                    ondrag: arrastre,
+                    onmove: moverFila,
+                  },
+                )}
+              >
                 {#each filas as c (c.key || c.name)}
-                  <div class="flex items-center gap-3 px-3 py-3">
+                  <div class="flex items-center gap-3 px-3 py-3" data-key={c.key}>
+                    {#if editando}
+                      <span data-manija class="text-muted-foreground -m-2 cursor-grab touch-none p-2 [&_svg]:size-4" title="Arrastrar para ordenar o cambiar de grupo"><GripVertical /></span>
+                    {/if}
                     <button class="flex min-w-0 flex-1 items-center gap-3 text-start" onclick={() => (elegida = c.key)}>
                       <Sigla nombre={c.name} logo={c.logo} icono={c.icon} estado={c.state} />
                       {@render nombreYMotivo(c)}
@@ -564,12 +594,11 @@
                   </div>
                 {/each}
               </div>
-            {:else}
-              <p class="nota text-muted-foreground text-chico">Grupo vacío: movele servicios con "Mover a grupo".</p>
-            {/if}
-          </section>
-        {/if}
-      {/each}
+              {#if !filas.length}<p class="nota text-muted-foreground text-chico">Grupo vacío: arrastrá servicios acá.</p>{/if}
+            </section>
+          {/if}
+        {/each}
+      </div>
       {#if !visibles && filtrando}{@render vacio()}{/if}
     {/if}
     {#if !editando}

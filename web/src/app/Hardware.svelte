@@ -98,7 +98,9 @@
     return sortable(
       editando && {
         draggable: "[data-hw-item]",
-        handle: lista === "Sections" ? "[data-manija]" : undefined,
+        // Con manija también en las tarjetas: en el teléfono, apretar una
+        // tarjeta abre su enlace o el menú del navegador, no el arrastre.
+        handle: lista === "Sections" ? "[data-manija-seccion]" : "[data-manija]",
         filter: "[data-hw-ojo]",
         ondrag: arrastre,
         onmove: (e: SortableEvent) => {
@@ -167,15 +169,19 @@
   {#if hosts.length > 1}
     <nav class="flex flex-wrap gap-2 border-b pb-2" aria-label="Hosts" {@attach ordenarHosts}>
       {#each hosts as x (x.Name)}
-        <a
-          data-host={x.Name}
-          href={"/hardware?host=" + encodeURIComponent(x.Name)}
-          onclick={pestania}
-          aria-current={x.Name === elegido ? "page" : undefined}
-          class={cn("flex items-center gap-2 rounded-control px-3 py-1 text-rotulo uppercase tracking-rotulo", x.Name === elegido ? "bg-primary text-primary-foreground" : "hover:bg-muted", editando && "cursor-grab")}
-        >
-          <Estado estado={x.OK ? "up" : "down"} soloPunto />{x.Name}
-        </a>
+        {@const url = "/hardware?host=" + encodeURIComponent(x.Name)}
+        {@const clase = cn("flex items-center gap-2 rounded-control px-3 py-1 text-rotulo uppercase tracking-rotulo", x.Name === elegido ? "bg-primary text-primary-foreground" : "hover:bg-muted", editando && "cursor-grab touch-none")}
+        <!-- En modo edición la pestaña es un botón: en el teléfono, mantener
+             apretado un enlace abre el menú del navegador y no el arrastre. -->
+        {#if editando}
+          <button type="button" data-host={x.Name} class={clase} aria-current={x.Name === elegido ? "page" : undefined} onclick={() => { pestania(); location.href = url; }}>
+            <Estado estado={x.OK ? "up" : "down"} soloPunto />{x.Name}
+          </button>
+        {:else}
+          <a data-host={x.Name} href={url} aria-current={x.Name === elegido ? "page" : undefined} class={clase}>
+            <Estado estado={x.OK ? "up" : "down"} soloPunto />{x.Name}
+          </a>
+        {/if}
       {/each}
     </nav>
   {/if}
@@ -208,7 +214,7 @@
       {#each h.Sections ?? [] as sec (sec.ID)}
         <section class={cn("flex flex-col gap-3", sec.Hidden && !editando && "hidden")} data-hw-item={sec.ID}>
           <div class="flex items-center gap-2">
-            {#if editando}<span data-manija class="text-muted-foreground cursor-grab [&_svg]:size-4" title="Arrastrar la sección"><GripVertical /></span>{/if}
+            {#if editando}<span data-manija-seccion class="text-muted-foreground cursor-grab touch-none [&_svg]:size-4" title="Arrastrar la sección"><GripVertical /></span>{/if}
             <h2 class={cn("text-muted-foreground text-rotulo uppercase tracking-rotulo", sec.Hidden && "line-through")}>{sec.Title}</h2>
             {#if editando}<Ojo oculto={sec.Hidden} onclick={() => alternar(sec)} />{/if}
           </div>
