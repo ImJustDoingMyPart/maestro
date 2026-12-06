@@ -39,7 +39,7 @@ const tsOut = "../../web/src/app/lib/api.gen.ts"
 // tsRoots son los tipos que la interfaz recibe; el resto sale de recorrerlos.
 var tsRoots = []any{
 	pageData{}, apiPortada{}, apiNotifications{}, metricsData{},
-	logEvent{}, stateEvent{}, runLine{}, runStarted{}, runEnd{}, iconHit{}, chartLine{},
+	logEvent{}, stateEvent{}, noticeEvent{}, runLine{}, runStarted{}, runEnd{}, iconHit{}, chartLine{},
 	agent.CheckResult{}, agent.WriteResult{}, agent.ErrorBody{},
 }
 

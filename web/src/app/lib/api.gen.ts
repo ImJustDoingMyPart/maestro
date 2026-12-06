@@ -396,6 +396,11 @@ export interface MetricsData {
   series: MetricSeries[];
 }
 
+export interface NoticeEvent {
+  ts: GoTime;
+  text: string;
+}
+
 export interface PageData {
   title: string;
   demo: boolean;

@@ -116,9 +116,6 @@ func (s *server) streamLogs(w http.ResponseWriter, r *http.Request) {
 	since := make(map[string]time.Time, len(cs)) // por contenedor: desde dónde seguir
 	if resume.IsZero() {
 		lines, notices := s.initialLogs(ctx, cs, multi)
-		for _, n := range notices {
-			sse.event("notice", n)
-		}
 		// Los cambios de estado desde la línea más vieja (o del último
 		// día, si no hay líneas), intercalados por hora.
 		from := time.Now().Add(-historySpan)
@@ -135,6 +132,11 @@ func (s *server) streamLogs(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, e := range events {
 			tl.send(e)
+		}
+		// Los avisos de la lectura (una réplica que no se pudo leer) son
+		// de ahora: van después de la historia, no arriba de ella.
+		for _, n := range notices {
+			sse.notice("notice", n)
 		}
 		for _, l := range lines {
 			since[l.containerID] = later(since[l.containerID], l.TS)
@@ -161,7 +163,7 @@ func (s *server) streamLogs(w http.ResponseWriter, r *http.Request) {
 		if ctx.Err() != nil {
 			return
 		}
-		sse.event("stopped", "El contenedor se detuvo. Se sigue esperando a que vuelva a arrancar.")
+		sse.notice("stopped", "El contenedor se detuvo. Se sigue esperando a que vuelva a arrancar.")
 		if sse.flush() != nil {
 			return
 		}
@@ -181,7 +183,15 @@ func (s *server) streamLogs(w http.ResponseWriter, r *http.Request) {
 				since[c.ID] = c.StartedAt.Add(-time.Second)
 			}
 		}
-		sse.event("started", "El contenedor arrancó de nuevo.")
+		// Con la hora del arranque, no la de cuando se notó: va antes de
+		// las primeras líneas.
+		arranque := time.Now()
+		for _, c := range cs {
+			if !c.StartedAt.IsZero() && c.StartedAt.Before(arranque) {
+				arranque = c.StartedAt
+			}
+		}
+		sse.noticeAt("started", "El contenedor arrancó de nuevo.", arranque)
 		if sse.flush() != nil {
 			return
 		}
@@ -379,11 +389,11 @@ func (s *server) followLogs(ctx context.Context, tl *timeline, cs []catalog.Cont
 	lastWrite := time.Now()
 	lim := limiter{max: maxRate}
 	skippedNotice := func(n int) {
-		sse.event("notice", fmt.Sprintf("Se omitieron %d líneas: llegan más de %d por segundo.", n, maxRate))
+		sse.notice("notice", fmt.Sprintf("Se omitieron %d líneas: llegan más de %d por segundo.", n, maxRate))
 	}
 	write := func(m msg) {
 		if m.ev == nil {
-			sse.event("notice", m.notice)
+			sse.notice("notice", m.notice)
 			return
 		}
 		ok, skipped := lim.allow(time.Now())
@@ -582,6 +592,22 @@ func (s *sseWriter) state(e store.StateEvent) int64 {
 // que un salto de línea no corte el campo data.
 func (s *sseWriter) event(name, text string) {
 	data, _ := json.Marshal(text)
+	s.raw("event: " + name + "\ndata: " + string(data) + "\n\n")
+}
+
+// noticeEvent es el data de un aviso del visor ("notice", "stopped",
+// "started"): el texto con la hora del hub, que es la de las líneas.
+type noticeEvent struct {
+	TS   time.Time `json:"ts"`
+	Text string    `json:"text"`
+}
+
+// notice manda un aviso con la hora de ahora.
+func (s *sseWriter) notice(name, text string) { s.noticeAt(name, text, time.Now()) }
+
+// noticeAt manda un aviso con la hora en que pasó.
+func (s *sseWriter) noticeAt(name, text string, at time.Time) {
+	data, _ := json.Marshal(noticeEvent{TS: at, Text: text})
 	s.raw("event: " + name + "\ndata: " + string(data) + "\n\n")
 }
 

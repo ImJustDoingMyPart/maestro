@@ -55,7 +55,7 @@ func (s *server) streamJournal(w http.ResponseWriter, r *http.Request, svc catal
 	if cursor == "" {
 		p, err := jr.Journal(ctx, svc.Host, units, initialTail, "")
 		if err != nil {
-			sse.event("notice", "No se pudo leer el journal: "+err.Error())
+			sse.notice("notice", "No se pudo leer el journal: "+err.Error())
 			failing = true
 		}
 		from := time.Now().Add(-historySpan)
@@ -98,7 +98,7 @@ func (s *server) streamJournal(w http.ResponseWriter, r *http.Request, svc catal
 				return
 			case err != nil:
 				if !failing {
-					sse.event("notice", "No se pudo leer el journal: "+err.Error()+". Se sigue intentando.")
+					sse.notice("notice", "No se pudo leer el journal: "+err.Error()+". Se sigue intentando.")
 					failing = true
 					break
 				}
@@ -113,7 +113,7 @@ func (s *server) streamJournal(w http.ResponseWriter, r *http.Request, svc catal
 				sse.comment("keepalive")
 			default:
 				if failing {
-					sse.event("notice", "El journal se lee de nuevo.")
+					sse.notice("notice", "El journal se lee de nuevo.")
 					failing = false
 				}
 				for _, e := range p.Entries {

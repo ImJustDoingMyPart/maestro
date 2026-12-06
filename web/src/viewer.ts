@@ -12,7 +12,7 @@
 
 import { LogBuffer } from "./buffer.ts";
 import { detectLevel, stripAnsi, INFO, WARN, ERROR, type Level } from "./level.ts";
-import type { LogEvent, RunEnd, StateEvent } from "./app/lib/api.gen.ts";
+import type { LogEvent, NoticeEvent, RunEnd, StateEvent } from "./app/lib/api.gen.ts";
 
 // Entry es una fila de la línea de tiempo: una línea de log, un aviso de
 // Maestro o un cambio de estado.
@@ -296,16 +296,16 @@ export class Viewer {
 
     es.onopen = () => this.setStatus("up", "En vivo");
     es.onmessage = (e: MessageEvent<string>) => this.enqueue(JSON.parse(e.data));
-    es.addEventListener("notice", (e: MessageEvent<string>) => this.enqueueNotice(JSON.parse(e.data), WARN));
+    es.addEventListener("notice", (e: MessageEvent<string>) => this.enqueueHubNotice(JSON.parse(e.data), WARN));
     es.addEventListener("state", (e: MessageEvent<string>) => this.enqueueState(JSON.parse(e.data)));
     // El contenedor se detuvo pero la conexión sigue: llegan los cambios de
     // estado y, si arranca de nuevo, "started" y las líneas nuevas.
     es.addEventListener("stopped", (e: MessageEvent<string>) => {
-      this.enqueueNotice(JSON.parse(e.data), INFO);
+      this.enqueueHubNotice(JSON.parse(e.data), INFO);
       this.setStatus("down", "Detenido");
     });
     es.addEventListener("started", (e: MessageEvent<string>) => {
-      this.enqueueNotice(JSON.parse(e.data), INFO);
+      this.enqueueHubNotice(JSON.parse(e.data), INFO);
       this.setStatus("up", "En vivo");
     });
     es.addEventListener("end", (e: MessageEvent<string>) => {
@@ -362,8 +362,14 @@ export class Viewer {
     this.schedule();
   }
 
-  enqueueNotice(text: string, level: Level): void {
-    const ts = new Date();
+  // enqueueHubNotice agrega un aviso del hub, con su hora.
+  enqueueHubNotice(ev: NoticeEvent, level: Level): void {
+    this.enqueueNotice(ev.text, level, new Date(ev.ts));
+  }
+
+  // enqueueNotice agrega un aviso; sin hora, la de ahora (los del visor
+  // mismo, como el final de una acción).
+  enqueueNotice(text: string, level: Level, ts = new Date()): void {
     this.pending.push({ ts, time: timeFmt.format(ts), stream: "maestro", c: "", text, lower: null, level, notice: true });
     this.schedule();
   }

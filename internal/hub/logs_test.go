@@ -347,11 +347,12 @@ func TestStreamReplicaQueFalla(t *testing.T) {
 	srv := testServerLogs(t, Snapshot{Services: []catalog.Service{svcWith("a", "b")}}, fl)
 	r := openStream(t, context.Background(), loggedIn(t, srv), srv.URL+"/logs/media/jellyfin", "")
 
-	if ev := r.next(t); ev.Event != "notice" || !strings.Contains(ev.Data, "a: el contenedor ya no existe") {
-		t.Errorf("quería un aviso por a, llegó %+v", ev)
-	}
+	// Primero la historia de b y después el aviso por a, que es de ahora.
 	if l := r.nextLine(t); l.Line != "b anda" {
 		t.Errorf("got %+v", l)
+	}
+	if ev := r.next(t); ev.Event != "notice" || !strings.Contains(ev.Data, "a: el contenedor ya no existe") {
+		t.Errorf("quería un aviso por a, llegó %+v", ev)
 	}
 	// a vuelve a fallar al seguir: otro aviso, y b sigue.
 	if ev := r.next(t); ev.Event != "notice" {
