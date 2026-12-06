@@ -108,8 +108,10 @@ interface Palette {
 function palette(): Palette {
   const root = getComputedStyle(document.documentElement);
   if (root.getPropertyValue("--serie-1").trim()) {
-    const v = (name: string) => hex(rgb(root.getPropertyValue(name).trim()));
-    const grises = [1, 2, 3, 4].map((i) => v("--serie-" + i));
+    // Las series pasan a hex porque alpha arma su relleno; ejes, grilla y
+    // punto van tal cual (el borde tiene transparencia).
+    const v = (name: string) => root.getPropertyValue(name).trim();
+    const grises = [1, 2, 3, 4].map((i) => hex(rgb(v("--serie-" + i))));
     return {
       series: [...grises, ...grises],
       dash: [undefined, undefined, undefined, undefined, [6, 4], [6, 4], [6, 4], [6, 4]],
