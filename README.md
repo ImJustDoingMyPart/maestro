@@ -117,7 +117,7 @@ Tocar una tarjeta de la portada lleva a `/services/<id>` (por ejemplo `/services
 
 El agent toma una muestra cada 15 segundos y el hub guarda cada una (una sola vez, aunque la pida dos) como series de tiempo en su base.
 
-- **Hardware** (`/hardware`): un host por vez, con una pestaña por host (`/hardware?host=pve`). Arriba, la CPU, la RAM, el swap, la carga (sobre la cantidad de hilos) y la temperatura más alta en el momento, cada una con su barra; gráficos de CPU, memoria, red (por interfaz), discos (lectura y escritura por disco entero) y temperaturas (las ocho más altas de hwmon); el espacio de cada sistema de archivos; el SMART de los discos; en un Proxmox, sus LXC y VMs con su CPU y RAM; y los contenedores que más memoria usan, con link a su servicio.
+- **Hardware** (`/hardware`): un host por vez, con una pestaña por host (`/hardware?host=pve`). Arriba, la CPU, la RAM, el swap, la carga (sobre la cantidad de hilos) y la temperatura más alta en el momento, cada una con su barra; gráficos de CPU, memoria, red (por interfaz), discos (lectura y escritura por disco entero) y temperaturas de hwmon, con un gráfico por grupo de sensores (procesador, placa de video, memoria, discos y placa madre; hasta ocho líneas cada uno, las más calientes si hay más); el espacio de cada sistema de archivos; el SMART de los discos; en un Proxmox, sus LXC y VMs con su CPU y RAM; y los contenedores que más memoria usan, con link a su servicio.
 - **Modo edición de Hardware** (botón "Editar"): los mosaicos y los gráficos se ordenan arrastrando y cualquier mosaico, gráfico o sección (Almacenamiento, LXC y VMs, Contenedores) se oculta con el ojo. Vale por host y se guarda en la base del hub; lo oculto se ve apagado mientras se edita, para poder mostrarlo de nuevo. "Mostrar primero" fija el host de entrada: va primero en las pestañas y es el que se ve al abrir `/hardware`.
 - Mosaicos, sistemas de archivos, discos y LXC/VMs son la misma tarjeta: ícono, título y estado arriba (el estado como en la portada), un número grande, una barra (vacía si no aplica) y una línea de detalle. Los mosaicos que quedan solos en su fila van centrados; las tarjetas de almacenamiento y de LXC/VMs y los gráficos que quedan solos ocupan el ancho entero.
 - Un gráfico tiene como mucho ocho líneas, una por color de una paleta fija validada para daltonismo (con tonos propios para el tema oscuro). La leyenda muestra el último valor de cada línea y, con el mouse encima, el de ese momento.
@@ -315,6 +315,8 @@ El binario es estático: se copia al host y corre como servicio de systemd, sin 
 | `--smart` | `false` | SMART con `smartctl` (como root) |
 | `--hostfs` | | en un contenedor, dónde está montada la raíz del host (`/:/hostfs:ro`): los sistemas de archivos se buscan ahí |
 | `--proc`, `--sys` | `/proc`, `/sys` | de dónde lee el host. En un contenedor con `network_mode: host`, el `/proc` propio ya da la CPU, la memoria, los discos y la red del host |
+
+En una LXC, el agent lo detecta solo y no manda la carga, las temperaturas ni la lectura y escritura de los discos: la LXC comparte el kernel del Proxmox y esos números son los de él (lxcfs separa la CPU, la memoria y el uptime, pero no la carga si no corre con `-l`). Quedan la CPU, la RAM, el swap, la red y el espacio de la LXC. Una VM tiene kernel propio y manda todo lo suyo, salvo temperaturas y SMART, que son del hardware y salen en el Proxmox.
 
 El token va siempre en `MAESTRO_AGENT_TOKEN` (no en un flag: se vería en `ps`). En el hub, cada host es una entrada de `hosts:` con la URL y el token.
 
