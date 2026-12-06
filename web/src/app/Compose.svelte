@@ -65,7 +65,7 @@
 {:else}
   <section class="flex flex-col gap-4" data-compose bind:this={raiz} data-base={st.base} data-run={st.run || undefined} data-run-name={st.runName || undefined} data-busy={st.busy ? "" : undefined}>
     <div class="flex flex-wrap items-center gap-3">
-      <ToggleGroup.Root type="single" size="sm" variant="outline" class="file-tabs" aria-label="Archivo" value={archivo} onValueChange={(v) => v && (archivo = v)}>
+      <ToggleGroup.Root type="single" size="sm" class="file-tabs" aria-label="Archivo" value={archivo} onValueChange={(v) => v && (archivo = v)}>
         <ToggleGroup.Item value="compose" data-value="compose">{base(st.compose?.path) || "compose.yml"}</ToggleGroup.Item>
         <ToggleGroup.Item value="env" data-value="env">.env</ToggleGroup.Item>
       </ToggleGroup.Root>

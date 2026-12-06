@@ -24,7 +24,7 @@
       <InputGroup.Input type="search" placeholder="Buscar" aria-label={"Buscar en " + rotulo} autocomplete="off" />
       <InputGroup.Addon><Search /></InputGroup.Addon>
     </InputGroup.Root>
-    <ToggleGroup.Root type="single" size="sm" variant="outline" class="log-levels" aria-label="Nivel" value={nivel} onValueChange={(v) => v && (nivel = v)}>
+    <ToggleGroup.Root type="single" size="sm" class="log-levels" aria-label="Nivel" value={nivel} onValueChange={(v) => v && (nivel = v)}>
       <ToggleGroup.Item value="all" data-value="all">Todo</ToggleGroup.Item>
       <ToggleGroup.Item value="warn" data-value="warn">Avisos</ToggleGroup.Item>
       <ToggleGroup.Item value="error" data-value="error">Errores</ToggleGroup.Item>

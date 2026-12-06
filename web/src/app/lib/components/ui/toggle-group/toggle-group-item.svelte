@@ -19,15 +19,15 @@
 <ToggleGroupPrimitive.Item
 	bind:ref
 	data-slot="toggle-group-item"
-	data-variant={ctx.variant || variant}
 	data-size={ctx.size || size}
 	data-spacing={ctx.spacing}
 	class={cn(
 		"shrink-0 focus:z-10 focus-visible:z-10 bg-transparent text-muted-foreground uppercase tracking-rotulo text-rotulo hover:bg-transparent hover:text-foreground aria-pressed:bg-transparent data-[state=on]:bg-transparent data-[state=on]:text-foreground data-[state=on]:font-fuerte data-[state=on]:underline decoration-1 underline-offset-8",
-		toggleVariants({
-			variant: ctx.variant || variant,
-			size: ctx.size || size,
-		}),
+		// Las opciones de un grupo van sueltas, sin recuadro ni divisiones
+		// (estilo «Líneas»): la elegida, con la letra encendida y subrayada.
+		// Por eso no se le pasa la variante: queda la de base aunque se pida
+		// outline.
+		toggleVariants({ size: ctx.size || size }),
 		className
 	)}
 	{value}
