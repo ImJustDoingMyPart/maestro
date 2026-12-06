@@ -131,7 +131,9 @@ export class Viewer {
     // Todo lo que se escucha afuera del visor se suelta en destroy().
     this.ac = new AbortController();
 
-    this.buf = new LogBuffer(CAP);
+    // Por hora: lo que llega tarde va a su lugar (ver LogBuffer); sin
+    // hora, al final.
+    this.buf = new LogBuffer<Entry>(CAP, (a, b) => a.ts !== null && b.ts !== null && a.ts < b.ts);
     this.pending = [];
     this.follow = true; // pegado al final
     this.unseen = 0; // líneas que llegaron sin estar pegado al final

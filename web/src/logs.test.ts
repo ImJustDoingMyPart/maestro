@@ -1,5 +1,5 @@
-// Tests de la lógica pura del visor. No los corre go test: necesitan Node
-// (node --test web/src/), que el proyecto no exige para compilar.
+// Tests de la lógica pura del visor. Los corre go test (TestNode en
+// web/node_test.go) si hay Node.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detectLevel, stripAnsi, INFO, WARN, ERROR } from "./level.ts";
@@ -71,4 +71,26 @@ test("buffer con filtro", () => {
   assert.equal(dropped, 7); // las pares de las 13 descartadas: seq 0,2,…,12
   b.setFilter(null);
   assert.equal(b.size, 100);
+});
+
+test("buffer por hora: lo que llega tarde va a su lugar", () => {
+  interface T {
+    t: number;
+    text: string;
+    seq?: number;
+  }
+  const b = new LogBuffer<T>(100, (x, y) => x.t < y.t);
+  const at = (t: number, text = `l${t}`) => ({ t, text });
+  b.push([at(1), at(2), at(14, "Degradado")]); // el estado llega antes que las líneas del arranque
+  b.push([at(3), at(5)]);
+  b.push([at(15)]);
+  assert.deepEqual(b.lines.map((l) => l.text), ["l1", "l2", "l3", "l5", "Degradado", "l15"]);
+  assert.deepEqual(b.lines.map((l) => l.seq), [0, 1, 2, 3, 4, 5]);
+  // Con la misma hora, la que llegó primero queda primero.
+  b.push([at(5, "otra a las 5")]);
+  assert.equal(b.lines[4].text, "otra a las 5");
+  // Con filtro, la vista también queda en orden.
+  b.setFilter((l) => l.t % 2 === 1);
+  b.push([at(4), at(7)]);
+  assert.deepEqual(Array.from({ length: b.size }, (_, i) => b.at(i).text), ["l1", "l3", "l5", "otra a las 5", "l7", "l15"]);
 });
