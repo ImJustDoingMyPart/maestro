@@ -3,7 +3,7 @@
 // node --test web/src/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { issuesFor, tabsToSpaces, pathSpot } from "./issues.js";
+import { issuesFor, tabsToSpaces, pathSpot } from "./issues.ts";
 
 const P = "/home/x/docker/demo/compose.yml";
 // lines arma los renglones como los usa issues.js (texto y posición).

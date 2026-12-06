@@ -21,7 +21,7 @@ import { tags as t } from "@lezer/highlight";
 
 import { Viewer, fillHeight } from "./viewer.js";
 import { dotenv } from "./dotenv.ts";
-import { issuesFor, tabsToSpaces } from "./issues.js";
+import { issuesFor, tabsToSpaces } from "./issues.ts";
 
 // checkDelay es la pausa sin teclear después de la cual se revisa el
 // archivo con docker compose config.

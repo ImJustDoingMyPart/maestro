@@ -6,14 +6,46 @@
 //
 // Es lógica pura, sin CodeMirror: la prueban los tests de Node.
 
+export type Severity = "error" | "warning";
+
+// Line es un renglón del archivo con su posición en el texto.
+export interface Line {
+  text: string;
+  from: number;
+  to: number;
+}
+
+// Spot es un tramo del texto, en la línea line (desde 1).
+export interface Spot {
+  line: number;
+  from: number;
+  to: number;
+}
+
+// Issue es un problema. line, from y to faltan si no se pudo ubicar.
+export interface Issue extends Partial<Spot> {
+  severity: Severity;
+  message: string;
+  raw?: string;
+  local?: boolean; // lo encontró la revisión local, no compose
+}
+
+export interface IssueInput {
+  text: string;
+  file: string;
+  base: string;
+  error?: string;
+  warnings?: string[];
+}
+
 // issuesFor arma la lista de problemas del texto `text` del archivo `file`
 // ("compose" o "env", llamado `base` en el disco) a partir de la respuesta
 // del check: `error` es la salida de compose si rechazó el archivo, y
 // `warnings` los avisos si lo aceptó.
-export function issuesFor({ text, file, base, error = "", warnings = [] }) {
+export function issuesFor({ text, file, base, error = "", warnings = [] }: IssueInput): Issue[] {
   const lines = splitLines(text);
   const out = local(lines, file);
-  const raws = [];
+  const raws: [Severity, string][] = [];
   if (error) raws.push(["error", error.trim()]);
   for (const w of warnings) raws.push(["warning", w.trim()]);
 
@@ -38,13 +70,13 @@ export function issuesFor({ text, file, base, error = "", warnings = [] }) {
 
 // tabsToSpaces cambia las tabulaciones del principio de cada renglón por
 // dos espacios: es lo que se aplica a lo que se pega en el compose.
-export function tabsToSpaces(text) {
+export function tabsToSpaces(text: string): string {
   return text.replace(/^[ \t]+/gm, (m) => m.replace(/\t/g, "  "));
 }
 
 // splitLines devuelve los renglones con su posición en el texto.
-function splitLines(text) {
-  const out = [];
+function splitLines(text: string): Line[] {
+  const out: Line[] = [];
   let from = 0;
   for (const t of text.split("\n")) {
     out.push({ text: t, from, to: from + t.length });
@@ -53,21 +85,21 @@ function splitLines(text) {
   return out;
 }
 
-function firstLine(s) {
+function firstLine(s: string): string {
   return s.split("\n")[0];
 }
 
 // spot es el tramo de la línea n (desde 1) sin la sangría.
-function spot(lines, n) {
+function spot(lines: Line[], n: number): Spot | null {
   const l = lines[n - 1];
   if (!l) return null;
   const indent = l.text.length - l.text.trimStart().length;
   return { line: n, from: l.from + indent, to: l.to };
 }
 
-function local(lines, file) {
+function local(lines: Line[], file: string): Issue[] {
   if (file !== "compose") return [];
-  const out = [];
+  const out: Issue[] = [];
   lines.forEach((l, i) => {
     const m = /^ *\t[ \t]*/.exec(l.text);
     if (m) {
@@ -82,8 +114,8 @@ function local(lines, file) {
 
 // explain traduce los mensajes de compose que más aparecen. Si no conoce el
 // mensaje, null: se muestra el original.
-export function explain(raw, lines = []) {
-  let m;
+export function explain(raw: string, lines: Line[] = []): string | null {
+  let m: RegExpExecArray | null;
   if ((m = /mapping key "([^"]+)" already defined at line (\d+)/.exec(raw))) {
     return `«${m[1]}» está repetida (también en la línea ${m[2]}).`;
   }
@@ -103,7 +135,7 @@ export function explain(raw, lines = []) {
     return `El servicio «${m[1]}» no tiene image ni build: compose no sabe qué levantar.`;
   }
   if ((m = /refers to undefined (network|volume|secret|config) (\S+?):?(?:\s|$)/.exec(raw))) {
-    const kind = { network: "La red", volume: "El volumen", secret: "El secreto", config: "La config" }[m[1]];
+    const kind = ({ network: "La red", volume: "El volumen", secret: "El secreto", config: "La config" } as Record<string, string>)[m[1]];
     return `${kind} «${m[2]}» no está declarado en la sección ${m[1]}s del final.`;
   }
   if (/found character that cannot start any token/.test(raw)) {
@@ -135,8 +167,8 @@ export function explain(raw, lines = []) {
 // lineNumber saca la línea de un mensaje del parser de YAML o del .env: "at
 // L4.C20" o "at L2.C3-L4.C4" (el error está al final del tramo), o "line 4:"
 // (el último, porque viene anidado: "line 1: line 4: mapping key...").
-function lineNumber(raw) {
-  let m = /\bat L(\d+)\.C\d+(?:-L(\d+)\.C\d+)?/.exec(raw);
+function lineNumber(raw: string): number {
+  let m: RegExpExecArray | null = /\bat L(\d+)\.C\d+(?:-L(\d+)\.C\d+)?/.exec(raw);
   if (m) return Number(m[2] || m[1]);
   let n = 0;
   for (m of raw.matchAll(/\bline (\d+):/g)) n = Number(m[1]);
@@ -145,17 +177,17 @@ function lineNumber(raw) {
 
 // locate ubica el problema en el texto. Devuelve [] si no se puede: el
 // mensaje habla de otro archivo, o no dice dónde.
-function locate(raw, lines, file, base) {
+function locate(raw: string, lines: Line[], file: string, base: string): Spot[] {
   // Si nombra un archivo y no es este, el problema está en el otro (un
   // .env roto que el compose usa, por ejemplo).
   const named = /(?:failed to (?:parse|read)|validating) ([^\s:]+):/.exec(raw) || /^([^\s:]+): the attribute/.exec(raw);
   if (named && named[1].split("/").pop() !== base) return [];
 
   const n = lineNumber(raw);
-  if (n) return [spot(lines, n)].filter(Boolean);
+  if (n) return [spot(lines, n)].filter(Boolean) as Spot[];
   if (file !== "compose") return [];
 
-  let m;
+  let m: RegExpExecArray | null;
   if ((m = /The "([^"]+)" variable is not set/.exec(raw))) return varRefs(lines, m[1]);
   if (/attribute `version`/.test(raw)) return pathSpot(lines, ["version"]);
   if ((m = /\b((?:services|networks|volumes|configs|secrets)(?:\.[^\s.:]+)+)/.exec(raw))) {
@@ -170,13 +202,13 @@ function locate(raw, lines, file, base) {
 
 // varRefs marca cada $VAR y ${VAR} del texto que no esté escapado con $$.
 // ${VAR:-x} y compañía no: con valor por defecto compose no avisa.
-function varRefs(lines, name) {
+function varRefs(lines: Line[], name: string): Spot[] {
   const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = new RegExp(`\\$+(?:\\{${esc}\\}|${esc}(?![A-Za-z0-9_]))`, "g");
-  const out = [];
+  const out: Spot[] = [];
   lines.forEach((l, i) => {
     for (const m of l.text.matchAll(re)) {
-      const dollars = /^\$+/.exec(m[0])[0].length;
+      const dollars = /^\$+/.exec(m[0])![0].length;
       if (dollars % 2 === 0) continue; // $$VAR es un $ literal
       out.push({ line: i + 1, from: l.from + m.index + dollars - 1, to: l.from + m.index + m[0].length });
     }
@@ -187,9 +219,9 @@ function varRefs(lines, name) {
 // pathSpot busca la clave más profunda de segs (services.web.ports...) que
 // exista en el YAML, mirando la sangría. Los índices de lista ([1], 0) se
 // saltean: queda marcada la clave de la lista.
-export function pathSpot(lines, segs) {
+export function pathSpot(lines: Line[], segs: string[]): Spot[] {
   segs = segs.filter((s) => !/^\[?\d+\]?$/.test(s));
-  const stack = []; // claves abiertas: { indent, key }
+  const stack: { indent: number; key: string }[] = []; // claves abiertas
   let best = 0, bestDepth = 0;
   lines.forEach((l, i) => {
     const m = /^(\s*(?:-\s+)?)(["']?)([^\s"'#:][^#:]*?)\2\s*:(?:\s|$)/.exec(l.text);
@@ -203,5 +235,5 @@ export function pathSpot(lines, segs) {
       bestDepth = stack.length;
     }
   });
-  return best ? [spot(lines, best)] : [];
+  return best ? [spot(lines, best)!] : [];
 }
