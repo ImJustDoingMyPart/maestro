@@ -17,7 +17,7 @@
   onMount(() => {
     let off = () => {};
     let dead = false;
-    import("../../charts.js").then((m) => {
+    import("../../charts.ts").then((m) => {
       if (dead) return;
       charts = m;
       current = m.getRange();

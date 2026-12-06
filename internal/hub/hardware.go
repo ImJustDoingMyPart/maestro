@@ -18,7 +18,7 @@ import (
 // chartSpec es un gráfico de la página: sus series y en qué unidad.
 type chartSpec struct {
 	Title  string
-	Unit   string // pct, cores, bytes, rate, temp, plain (ver web/src/charts.js)
+	Unit   string // pct, cores, bytes, rate, temp, plain (ver web/src/charts.ts)
 	Stack  bool
 	Series string // JSON [{key, label}] para data-series
 	ID     string // "chart:cpu" en Hardware (modo edición); vacío en Métricas
@@ -245,7 +245,7 @@ func (h *hostHardware) sections() {
 }
 
 // maxLines es cuántas líneas tiene como mucho un gráfico: los colores de
-// la paleta de web/src/charts.js.
+// la paleta de web/src/charts.ts.
 const maxLines = 8
 
 // maxContainerRows es cuántas filas (stacks o contenedores sueltos) se

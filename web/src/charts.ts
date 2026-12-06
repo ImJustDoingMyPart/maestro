@@ -9,6 +9,14 @@
 // El rango (1h, 24h, …) es uno para todos los gráficos: lo cambia
 // setRange y se recuerda en el navegador.
 import uPlot from "uplot";
+import type { ChartLine, MetricsData } from "./app/lib/api.gen.ts";
+
+// ChartEl es el elemento con data-chart; guarda su gráfico dibujado.
+interface ChartEl extends HTMLElement {
+  _plot?: uPlot | null;
+}
+
+type Value = number | null | undefined;
 
 const RANGE_KEY = "maestro.chartRange";
 const REFRESH_MS = 60_000;
@@ -20,10 +28,10 @@ try {
   // sin almacenamiento (ventana privada): queda el de siempre
 }
 
-const nf = (digits) => new Intl.NumberFormat("es-AR", { maximumFractionDigits: digits });
+const nf = (digits: number) => new Intl.NumberFormat("es-AR", { maximumFractionDigits: digits });
 const n0 = nf(0), n1 = nf(1), n2 = nf(2);
 
-function bytes(v) {
+function bytes(v: Value): string {
   if (v == null) return "–";
   const units = ["B", "KB", "MB", "GB", "TB"];
   let i = 0;
@@ -34,7 +42,7 @@ function bytes(v) {
   return (i === 0 || Math.abs(v) >= 100 ? n0 : n1).format(v) + " " + units[i];
 }
 
-const FORMAT = {
+const FORMAT: Record<string, (v: Value) => string> = {
   pct: (v) => (v == null ? "–" : n1.format(v) + " %"),
   cores: (v) => (v == null ? "–" : n1.format(v) + " %"),
   bytes,
@@ -46,7 +54,7 @@ const FORMAT = {
 // axisLabels formatea las marcas del eje. Con valores chicos, un porcentaje
 // redondeado a un decimal repite la misma marca: se agregan los decimales
 // que hagan falta para distinguirlas.
-function axisLabels(unit, fmt, ticks) {
+function axisLabels(unit: string | undefined, fmt: (v: Value) => string, ticks: number[]): string[] {
   const labels = ticks.map(fmt);
   if (unit !== "pct" && unit !== "cores") return labels;
   for (let digits = 2; digits <= 4 && new Set(labels).size < labels.length; digits++) {
@@ -65,7 +73,7 @@ const SERIES = {
   dark: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"],
 };
 
-function isDark() {
+function isDark(): boolean {
   if (document.body.classList.contains("dark")) return true;
   if (document.body.classList.contains("light")) return false;
   return matchMedia("(prefers-color-scheme: dark)").matches;
@@ -74,7 +82,7 @@ function isDark() {
 // Ejes y grilla con los colores del tema (variables de Beer CSS).
 function palette() {
   const cs = getComputedStyle(document.body);
-  const v = (name) => cs.getPropertyValue(name).trim();
+  const v = (name: string) => cs.getPropertyValue(name).trim();
   return {
     series: isDark() ? SERIES.dark : SERIES.light,
     axis: v("--on-surface-variant"),
@@ -83,7 +91,7 @@ function palette() {
   };
 }
 
-function alpha(hex, a) {
+function alpha(hex: string, a: number): string {
   const h = hex.replace("#", "");
   const n = parseInt(h.length === 3 ? h.replace(/./g, "$&$&") : h, 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
@@ -91,22 +99,22 @@ function alpha(hex, a) {
 
 // Horas del eje x según el rango: horas y minutos hasta dos días, día y mes
 // hasta un par de meses, y si no, el mes.
-function timeFormatter(span) {
-  const opts =
+function timeFormatter(span: number): (t: number) => string {
+  const opts: Intl.DateTimeFormatOptions =
     span <= 2 * 86400
       ? { hour: "2-digit", minute: "2-digit", hour12: false }
       : span <= 62 * 86400
         ? { day: "numeric", month: "short" }
         : { month: "short", year: "2-digit" };
   const f = new Intl.DateTimeFormat("es-AR", opts);
-  return (t) => f.format(new Date(t * 1000));
+  return (t: number) => f.format(new Date(t * 1000));
 }
 const cursorTime = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short", hour12: false });
 
 // Ancho del eje y según la etiqueta más larga (ejemplo "axis autosize" de
 // uPlot): "97,7 KB/s" no se corta.
-function axisSize(self, values, axisIdx, cycleNum) {
-  const axis = self.axes[axisIdx];
+function axisSize(self: uPlot, values: string[], axisIdx: number, cycleNum: number): number {
+  const axis = self.axes[axisIdx] as uPlot.Axis & { _size: number; ticks: { size: number }; gap: number; font: [string] };
   if (cycleNum > 1) return axis._size;
   let size = axis.ticks.size + axis.gap;
   const longest = (values ?? []).reduce((acc, v) => (String(v).length > acc.length ? String(v) : acc), "");
@@ -117,7 +125,7 @@ function axisSize(self, values, axisIdx, cycleNum) {
   return Math.ceil(size);
 }
 
-function seriesSpec(el) {
+function seriesSpec(el: ChartEl): ChartLine[] {
   try {
     return JSON.parse(el.dataset.series || "[]");
   } catch {
@@ -125,15 +133,15 @@ function seriesSpec(el) {
   }
 }
 
-async function load(el) {
+async function load(el: ChartEl): Promise<void> {
   const spec = seriesSpec(el);
   if (!spec.length) return;
   const qs = new URLSearchParams({ range });
   for (const s of spec) qs.append("key", s.key);
-  let data;
+  let data: MetricsData;
   try {
     const res = await fetch("/data/metrics?" + qs, { headers: { Accept: "application/json" } });
-    if (!res.ok) throw new Error(res.status);
+    if (!res.ok) throw new Error(res.status as unknown as string);
     data = await res.json();
   } catch (err) {
     el.dataset.state = "error";
@@ -144,7 +152,7 @@ async function load(el) {
   draw(el, spec, data);
 }
 
-function lastValue(col) {
+function lastValue(col: Value[]): Value {
   for (let i = col.length - 1; i >= 0; i--) if (col[i] != null) return col[i];
   return null;
 }
@@ -152,8 +160,8 @@ function lastValue(col) {
 // Leyenda propia, en HTML: un punto del color, el nombre y el valor. Sin
 // el cursor encima muestra el último valor; con el cursor, el de ese
 // momento (y la hora va arriba a la derecha).
-function buildLegend(el, spec, colors) {
-  const box = el.querySelector("[data-chart-legend]");
+function buildLegend(el: ChartEl, spec: ChartLine[], colors: string[]): HTMLSpanElement[] {
+  const box = el.querySelector("[data-chart-legend]")!;
   box.replaceChildren();
   box.classList.toggle("single", spec.length === 1);
   return spec.map((s, i) => {
@@ -174,15 +182,15 @@ function buildLegend(el, spec, colors) {
   });
 }
 
-function draw(el, spec, data) {
-  const fmt = FORMAT[el.dataset.unit] || FORMAT.plain;
+function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
+  const fmt = FORMAT[el.dataset.unit!] || FORMAT.plain;
   const stacked = "stack" in el.dataset;
-  const hasData = data.t.length > 0 && data.series.some((s) => s.avg.some((v) => v != null));
+  const hasData = data.t!.length > 0 && data.series!.some((s) => s.avg!.some((v) => v != null));
   el.dataset.state = hasData ? "ok" : "empty";
   const msg = el.querySelector(".chart-msg");
   if (msg) msg.textContent = hasData ? "" : "Sin datos en este rango todavía.";
 
-  const box = el.querySelector(".chart-plot");
+  const box = el.querySelector<HTMLElement>(".chart-plot")!;
   box.replaceChildren();
   el._plot?.destroy();
   el._plot = null;
@@ -194,12 +202,12 @@ function draw(el, spec, data) {
     return;
   }
 
-  const raw = data.series.map((s) => s.avg);
+  const raw = data.series!.map((s) => s.avg!);
   let values = raw;
   if (stacked) {
     // Apilado: cada serie es la suma de ella y las anteriores. La leyenda
     // muestra el valor propio, sin sumar.
-    const acc = new Array(data.t.length).fill(0);
+    const acc: number[] = new Array(data.t!.length).fill(0);
     values = raw.map((col) =>
       col.map((v, i) => {
         if (v == null) return null;
@@ -218,7 +226,7 @@ function draw(el, spec, data) {
   };
   showLatest();
 
-  const span = data.t[data.t.length - 1] - data.t[0];
+  const span = data.t![data.t!.length - 1] - data.t![0];
   const fmtTime = timeFormatter(span);
   const single = spec.length === 1;
   const axisCommon = {
@@ -228,22 +236,22 @@ function draw(el, spec, data) {
     ticks: { show: false },
     gap: 6,
   };
-  const opts = {
+  const opts: uPlot.Options = {
     width: Math.max(box.clientWidth, 200),
     height: 190,
     padding: [8, 4, 0, 0],
     cursor: {
       drag: { x: false, y: false },
-      points: { size: 8, width: 2, stroke: (u, si) => colors[si - 1], fill: getComputedStyle(document.body).getPropertyValue("--surface-container-low").trim() },
+      points: { size: 8, width: 2, stroke: (u: uPlot, si: number) => colors[si - 1], fill: getComputedStyle(document.body).getPropertyValue("--surface-container-low").trim() },
     },
     legend: { show: false },
     scales: {
       x: { time: true },
-      y: { range: (u, min, max) => [0, Math.max(max, el.dataset.unit === "pct" ? 100 : max * 1.15 || 1)] },
+      y: { range: (u: uPlot, min: number, max: number): uPlot.Range.MinMax => [0, Math.max(max, el.dataset.unit === "pct" ? 100 : max * 1.15 || 1)] },
     },
     axes: [
-      { ...axisCommon, values: (u, ticks) => ticks.map(fmtTime), space: 70 },
-      { ...axisCommon, size: axisSize, values: (u, ticks) => axisLabels(el.dataset.unit, fmt, ticks), space: 36 },
+      { ...axisCommon, values: (u: uPlot, ticks: number[]) => ticks.map(fmtTime), space: 70 },
+      { ...axisCommon, size: axisSize, values: (u: uPlot, ticks: number[]) => axisLabels(el.dataset.unit, fmt, ticks), space: 36 },
     ],
     series: [
       {},
@@ -255,7 +263,7 @@ function draw(el, spec, data) {
         fill: stacked
           ? alpha(colors[i], 0.18)
           : single
-            ? (u) => {
+            ? (u: uPlot) => {
                 const g = u.ctx.createLinearGradient(0, u.bbox.top, 0, u.bbox.top + u.bbox.height);
                 g.addColorStop(0, alpha(colors[i], 0.28));
                 g.addColorStop(1, alpha(colors[i], 0));
@@ -268,34 +276,34 @@ function draw(el, spec, data) {
     ],
     hooks: {
       setCursor: [
-        (u) => {
+        (u: uPlot) => {
           const idx = u.cursor.idx;
           if (idx == null) return showLatest();
           raw.forEach((col, i) => (legendValues[i].textContent = fmt(col[idx])));
-          if (now) now.textContent = cursorTime.format(new Date(data.t[idx] * 1000));
+          if (now) now.textContent = cursorTime.format(new Date(data.t![idx] * 1000));
         },
       ],
     },
   };
-  el._plot = new uPlot(opts, [data.t, ...values], box);
+  el._plot = new uPlot(opts, [data.t!, ...values] as uPlot.AlignedData, box);
 }
 
 // Los gráficos montados (mountChart) y quién escucha el rango.
-const charts = new Set();
-const rangeListeners = new Set();
+const charts = new Set<ChartEl>();
+const rangeListeners = new Set<(r: string) => void>();
 let timer = 0;
 
-function loadAll() {
+function loadAll(): void {
   for (const el of charts) load(el);
 }
 
 // getRange es el rango elegido (1h, 6h, 24h, 7d, 30d, 1y).
-export function getRange() {
+export function getRange(): string {
   return range;
 }
 
 // setRange cambia el rango de todos los gráficos y lo recuerda.
-export function setRange(r) {
+export function setRange(r: string): void {
   range = r;
   try {
     localStorage.setItem(RANGE_KEY, range);
@@ -305,7 +313,7 @@ export function setRange(r) {
 }
 
 // onRange avisa cada cambio de rango; devuelve con qué dejar de escuchar.
-export function onRange(f) {
+export function onRange(f: (r: string) => void): () => boolean {
   rangeListeners.add(f);
   return () => rangeListeners.delete(f);
 }
@@ -314,7 +322,7 @@ export function onRange(f) {
 // tamaño sin volver a pedir los datos.
 const resize = new ResizeObserver((entries) => {
   for (const e of entries) {
-    const el = e.target.closest("[data-chart]");
+    const el = e.target.closest("[data-chart]") as ChartEl | null;
     if (el?._plot) el._plot.setSize({ width: Math.max(e.contentRect.width, 200), height: 190 });
   }
 });
@@ -325,12 +333,12 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", loadAll);
 // mountChart dibuja el gráfico de el (un elemento con data-chart, ver
 // arriba) y lo refresca cada minuto hasta destroy. Sirve de action de
 // Svelte: update vuelve a pedir los datos (cambiaron las series).
-export function mountChart(el) {
+export function mountChart(el: ChartEl): { update(): void; destroy(): void } {
   charts.add(el);
-  const plot = el.querySelector(".chart-plot");
+  const plot = el.querySelector(".chart-plot")!;
   resize.observe(plot);
   // Los ejes se miden con la fuente de la página: se espera a que cargue.
-  (document.fonts?.ready ?? Promise.resolve()).then(() => charts.has(el) && load(el));
+  (document.fonts?.ready ?? Promise.resolve()).then<unknown>(() => charts.has(el) && load(el));
   if (!timer) {
     timer = setInterval(() => {
       if (!document.hidden) loadAll();

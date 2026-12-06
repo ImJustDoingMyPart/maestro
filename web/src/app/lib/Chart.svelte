@@ -1,5 +1,5 @@
 <!--
-  Un gráfico de series de tiempo: lo dibuja web/src/charts.js con uPlot,
+  Un gráfico de series de tiempo: lo dibuja web/src/charts.ts con uPlot,
   que se carga aparte la primera vez que hace falta. spec es un chartSpec
   de internal/hub/hardware.go (Title, Unit, Stack, Series en JSON, ID,
   Hidden). Las series nuevas (otra Series) se vuelven a pedir; un refresco
@@ -13,7 +13,7 @@
   function chart(node, series) {
     let inst = null;
     let dead = false;
-    import("../../charts.js").then((m) => {
+    import("../../charts.ts").then((m) => {
       if (!dead) inst = m.mountChart(node);
     });
     return {
