@@ -347,8 +347,9 @@ func (s *server) servicesData(ctx context.Context) pageData {
 	data.FoundPending = pending(snap.Discovered, p.Shown)
 	data.FoundFailing = failingHidden(snap.Discovered, p.Shown)
 
+	// Un host que todavía no se consultó (al arrancar) no es un problema.
 	for _, h := range snap.Hosts {
-		if !h.OK {
+		if !h.OK && h.Err != "" {
 			data.HostProblems = append(data.HostProblems, h)
 		}
 	}

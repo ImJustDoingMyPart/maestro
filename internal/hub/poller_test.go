@@ -270,3 +270,50 @@ func TestPollerStackBajado(t *testing.T) {
 		}
 	}
 }
+
+// TestPollerArranque: al arrancar, un agent que todavía no respondió nunca
+// no cuenta como caído durante el margen de arranque, se le pregunta de
+// nuevo enseguida y, pasado el margen, sí cae.
+func TestPollerArranque(t *testing.T) {
+	vm := &fakeAgent{err: errors.New("connection refused")}
+	p := newPoller(map[string]agentClient{"vm": vm}, nil, slog.New(slog.DiscardHandler))
+	t0 := time.Unix(1_800_000_000, 0)
+	p.now = func() time.Time { return t0 }
+	p.desde = t0
+
+	p.poll(context.Background())
+	if h := p.Snapshot().Hosts; len(h) != 1 || h[0].Err != "" {
+		t.Errorf("al arrancar, sin respuesta todavía no es error: %+v", h)
+	}
+	if !p.esperandoArranque() {
+		t.Error("tiene que reintentar pronto mientras espera al agent")
+	}
+
+	// Pasado el margen, el que nunca respondió cae y no se reintenta antes.
+	p.now = func() time.Time { return t0.Add(p.arranque) }
+	p.poll(context.Background())
+	if h := p.Snapshot().Hosts; h[0].Err == "" {
+		t.Errorf("pasado el margen tenía que caer: %+v", h)
+	}
+	if p.esperandoArranque() {
+		t.Error("pasado el margen no se reintenta antes del intervalo")
+	}
+
+	// Run reintenta pronto: el agent que aparece a los pocos segundos
+	// queda arriba sin esperar el intervalo entero.
+	vm2 := &fakeAgent{err: errors.New("connection refused")}
+	p2 := newPoller(map[string]agentClient{"vm": vm2}, nil, slog.New(slog.DiscardHandler))
+	p2.interval, p2.reintento = time.Hour, 10*time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go p2.Run(ctx)
+	time.Sleep(30 * time.Millisecond)
+	vm2.set(nil, nil)
+	deadline := time.Now().Add(2 * time.Second)
+	for !p2.Snapshot().HostOK("vm") {
+		if time.Now().After(deadline) {
+			t.Fatal("el agent que apareció al arrancar no quedó arriba antes del intervalo")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

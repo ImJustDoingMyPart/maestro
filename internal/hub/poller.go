@@ -104,8 +104,15 @@ type Poller struct {
 	catalog  *catalog.Catalog
 	interval time.Duration
 	timeout  time.Duration
-	logger   *slog.Logger
-	now      func() time.Time
+	// arranque es el margen después de Run en el que un agent que todavía
+	// no respondió no cuenta como caído (el hub y los agents se levantan a
+	// la vez y el agent puede tardar un poco más); en ese lapso se le
+	// vuelve a preguntar cada reintento.
+	arranque  time.Duration
+	reintento time.Duration
+	desde     time.Time // cuándo empezó Run; protegido por mu
+	logger    *slog.Logger
+	now       func() time.Time
 	// onPoll recibe cada foto nueva (el monitor). Se fija antes de Run.
 	onPoll func(Snapshot)
 
@@ -136,14 +143,16 @@ func (p *Poller) FileLayout() fileLayout { return p.layout }
 
 func newPoller(agents map[string]agentClient, file map[string]catalog.FileService, logger *slog.Logger) *Poller {
 	p := &Poller{
-		agents:   agents,
-		file:     file,
-		catalog:  catalog.New(logger),
-		interval: 15 * time.Second,
-		timeout:  10 * time.Second,
-		logger:   logger,
-		now:      time.Now,
-		hosts:    make(map[string]*hostState, len(agents)),
+		agents:    agents,
+		file:      file,
+		catalog:   catalog.New(logger),
+		interval:  15 * time.Second,
+		timeout:   10 * time.Second,
+		arranque:  30 * time.Second,
+		reintento: 2 * time.Second,
+		logger:    logger,
+		now:       time.Now,
+		hosts:     make(map[string]*hostState, len(agents)),
 	}
 	for name := range agents {
 		p.hosts[name] = &hostState{status: HostStatus{Name: name}}
@@ -223,18 +232,44 @@ func (p *Poller) Snapshot() Snapshot {
 	return p.snap
 }
 
-// Run consulta enseguida y después cada intervalo, hasta que se cancele ctx.
+// Run consulta enseguida y después cada intervalo, hasta que se cancele
+// ctx. Al arrancar, mientras algún agent no respondió nunca, reintenta
+// antes (ver arranque).
 func (p *Poller) Run(ctx context.Context) {
+	p.mu.Lock()
+	p.desde = p.now()
+	p.mu.Unlock()
 	ticker := time.NewTicker(p.interval)
 	defer ticker.Stop()
 	for {
 		p.safePoll(ctx)
+		var pronto <-chan time.Time
+		if p.esperandoArranque() {
+			pronto = time.After(p.reintento)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+		case <-pronto:
 		}
 	}
+}
+
+// esperandoArranque dice si sigue el margen de arranque y algún agent
+// todavía no respondió nunca.
+func (p *Poller) esperandoArranque() bool {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	if p.desde.IsZero() || p.now().Sub(p.desde) >= p.arranque {
+		return false
+	}
+	for _, h := range p.hosts {
+		if h.status.LastOK.IsZero() {
+			return true
+		}
+	}
+	return false
 }
 
 // safePoll corre una vuelta con recover: un pánico en una vuelta se registra
@@ -304,6 +339,11 @@ func (p *Poller) poll(ctx context.Context) {
 		h := p.hosts[r.host]
 		wasFailing := h.status.Err != ""
 		if r.err != nil {
+			// Al arrancar, uno que todavía no respondió nunca no está
+			// caído: se le vuelve a preguntar enseguida (ver Run).
+			if h.status.LastOK.IsZero() && !p.desde.IsZero() && now.Sub(p.desde) < p.arranque {
+				continue
+			}
 			// Se avisa al cambiar de estado, no en cada vuelta.
 			if !wasFailing {
 				p.logger.Warn("agent sin respuesta", "host", r.host, "err", r.err)
