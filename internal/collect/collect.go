@@ -72,9 +72,10 @@ type Options struct {
 type Collector struct {
 	opts Options
 	log  *slog.Logger
-	// lxc: el agent corre en una LXC, que ve los sensores y los contadores
-	// de disco del host (/sys/class/hwmon y /proc/diskstats no están
-	// separados por contenedor). Se omiten: ya salen en el host.
+	// lxc: el agent corre en una LXC, que ve la carga, los sensores y los
+	// contadores de disco del host (/proc/loadavg, /sys/class/hwmon y
+	// /proc/diskstats no están separados por contenedor). Se omiten: ya
+	// salen en el host.
 	lxc bool
 
 	// Lo que solo toca la goroutine de Run, sin lock.
@@ -111,7 +112,7 @@ func New(opts Options) *Collector {
 	}
 	c := &Collector{opts: opts, log: opts.Logger, lxc: InLXC(opts.Proc, "/run/systemd/container")}
 	if c.lxc {
-		c.log.Info("corriendo en una LXC: sin temperaturas ni contadores de disco (son los del host)")
+		c.log.Info("corriendo en una LXC: sin carga, temperaturas ni contadores de disco (son los del host)")
 	}
 	c.cur.Docker = opts.Docker != nil
 	return c
@@ -322,8 +323,12 @@ func (c *Collector) hostMetrics(prev, cur *rawSample) *agent.HostMetrics {
 	el := cur.at.Sub(prev.at)
 	m := &agent.HostMetrics{CPU: procfs.CPUPercent(prev.cpu, cur.cpu)}
 
-	if s, err := c.readFile("loadavg"); err == nil {
-		m.Load[0], m.Load[1], m.Load[2], _ = procfs.ParseLoadavg(s)
+	// En una LXC, /proc/loadavg es el del host: lxcfs solo la separa con
+	// -l, que Proxmox no usa. Se omite, como las temperaturas.
+	if s, err := c.readFile("loadavg"); err == nil && !c.lxc {
+		var l [3]float64
+		l[0], l[1], l[2], _ = procfs.ParseLoadavg(s)
+		m.Load = &l
 	}
 	if f, err := c.open("meminfo"); err == nil {
 		if mem, err := procfs.ParseMeminfo(f); err == nil {

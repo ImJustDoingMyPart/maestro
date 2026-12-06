@@ -150,7 +150,7 @@ func TestSample(t *testing.T) {
 		t.Fatalf("segunda muestra: %+v", s)
 	}
 	m := s.Metrics
-	if m.CPU != 25 || m.MemTotal != 1000<<10 || m.MemUsed != 750<<10 || m.Load != [3]float64{0.5, 0.4, 0.3} {
+	if m.CPU != 25 || m.MemTotal != 1000<<10 || m.MemUsed != 750<<10 || m.Load == nil || *m.Load != [3]float64{0.5, 0.4, 0.3} {
 		t.Errorf("host: %+v", m)
 	}
 	if len(m.Net) != 1 || m.Net[0] != (agent.NetRate{Name: "enp1s0", Rx: 1000, Tx: 100}) {
@@ -161,6 +161,16 @@ func TestSample(t *testing.T) {
 	}
 	if len(s.Containers) != 1 || s.Containers[0].CPU != 50 || s.Containers[0].Mem != 60 || s.Containers[0].NetRx != 100 {
 		t.Errorf("contenedores: %+v", s.Containers)
+	}
+
+	// En una LXC, la carga y los discos son los del host: no van.
+	c.lxc = true
+	c.opts.Docker = nil // el falso tiene dos muestras
+	write(t, proc, "stat", "cpu 150 0 0 1050 0 0 0 0\n")
+	write(t, proc, "diskstats", disk(60, 120))
+	c.sample(context.Background(), t1.Add(15*time.Second))
+	if m := c.System().Metrics; m.Load != nil || len(m.Disks) != 0 || m.MemTotal == 0 {
+		t.Errorf("en una LXC: %+v", m)
 	}
 }
 

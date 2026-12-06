@@ -17,7 +17,7 @@ import (
 
 func TestSystemValues(t *testing.T) {
 	sys := agent.System{
-		Metrics: &agent.HostMetrics{CPU: 12.5, MemUsed: 100, Load: [3]float64{1, 2, 3},
+		Metrics: &agent.HostMetrics{CPU: 12.5, MemUsed: 100, Load: &[3]float64{1, 2, 3},
 			Net:   []agent.NetRate{{Name: "eth0", Rx: 10, Tx: 20}},
 			Disks: []agent.DiskRate{{Name: "sda", Read: 1, Write: 2}},
 			FS:    []agent.FSUsage{{Mount: "/mnt/archivos", Used: 500, Total: 1000}},

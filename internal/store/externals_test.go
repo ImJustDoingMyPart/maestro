@@ -59,6 +59,17 @@ func TestExternos(t *testing.T) {
 	if err := s.Hide(ctx, "service:router", now); err != nil {
 		t.Fatal(err)
 	}
+	// Su historia: un resultado de check, un cambio de estado y el aviso.
+	if err := s.AddCheckResult(ctx, CheckResult{Service: "router", Kind: "tcp", At: now, OK: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddStateEvent(ctx, StateEvent{Service: "router", At: now, To: "up"}); err != nil {
+		t.Fatal(err)
+	}
+	on := true
+	if err := s.SetAlert(ctx, "service:router", &on, now); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.DeleteExternal(ctx, "router"); err != nil {
 		t.Fatal(err)
 	}
@@ -72,5 +83,14 @@ func TestExternos(t *testing.T) {
 	}
 	if _, ok := hidden["service:router"]; ok {
 		t.Error("borrar no limpió el oculto")
+	}
+	for _, tabla := range []string{"check_results", "state_events"} {
+		var n int
+		if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM "+tabla+" WHERE service = 'router'").Scan(&n); err != nil || n != 0 {
+			t.Errorf("borrar dejó %d filas en %s (%v)", n, tabla, err)
+		}
+	}
+	if alerts, _ := s.Alerts(ctx); len(alerts) != 0 {
+		t.Errorf("borrar dejó el aviso: %v", alerts)
 	}
 }

@@ -405,13 +405,15 @@ func hostTiles(sys agent.System, m *agent.HostMetrics) []tile {
 		ts = append(ts, newTile("swap", "Swap", "swap_horiz", humanBytes(float64(m.SwapUsed)), "de "+humanBytes(float64(m.SwapTotal)), p, p >= 90))
 	}
 	// La barra de la carga es la carga de 1 minuto sobre los hilos: 100 %
-	// es tener todos ocupados.
-	load := strings.ReplaceAll(fmt.Sprintf("%.2f · %.2f · %.2f", m.Load[0], m.Load[1], m.Load[2]), ".", ",")
-	var loadPct float64
-	if sys.Host.Threads > 0 {
-		loadPct = pct(m.Load[0], float64(sys.Host.Threads))
+	// es tener todos ocupados. Una LXC no la manda (sería la del host).
+	if l := m.Load; l != nil {
+		load := strings.ReplaceAll(fmt.Sprintf("%.2f · %.2f · %.2f", l[0], l[1], l[2]), ".", ",")
+		var loadPct float64
+		if sys.Host.Threads > 0 {
+			loadPct = pct(l[0], float64(sys.Host.Threads))
+		}
+		ts = append(ts, newTile("load", "Carga", "monitor_heart", strings.Replace(fmt.Sprintf("%.2f", l[0]), ".", ",", 1), load+" en 1, 5 y 15 min", loadPct, loadPct >= 90))
 	}
-	ts = append(ts, newTile("load", "Carga", "monitor_heart", strings.Replace(fmt.Sprintf("%.2f", m.Load[0]), ".", ",", 1), load+" en 1, 5 y 15 min", loadPct, loadPct >= 90))
 	if len(m.Temps) > 0 {
 		hot := slices.MaxFunc(m.Temps, func(a, b agent.TempValue) int { return cmp.Compare(a.Celsius, b.Celsius) })
 		ts = append(ts, newTile("temp", "Temperatura", "thermostat", fmt.Sprintf("%.0f °C", hot.Celsius), "la más alta: "+hot.Chip+" · "+hot.Label, math.Min(100, math.Max(0, hot.Celsius)), hot.Celsius >= 80))

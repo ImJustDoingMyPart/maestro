@@ -341,8 +341,8 @@ func (s *server) updateExternal(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-// deleteExternal atiende POST /externals/{id}/delete. Sus resultados de
-// checks quedan en la base hasta que la compactación los borre.
+// deleteExternal atiende POST /externals/{id}/delete, que borra también
+// su historia.
 func (s *server) deleteExternal(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if err := s.prefs.DeleteExternal(r.Context(), id); err != nil {

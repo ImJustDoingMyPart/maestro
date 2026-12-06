@@ -40,7 +40,9 @@ func systemValues(host string, sys agent.System) map[string]float64 {
 	if m := sys.Metrics; m != nil {
 		v[hostKey(host, "cpu")] = m.CPU
 		v[hostKey(host, "mem")] = float64(m.MemUsed)
-		v[hostKey(host, "load1")] = m.Load[0]
+		if m.Load != nil {
+			v[hostKey(host, "load1")] = m.Load[0]
+		}
 		if m.SwapTotal > 0 {
 			v[hostKey(host, "swap")] = float64(m.SwapUsed)
 		}

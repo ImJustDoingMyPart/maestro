@@ -112,8 +112,9 @@ func setExternalPrefs(ctx context.Context, tx *sql.Tx, id, name, group string, a
 	return setCardGroups(ctx, tx, []string{key}, group, at)
 }
 
-// DeleteExternal borra uno y todo lo de su tarjeta (nombre, grupo, orden,
-// oculto). Borrar uno que no existe no es error.
+// DeleteExternal borra uno, todo lo de su tarjeta (nombre, grupo, orden,
+// oculto, aviso) y su historia (resultados de checks y cambios de estado).
+// Borrar uno que no existe no es error.
 func (s *Store) DeleteExternal(ctx context.Context, id string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		for _, q := range []string{
@@ -122,6 +123,10 @@ func (s *Store) DeleteExternal(ctx context.Context, id string) error {
 			`DELETE FROM card_groups WHERE key = 'service:' || ?`,
 			`DELETE FROM card_order WHERE key = 'service:' || ?`,
 			`DELETE FROM hidden WHERE key = 'service:' || ?`,
+			`DELETE FROM alerts WHERE key = 'service:' || ?`,
+			`DELETE FROM check_results WHERE service = ?`,
+			`DELETE FROM check_hourly WHERE service = ?`,
+			`DELETE FROM state_events WHERE service = ?`,
 		} {
 			if _, err := tx.ExecContext(ctx, q, id); err != nil {
 				return err

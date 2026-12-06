@@ -48,8 +48,9 @@ type HostInfo struct {
 
 // HostMetrics son las métricas de una muestra del host.
 type HostMetrics struct {
-	CPU       float64     `json:"cpu"` // porcentaje del total de núcleos, 0 a 100
-	Load      [3]float64  `json:"load"`
+	CPU float64 `json:"cpu"` // porcentaje del total de núcleos, 0 a 100
+	// Load es nil en una LXC: lxcfs no la separa y sería la del host.
+	Load      *[3]float64 `json:"load,omitempty"`
 	MemTotal  uint64      `json:"mem_total"` // bytes
 	MemUsed   uint64      `json:"mem_used"`  // total menos disponible
 	SwapTotal uint64      `json:"swap_total"`
