@@ -1,7 +1,7 @@
 <!--
   Pestaña Compose: los botones up/restart/pull/down con su salida en vivo y
-  el editor del compose y del .env (web/src/compose.js, con CodeMirror, que
-  se carga aparte al entrar acá). El marcado es el que espera compose.js; el
+  el editor del compose y del .env (web/src/compose.ts, con CodeMirror, que
+  se carga aparte al entrar acá). El marcado es el que espera compose.ts; el
   contenido va en textareas que el editor toma. Irse del servicio con
   cambios sin guardar pide confirmación; pasar a otra pestaña (tabURLs) no,
   porque el editor queda montado.
@@ -30,7 +30,7 @@
       return editor?.dirty() && !tabURLs.includes(path) ? "Hay cambios sin guardar en el editor. ¿Irse igual?" : "";
     });
     if (root) {
-      import("../../compose.js").then((m) => {
+      import("../../compose.ts").then((m) => {
         if (!dead) editor = new m.Compose(root);
       });
     }

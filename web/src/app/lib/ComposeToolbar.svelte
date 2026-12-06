@@ -1,6 +1,6 @@
 <!--
   Barra de herramientas de la pestaña Compose: qué archivo se edita y las
-  acciones del stack. web/src/compose.js escucha los botones (data-action) y
+  acciones del stack. web/src/compose.ts escucha los botones (data-action) y
   el selector (data-value).
 -->
 <script>

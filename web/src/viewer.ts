@@ -39,7 +39,7 @@ interface Row extends HTMLDivElement {
 export interface ViewerOptions {
   autoconnect?: boolean;
   fit?: boolean;
-  onEnd?: (data: RunEnd | null) => [string, string] | undefined;
+  onEnd?: (data: RunEnd | null) => [string, string] | null;
 }
 
 const CAP = 10000; // líneas que se guardan
