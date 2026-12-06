@@ -11,7 +11,36 @@
 // Una línea larga se lee entera tocándola.
 
 import { LogBuffer } from "./buffer.ts";
-import { detectLevel, stripAnsi, INFO, WARN, ERROR } from "./level.ts";
+import { detectLevel, stripAnsi, INFO, WARN, ERROR, type Level } from "./level.ts";
+import type { LogEvent, RunEnd, StateEvent } from "./app/lib/api.gen.ts";
+
+// Entry es una fila de la línea de tiempo: una línea de log, un aviso de
+// Maestro o un cambio de estado.
+export interface Entry {
+  seq?: number; // la pone el buffer
+  ts: Date | null;
+  time: string; // la hora ya formateada
+  stream: string;
+  c: string; // contenedor (réplica); "" si hay una sola
+  text: string;
+  lower: string | null; // en minúsculas, se calcula al buscar por primera vez
+  level: Level;
+  notice?: boolean;
+  state?: string;
+}
+
+// Row es una fila del DOM, reusada entre dibujos: recuerda qué línea y qué
+// búsqueda tiene dibujadas.
+interface Row extends HTMLDivElement {
+  line: Entry | null;
+  query?: string;
+}
+
+export interface ViewerOptions {
+  autoconnect?: boolean;
+  fit?: boolean;
+  onEnd?: (data: RunEnd | null) => [string, string] | undefined;
+}
 
 const CAP = 10000; // líneas que se guardan
 // En pausa (el usuario subió a leer) el buffer puede crecer hasta acá antes
@@ -23,7 +52,7 @@ const MAX_PENDING = CAP; // si la pestaña está oculta, lo que espera dibujarse
 
 // Con prefijo: "error" a secas es una clase de color de Beer CSS.
 const LEVEL_CLASS = ["", "lvl-warn", "lvl-error"];
-const MIN_LEVEL = { all: INFO, warn: WARN, error: ERROR };
+const MIN_LEVEL: Record<string, Level> = { all: INFO, warn: WARN, error: ERROR };
 
 const timeFmt = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit",
@@ -37,7 +66,7 @@ const fullFmt = new Intl.DateTimeFormat(undefined, {
   hour12: false,
 });
 
-function el(tag, cls, text) {
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (text !== undefined) e.textContent = text;
@@ -47,10 +76,10 @@ function el(tag, cls, text) {
 // fillHeight es el alto para que el elemento llegue hasta abajo de la
 // pantalla, dejando lugar para below y para la barra de navegación del
 // celular si se ve.
-export function fillHeight(elem, below = 0, min = 240) {
+export function fillHeight(elem: Element, below = 0, min = 240): number {
   const top = elem.getBoundingClientRect().top + window.scrollY;
   const nav = document.querySelector("nav.bottom");
-  const navH = nav && nav.offsetParent !== null ? nav.getBoundingClientRect().height : 0;
+  const navH = nav && (nav as HTMLElement).offsetParent !== null ? nav.getBoundingClientRect().height : 0;
   return Math.max(min, window.innerHeight - top - navH - below - 16);
 }
 
@@ -61,18 +90,44 @@ export function fillHeight(elem, below = 0, min = 240) {
 //   onEnd(data): qué hacer con el evento "end" en vez de lo de los logs; el
 //        EventSource ya está cerrado. Devuelve [punto, texto] del estado.
 export class Viewer {
-  constructor(root, opts = {}) {
+  declare root: HTMLElement;
+  declare opts: ViewerOptions & { autoconnect: boolean; fit: boolean };
+  declare streamURL: string;
+  declare replicas: string[];
+  declare scroll: HTMLElement;
+  declare spacer: HTMLElement;
+  declare win: HTMLElement;
+  declare bottomBtn: HTMLElement;
+  declare statusEl: HTMLElement;
+  declare dialog: HTMLDialogElement;
+  declare ac: AbortController;
+  declare buf: LogBuffer<Entry>;
+  declare pending: Entry[];
+  declare follow: boolean;
+  declare unseen: number;
+  declare query: string;
+  declare minLevel: Level;
+  declare container: string;
+  declare rows: Row[];
+  declare frame: number;
+  declare top: number;
+  declare lineH: number;
+  declare es: EventSource | undefined;
+  declare ended: boolean;
+  declare destroyed: boolean;
+
+  constructor(root: HTMLElement, opts: ViewerOptions = {}) {
     this.root = root;
     this.opts = { autoconnect: true, fit: true, ...opts };
-    this.streamURL = root.dataset.stream;
+    this.streamURL = root.dataset.stream!;
     this.replicas = root.dataset.replicas ? root.dataset.replicas.split(" ") : [];
-    this.scroll = root.querySelector(".log-scroll");
-    this.spacer = root.querySelector(".log-spacer");
-    this.win = root.querySelector(".log-window");
-    this.bottomBtn = root.querySelector(".log-bottom");
-    this.statusEl = root.querySelector(".log-status");
+    this.scroll = root.querySelector<HTMLElement>(".log-scroll")!;
+    this.spacer = root.querySelector<HTMLElement>(".log-spacer")!;
+    this.win = root.querySelector<HTMLElement>(".log-window")!;
+    this.bottomBtn = root.querySelector<HTMLElement>(".log-bottom")!;
+    this.statusEl = root.querySelector<HTMLElement>(".log-status")!;
     // El diálogo de una línea: el del visor o, si no trae, el de la página.
-    this.dialog = root.querySelector(".log-detail") || document.querySelector(".log-detail");
+    this.dialog = (root.querySelector<HTMLDialogElement>(".log-detail") || document.querySelector<HTMLDialogElement>(".log-detail"))!;
     // Todo lo que se escucha afuera del visor se suelta en destroy().
     this.ac = new AbortController();
 
@@ -104,7 +159,7 @@ export class Viewer {
   }
 
   // open conecta el visor a otro stream, desde cero.
-  open(url) {
+  open(url: string): void {
     this.streamURL = url;
     this.lineH = this.measureLine(); // si estaba oculto, medía 0
     this.fitHeight();
@@ -114,7 +169,7 @@ export class Viewer {
   // setVisible avisa que su pestaña se mostró u ocultó. Mientras está oculto
   // sigue recibiendo líneas y no dibuja; un elemento oculto pierde el
   // scroll, así que al volver se repone.
-  setVisible(on) {
+  setVisible(on: boolean): void {
     if (!on) return;
     this.lineH = this.measureLine();
     this.fitHeight();
@@ -124,7 +179,7 @@ export class Viewer {
 
   // measureLine mide una fila de prueba: el alto sale del CSS (fuente y
   // line-height), no de una constante que se desfase.
-  measureLine() {
+  measureLine(): number {
     const probe = el("div", "log-line", "M");
     this.win.append(probe);
     const h = probe.getBoundingClientRect().height || 20;
@@ -147,7 +202,7 @@ export class Viewer {
     });
 
     let debounce = 0;
-    const search = this.root.querySelector(".log-search input");
+    const search = this.root.querySelector<HTMLInputElement>(".log-search input")!;
     search.addEventListener("input", () => {
       clearTimeout(debounce);
       debounce = setTimeout(() => {
@@ -157,10 +212,10 @@ export class Viewer {
     });
 
     // El selector marca cuál está activo; acá solo se filtra.
-    this.root.querySelector(".log-levels").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-value]");
+    this.root.querySelector(".log-levels")!.addEventListener("click", (e) => {
+      const b = (e.target as Element).closest<HTMLElement>("[data-value]");
       if (!b) return;
-      this.minLevel = MIN_LEVEL[b.dataset.value] ?? INFO;
+      this.minLevel = MIN_LEVEL[b.dataset.value!] ?? INFO;
       this.applyFilter();
     });
 
@@ -168,19 +223,19 @@ export class Viewer {
 
     // Tocar una línea la muestra entera, con la hora completa.
     this.win.addEventListener("click", (e) => {
-      const row = e.target.closest(".log-line");
-      if (row && row.line && !window.getSelection().toString()) this.showDetail(row.line);
+      const row = (e.target as Element).closest(".log-line") as Row | null;
+      if (row && row.line && !window.getSelection()!.toString()) this.showDetail(row.line);
     });
-    this.dialog.querySelector("[data-close]").addEventListener("click", () => this.dialog.close());
+    this.dialog.querySelector("[data-close]")!.addEventListener("click", () => this.dialog.close());
     this.dialog.addEventListener("click", (e) => {
       if (e.target === this.dialog) this.dialog.close(); // clic en el fondo
     });
-    this.dialog.querySelector("[data-copy]").addEventListener("click", async (e) => {
-      const btn = e.currentTarget;
+    this.dialog.querySelector("[data-copy]")!.addEventListener("click", async (e) => {
+      const btn = e.currentTarget as HTMLElement;
       try {
-        await navigator.clipboard.writeText(this.dialog.querySelector(".log-detail-text").textContent);
-        btn.querySelector("i").textContent = "check";
-        setTimeout(() => { btn.querySelector("i").textContent = "content_copy"; }, 1500);
+        await navigator.clipboard.writeText(this.dialog.querySelector(".log-detail-text")!.textContent!);
+        btn.querySelector("i")!.textContent = "check";
+        setTimeout(() => { btn.querySelector("i")!.textContent = "content_copy"; }, 1500);
       } catch {
         // Sin HTTPS no hay portapapeles: queda seleccionar a mano.
       }
@@ -197,7 +252,7 @@ export class Viewer {
     }, { signal });
   }
 
-  addReplicaSelect() {
+  addReplicaSelect(): void {
     const field = el("div", "field small suffix round border no-margin log-replicas");
     const select = el("select");
     select.setAttribute("aria-label", "Réplica");
@@ -218,12 +273,12 @@ export class Viewer {
 
   // fitHeight hace que el visor llene la pantalla hasta abajo, descontando
   // la barra de navegación del celular si se ve.
-  fitHeight() {
+  fitHeight(): void {
     if (!this.opts.fit) return;
     this.scroll.style.height = fillHeight(this.scroll) + "px";
   }
 
-  connect() {
+  connect(): void {
     if (this.es) this.es.close();
     this.buf.clear();
     this.pending = [];
@@ -239,26 +294,26 @@ export class Viewer {
     this.setStatus("unknown", "Conectando…");
 
     es.onopen = () => this.setStatus("up", "En vivo");
-    es.onmessage = (e) => this.enqueue(JSON.parse(e.data));
-    es.addEventListener("notice", (e) => this.enqueueNotice(JSON.parse(e.data), WARN));
-    es.addEventListener("state", (e) => this.enqueueState(JSON.parse(e.data)));
+    es.onmessage = (e: MessageEvent<string>) => this.enqueue(JSON.parse(e.data));
+    es.addEventListener("notice", (e: MessageEvent<string>) => this.enqueueNotice(JSON.parse(e.data), WARN));
+    es.addEventListener("state", (e: MessageEvent<string>) => this.enqueueState(JSON.parse(e.data)));
     // El contenedor se detuvo pero la conexión sigue: llegan los cambios de
     // estado y, si arranca de nuevo, "started" y las líneas nuevas.
-    es.addEventListener("stopped", (e) => {
+    es.addEventListener("stopped", (e: MessageEvent<string>) => {
       this.enqueueNotice(JSON.parse(e.data), INFO);
       this.setStatus("down", "Detenido");
     });
-    es.addEventListener("started", (e) => {
+    es.addEventListener("started", (e: MessageEvent<string>) => {
       this.enqueueNotice(JSON.parse(e.data), INFO);
       this.setStatus("up", "En vivo");
     });
-    es.addEventListener("end", (e) => {
+    es.addEventListener("end", (e: MessageEvent<string>) => {
       // Sin cerrar, el navegador reconectaría solo a los 3 s.
       es.close();
       this.ended = true;
       const data = JSON.parse(e.data);
       if (this.opts.onEnd) {
-        const [dot, text] = this.opts.onEnd(data);
+        const [dot, text] = this.opts.onEnd(data)!;
         this.enqueueNotice(data.text, data.ok ? INFO : ERROR);
         this.setStatus(dot, text);
         return;
@@ -282,14 +337,14 @@ export class Viewer {
 
   // setStatus actualiza el chip de estado; con onClick, el chip ofrece
   // reintentar.
-  setStatus(dot, text, onClick) {
+  setStatus(dot: string, text: string, onClick?: () => void): void {
     const s = this.statusEl;
     s.replaceChildren(el("span", "dot " + dot), el("span", "", onClick ? text + " · reintentar" : text));
     s.onclick = onClick || null;
     s.classList.toggle("clickable", !!onClick);
   }
 
-  enqueue(ev) {
+  enqueue(ev: LogEvent): void {
     const text = stripAnsi(ev.line);
     const ts = ev.ts && !ev.ts.startsWith("0001-") ? new Date(ev.ts) : null;
     this.pending.push({
@@ -306,7 +361,7 @@ export class Viewer {
     this.schedule();
   }
 
-  enqueueNotice(text, level) {
+  enqueueNotice(text: string, level: Level): void {
     const ts = new Date();
     this.pending.push({ ts, time: timeFmt.format(ts), stream: "maestro", c: "", text, lower: null, level, notice: true });
     this.schedule();
@@ -315,7 +370,7 @@ export class Viewer {
   // enqueueState agrega un cambio de estado del servicio. Pasa el filtro de
   // nivel como los avisos (es parte de la línea de tiempo, no del log), y
   // su nivel es el del estado: caído es error, degradado es aviso.
-  enqueueState(ev) {
+  enqueueState(ev: StateEvent): void {
     const ts = new Date(ev.ts);
     const level = ev.state === "down" ? ERROR : ev.state === "degraded" ? WARN : INFO;
     const text = ev.reason ? `${ev.label}: ${ev.reason}` : ev.label;
@@ -324,11 +379,11 @@ export class Viewer {
   }
 
   // schedule junta todo lo que llega en un cuadro y dibuja una sola vez.
-  schedule() {
+  schedule(): void {
     if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.flush(); });
   }
 
-  flush() {
+  flush(): void {
     this.buf.cap = this.follow ? CAP : PAUSED_CAP;
     if (this.pending.length) {
       const before = this.buf.size;
@@ -348,33 +403,33 @@ export class Viewer {
     this.render();
   }
 
-  matches(l) {
+  matches(l: Entry): boolean {
     if (l.level < this.minLevel && !l.notice) return false;
     if (!this.query) return true;
     if (l.lower === null) l.lower = (l.c + " " + l.text).toLowerCase();
     return l.lower.includes(this.query);
   }
 
-  applyFilter() {
+  applyFilter(): void {
     const on = this.query || this.minLevel > INFO;
-    this.buf.setFilter(on ? (l) => this.matches(l) : null);
+    this.buf.setFilter(on ? (l: Entry) => this.matches(l) : null);
     this.follow = true;
     this.unseen = 0;
     this.render();
   }
 
-  atBottom() {
+  atBottom(): boolean {
     const s = this.scroll;
     return s.scrollTop + s.clientHeight >= s.scrollHeight - this.lineH;
   }
 
-  toBottom() {
+  toBottom(): void {
     this.follow = true;
     this.unseen = 0;
     this.render();
   }
 
-  render() {
+  render(): void {
     if (!this.scroll.clientHeight) return; // oculto: se dibuja al volver
     const n = this.buf.size;
     this.spacer.style.height = n * this.lineH + "px";
@@ -385,7 +440,7 @@ export class Viewer {
     this.win.style.transform = `translateY(${first * this.lineH}px)`;
 
     while (this.rows.length < count) {
-      const row = el("div", "log-line");
+      const row = el("div", "log-line") as Row;
       this.rows.push(row);
       this.win.append(row);
     }
@@ -406,7 +461,7 @@ export class Viewer {
     }
 
     this.bottomBtn.hidden = this.follow;
-    const label = this.bottomBtn.querySelector("span");
+    const label = this.bottomBtn.querySelector("span")!;
     label.textContent = this.unseen ? `${this.unseen > 999 ? "999+" : this.unseen} nuevas` : "Ir al final";
 
     if (n === 0) {
@@ -416,12 +471,12 @@ export class Viewer {
     }
   }
 
-  fillRow(row, l) {
+  fillRow(row: Row, l: Entry): void {
     row.className =
       "log-line" +
       (l.state ? " state state-" + l.state : l.notice ? " notice" : "") +
       (l.level ? " " + LEVEL_CLASS[l.level] : "");
-    const parts = [el("span", "log-time", l.time)];
+    const parts: HTMLElement[] = [el("span", "log-time", l.time)];
     if (l.state) parts.push(el("span", "dot " + l.state));
     if (l.c) parts.push(el("span", "log-container", l.c));
     parts.push(this.highlight(l.text));
@@ -431,7 +486,7 @@ export class Viewer {
   // highlight marca las apariciones de la búsqueda con <mark>. Todo va como
   // texto (textContent), nunca como HTML: una línea de log no puede meter
   // marcado en la página.
-  highlight(text) {
+  highlight(text: string): HTMLSpanElement {
     const span = el("span", "log-text");
     if (!this.query) {
       span.textContent = text;
@@ -448,18 +503,18 @@ export class Viewer {
     return span;
   }
 
-  showDetail(l) {
+  showDetail(l: Entry): void {
     const meta = [l.ts ? fullFmt.format(l.ts) : "sin hora", l.stream];
     if (l.c) meta.push(l.c);
-    this.dialog.querySelector(".log-detail-meta").textContent = meta.join(" · ");
-    this.dialog.querySelector(".log-detail-text").textContent = pretty(l.text);
+    this.dialog.querySelector(".log-detail-meta")!.textContent = meta.join(" · ");
+    this.dialog.querySelector(".log-detail-text")!.textContent = pretty(l.text);
     this.dialog.showModal();
   }
 }
 
 // pretty indenta una línea que es un objeto JSON (caddy, pino, slog en
 // JSON); cualquier otra cosa queda igual.
-function pretty(text) {
+function pretty(text: string): string {
   const t = text.trim();
   if (!t.startsWith("{")) return text;
   try {

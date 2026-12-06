@@ -1,6 +1,6 @@
 <!--
   Barra de herramientas de un visor de logs: buscar, nivel y estado de la
-  conexión. La lee web/src/viewer.js por sus clases; live es solo para el
+  conexión. La lee web/src/viewer.ts por sus clases; live es solo para el
   muestrario, donde no hay un visor que escriba el estado.
 -->
 <script>

@@ -1,12 +1,12 @@
 <!--
-  Visor de logs (web/src/viewer.js): el de la pestaña Actividad. Se conecta
+  Visor de logs (web/src/viewer.ts): el de la pestaña Actividad. Se conecta
   a stream (Server-Sent Events) al montarse y cierra la conexión al irse.
   replicas son los nombres de los contenedores, si hay más de uno. active
   es false mientras su pestaña está oculta.
 -->
 <script>
   import { onMount } from "svelte";
-  import { Viewer } from "../../viewer.js";
+  import { Viewer } from "../../viewer.ts";
   import LogPane from "./LogPane.svelte";
 
   let { stream, replicas = [], active = true } = $props();

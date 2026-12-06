@@ -7,16 +7,18 @@ import (
 	"testing"
 )
 
-// TestTipos corre svelte-check sobre src/ con tsconfig.json y falla con
-// cada error o aviso que encuentre. Como TestBundleAlDia, se saltea sin
-// Node o sin los paquetes de npm, y lee los mismos archivos que
-// svelte-check para que la caché de go test no esconda un error nuevo.
+// TestTipos corre svelte-check sobre la interfaz (tsconfig.json) y tsc
+// sobre lo que corre en Node, vite.config.ts y los tests (tsconfig.node.json,
+// con los tipos de Node, que el código del navegador no ve), y falla con
+// cada error o aviso que encuentren. Como TestBundleAlDia, se saltea sin
+// Node o sin los paquetes de npm, y lee los mismos archivos que ellos para
+// que la caché de go test no esconda un error nuevo.
 func TestTipos(t *testing.T) {
 	if testing.Short() {
 		t.Skip("corre svelte-check")
 	}
 	readSources(t)
-	for _, f := range []string{"package-lock.json", "tsconfig.json", "vite.config.ts"} {
+	for _, f := range []string{"package-lock.json", "tsconfig.json", "tsconfig.node.json", "vite.config.ts"} {
 		if _, err := os.ReadFile(f); err != nil {
 			t.Fatal(err)
 		}
@@ -45,5 +47,18 @@ func TestTipos(t *testing.T) {
 	}
 	if err != nil && len(problems) == 0 {
 		t.Fatalf("svelte-check: %v\n%s", err, out)
+	}
+
+	// tsc escribe cada error como "archivo(línea,columna): error TS…".
+	out, err = exec.Command("node", "node_modules/typescript/bin/tsc", "-p", "tsconfig.node.json", "--pretty", "false").CombinedOutput()
+	if err != nil {
+		for l := range strings.Lines(string(out)) {
+			if strings.Contains(l, ": error TS") {
+				t.Error(strings.TrimSpace(l))
+			}
+		}
+		if !strings.Contains(string(out), ": error TS") {
+			t.Fatalf("tsc: %v\n%s", err, out)
+		}
 	}
 }

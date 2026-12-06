@@ -1,5 +1,5 @@
 <!--
-  El cuerpo de un visor de logs (web/src/viewer.js, que lo maneja por sus
+  El cuerpo de un visor de logs (web/src/viewer.ts, que lo maneja por sus
   clases): barra, superficie con scroll virtual, botón de ir al final y
   diálogo de una línea. Lo usan la pestaña Actividad y la salida de las
   acciones de Compose.

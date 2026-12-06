@@ -19,7 +19,7 @@ import { setDiagnostics, lintGutter } from "@codemirror/lint";
 import { yaml } from "@codemirror/lang-yaml";
 import { tags as t } from "@lezer/highlight";
 
-import { Viewer, fillHeight } from "./viewer.js";
+import { Viewer, fillHeight } from "./viewer.ts";
 import { dotenv } from "./dotenv.ts";
 import { issuesFor, tabsToSpaces } from "./issues.ts";
 
