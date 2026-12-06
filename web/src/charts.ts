@@ -78,12 +78,12 @@ function rgb(color: string): [number, number, number] {
 }
 const hex = (c: [number, number, number]) => "#" + c.map((x) => x.toString(16).padStart(2, "0")).join("");
 
-// Paleta del gráfico: los roles serie-1 a serie-4 de app.css, la letra
-// apagada y el borde; de la quinta serie en adelante se repiten los grises
-// con línea punteada (dash).
+// Paleta del gráfico: los ocho tonos serie-1 a serie-8 de app.css, en su
+// orden, la letra apagada y el borde. Un gráfico con más de ocho series
+// repite los tonos con línea punteada (dashFor), así ninguna serie toma un
+// color generado.
 interface Palette {
   series: string[];
-  dash: (number[] | undefined)[];
   axis: string;
   grid: string;
   dot: string;
@@ -94,10 +94,8 @@ function palette(): Palette {
   // Las series pasan a hex porque alpha arma su relleno; ejes, grilla y
   // punto van tal cual (el borde tiene transparencia).
   const v = (name: string) => root.getPropertyValue(name).trim();
-  const grises = [1, 2, 3, 4].map((i) => hex(rgb(v("--serie-" + i))));
   return {
-    series: [...grises, ...grises],
-    dash: [undefined, undefined, undefined, undefined, [6, 4], [6, 4], [6, 4], [6, 4]],
+    series: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => hex(rgb(v("--serie-" + i)))),
     axis: v("--muted-foreground"),
     grid: v("--border"),
     dot: v("--card"),
@@ -235,7 +233,8 @@ function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
 
   const pal = palette();
   const colors = spec.map((_, i) => pal.series[i % pal.series.length]);
-  const legendValues = buildLegend(el, spec, colors, spec.map((_, i) => pal.dash[i % pal.series.length]));
+  const dashFor = (i: number) => (i >= pal.series.length ? [6, 4] : undefined);
+  const legendValues = buildLegend(el, spec, colors, spec.map((_, i) => dashFor(i)));
   const showLatest = () => {
     raw.forEach((col, i) => (legendValues[i].textContent = fmt(lastValue(col))));
     if (now) now.textContent = "";
@@ -275,7 +274,7 @@ function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
         label: s.label,
         stroke: colors[i],
         width: 2,
-        dash: pal.dash[i % pal.series.length],
+        dash: dashFor(i),
         // Una sola serie: área con degradé. Apiladas: relleno plano suave.
         fill: stacked
           ? alpha(colors[i], 0.18)

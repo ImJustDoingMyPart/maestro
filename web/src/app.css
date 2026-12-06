@@ -108,10 +108,18 @@
 	--mal: oklch(0.637 0.237 25.331);
 	--quieto: oklch(0.705 0.015 286.067);
 	--velo: oklch(0 0 0 / 10%);
-	--serie-1: var(--foreground);
-	--serie-2: oklch(0.55 0 0);
-	--serie-3: oklch(0.68 0 0);
-	--serie-4: oklch(0.8 0 0);
+	/* Series de los gráficos: ocho tonos en un orden fijo (la serie 1 es
+	   siempre la misma), validados para daltonismo contra el fondo con
+	   validate_palette.js de la guía de visualización. El oscuro tiene sus
+	   propios pasos, no una inversión. */
+	--serie-1: #257de0; /* azul */
+	--serie-2: #f47230; /* naranja */
+	--serie-3: #00b894; /* aguamarina */
+	--serie-4: #f2a600; /* amarillo */
+	--serie-5: #ee7fac; /* magenta */
+	--serie-6: #008a17; /* verde */
+	--serie-7: #6a4ce2; /* violeta */
+	--serie-8: #ec4647; /* rojo */
 	color-scheme: light;
 	/* Duraciones y curva para lo que se anima desde JS (lib/motion.ts y
 	   el arrastre de lib/sortable.ts). */
@@ -134,9 +142,14 @@
 	--input: oklch(1 0 0 / 26%);
 	--ring: oklch(0.556 0 0);
 	--velo: oklch(0 0 0 / 50%);
-	--serie-2: oklch(0.7 0 0);
-	--serie-3: oklch(0.55 0 0);
-	--serie-4: oklch(0.42 0 0);
+	--serie-1: #338ced;
+	--serie-2: #e76624;
+	--serie-3: #00a888;
+	--serie-4: #d28e05;
+	--serie-5: #e24d8b;
+	--serie-6: #0aac23;
+	--serie-7: #9887ef;
+	--serie-8: #eb6263;
 	color-scheme: dark;
 }
 @media (max-width: 47.99rem) {
@@ -190,6 +203,10 @@
 	--color-serie-2: var(--serie-2);
 	--color-serie-3: var(--serie-3);
 	--color-serie-4: var(--serie-4);
+	--color-serie-5: var(--serie-5);
+	--color-serie-6: var(--serie-6);
+	--color-serie-7: var(--serie-7);
+	--color-serie-8: var(--serie-8);
 
 	--font-interfaz: "JetBrains Mono", ui-monospace, monospace;
 	--font-prosa: "Inter Variable", system-ui, sans-serif;

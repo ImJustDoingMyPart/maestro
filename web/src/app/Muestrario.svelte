@@ -80,6 +80,10 @@
     ["serie-2", "bg-serie-2"],
     ["serie-3", "bg-serie-3"],
     ["serie-4", "bg-serie-4"],
+    ["serie-5", "bg-serie-5"],
+    ["serie-6", "bg-serie-6"],
+    ["serie-7", "bg-serie-7"],
+    ["serie-8", "bg-serie-8"],
   ];
   let rango = $state("24h");
   let avisar = $state(true);
