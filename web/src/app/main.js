@@ -3,7 +3,7 @@
 // con uPlot) son chunks aparte que se cargan al entrar a ellas.
 import { mount } from "svelte";
 import App from "./App.svelte";
-import "./lib/logos.js";
+import "./lib/logos.ts";
 // El CSS de uPlot va con la entrada: un chunk que se carga aparte no trae
 // su CSS solo.
 import "uplot/dist/uPlot.min.css";
