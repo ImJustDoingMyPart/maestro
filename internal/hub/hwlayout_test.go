@@ -37,7 +37,7 @@ func TestModoEdicionDeHardware(t *testing.T) {
 	if code := post("/hardware/order", url.Values{"host": {"vm"}, "item": {"tile:ram", "tile:cpu"}}); code != http.StatusNoContent {
 		t.Fatalf("orden = %d", code)
 	}
-	for _, it := range []string{"tile:cpu", "chart:temp", "section:storage"} {
+	for _, it := range []string{"tile:cpu", "chart:temp-cpu", "section:storage"} {
 		if code := post("/hardware/hidden", url.Values{"host": {"vm"}, "item": {it}, "hidden": {"1"}}); code != http.StatusNoContent {
 			t.Fatalf("ocultar %s = %d", it, code)
 		}
@@ -46,7 +46,7 @@ func TestModoEdicionDeHardware(t *testing.T) {
 	if strings.Index(b, `"id":"tile:ram"`) > strings.Index(b, `"id":"tile:cpu"`) {
 		t.Error("no tomó el orden")
 	}
-	for _, want := range []string{`"id":"tile:cpu","hidden":true`, `"id":"chart:temp","hidden":true`} {
+	for _, want := range []string{`"id":"tile:cpu","hidden":true`, `"id":"chart:temp-cpu","hidden":true`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("falta %q", want)
 		}

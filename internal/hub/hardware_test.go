@@ -1,6 +1,10 @@
 package hub
 
 import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/ImJustDoingMyPart/maestro/internal/agent"
@@ -47,5 +51,43 @@ func TestTopStacksJuntaPorStack(t *testing.T) {
 	}
 	if rows, more := topStacks("vm", many, nil); len(rows) != maxContainerRows || more != 3 {
 		t.Errorf("filas = %d, más = %d", len(rows), more)
+	}
+}
+
+// TestTempCharts: un gráfico por grupo de sensores, con las líneas por
+// nombre (Core 2 antes que Core 10) y sin el chip cuando es uno solo; con
+// más sensores que colores, van los más calientes.
+func TestTempCharts(t *testing.T) {
+	temps := []agent.TempValue{
+		{Chip: "coretemp", Label: "Core 10", Celsius: 50},
+		{Chip: "coretemp", Label: "Core 2", Celsius: 40},
+		{Chip: "nvme", Label: "Composite", Celsius: 35},
+		{Chip: "gigabyte_wmi", Label: "temp1", Celsius: 30},
+		{Chip: "pch_cometlake", Label: "temp1", Celsius: 45},
+	}
+	for i := range 9 {
+		temps = append(temps, agent.TempValue{Chip: "amdgpu", Label: fmt.Sprintf("s%d", i), Celsius: float64(60 + i)})
+	}
+	cs := tempCharts("pve", temps)
+	var got []string
+	for _, c := range cs {
+		var lines []chartLine
+		if err := json.Unmarshal([]byte(c.Series), &lines); err != nil {
+			t.Fatal(err)
+		}
+		var ls []string
+		for _, l := range lines {
+			ls = append(ls, l.Label)
+		}
+		got = append(got, strings.TrimPrefix(c.ID, "chart:")+" "+c.Title+": "+strings.Join(ls, ", "))
+	}
+	want := []string{
+		"temp-cpu Temperaturas · Procesador: Core 2, Core 10",
+		"temp-gpu Temperaturas · Placa de video (las 8 más altas de 9): s1, s2, s3, s4, s5, s6, s7, s8",
+		"temp-disk Temperaturas · Discos: Composite",
+		"temp-board Temperaturas · Placa madre: gigabyte_wmi · temp1, pch_cometlake · temp1",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("gráficos:\n%s\nquería:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

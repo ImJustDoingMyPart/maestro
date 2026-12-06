@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -444,21 +445,66 @@ func hostCharts(host string, m *agent.HostMetrics) []chartSpec {
 	if len(disk) > 0 {
 		charts = append(charts, newChart("Discos", "rate", disk...).withID("disk"))
 	}
-	// Un gráfico tiene como mucho maxLines líneas, una por color de la
-	// paleta: de las temperaturas van las más altas.
-	hot := slices.Clone(m.Temps)
-	slices.SortStableFunc(hot, func(a, b agent.TempValue) int { return cmp.Compare(b.Celsius, a.Celsius) })
-	title := "Temperaturas"
-	if len(hot) > maxLines {
-		hot = hot[:maxLines]
-		title = fmt.Sprintf("Temperaturas (las %d más altas de %d)", maxLines, len(m.Temps))
+	return append(charts, tempCharts(host, m.Temps)...)
+}
+
+// tempGroups son los grupos de sensores de temperatura, cada uno con su
+// gráfico, en este orden. Un chip que no está en ninguno va a la placa.
+var tempGroups = []struct {
+	id, title string
+	chips     []string
+}{
+	{"temp-cpu", "Procesador", []string{"coretemp", "k10temp", "zenpower", "cpu_thermal", "cpu-thermal"}},
+	{"temp-gpu", "Placa de video", []string{"amdgpu", "nouveau", "radeon", "i915", "xe"}},
+	{"temp-mem", "Memoria", []string{"spd5118", "jc42"}},
+	{"temp-disk", "Discos", []string{"nvme", "drivetemp"}},
+	{"temp-board", "Placa madre", nil},
+}
+
+// tempCharts arma un gráfico de temperaturas por grupo de sensores
+// (procesador, placa de video, memoria, discos, placa madre). Cada uno
+// tiene como mucho maxLines líneas, una por color de la paleta: si hay
+// más, van las más calientes. Las líneas van por nombre y no por
+// temperatura, así cada sensor conserva su color.
+func tempCharts(host string, temps []agent.TempValue) []chartSpec {
+	group := func(chip string) int {
+		for i, g := range tempGroups {
+			if slices.Contains(g.chips, chip) {
+				return i
+			}
+		}
+		return len(tempGroups) - 1
 	}
-	var temps []chartLine
-	for _, t := range hot {
-		temps = append(temps, chartLine{hostKey(host, "temp/"+t.Chip+"/"+t.Label), t.Chip + " · " + t.Label})
+	byGroup := make([][]agent.TempValue, len(tempGroups))
+	for _, t := range temps {
+		g := group(t.Chip)
+		byGroup[g] = append(byGroup[g], t)
 	}
-	if len(temps) > 0 {
-		charts = append(charts, newChart(title, "temp", temps...).withID("temp"))
+	var charts []chartSpec
+	for i, ts := range byGroup {
+		if len(ts) == 0 {
+			continue
+		}
+		title := "Temperaturas · " + tempGroups[i].title
+		if len(ts) > maxLines {
+			hot := slices.Clone(ts)
+			slices.SortStableFunc(hot, func(a, b agent.TempValue) int { return cmp.Compare(b.Celsius, a.Celsius) })
+			title += fmt.Sprintf(" (las %d más altas de %d)", maxLines, len(ts))
+			ts = hot[:maxLines]
+		}
+		slices.SortStableFunc(ts, func(a, b agent.TempValue) int {
+			return cmp.Or(cmp.Compare(a.Chip, b.Chip), natural(a.Label, b.Label))
+		})
+		oneChip := !slices.ContainsFunc(ts, func(t agent.TempValue) bool { return t.Chip != ts[0].Chip })
+		var lines []chartLine
+		for _, t := range ts {
+			label := t.Chip + " · " + t.Label
+			if oneChip {
+				label = t.Label
+			}
+			lines = append(lines, chartLine{hostKey(host, "temp/"+t.Chip+"/"+t.Label), label})
+		}
+		charts = append(charts, newChart(title, "temp", lines...).withID(tempGroups[i].id))
 	}
 	return charts
 }
@@ -633,4 +679,39 @@ func serviceCharts(svc catalog.Service) []chartSpec {
 		newChart("Red", "rate", net...),
 		newChart("Disco", "rate", disk...),
 	}
+}
+
+// natural compara dos nombres con los números por su valor: "Core 2" va
+// antes que "Core 10".
+func natural(a, b string) int {
+	for a != "" && b != "" {
+		na, ra := leadingNumber(a)
+		nb, rb := leadingNumber(b)
+		if na >= 0 && nb >= 0 {
+			if c := cmp.Compare(na, nb); c != 0 {
+				return c
+			}
+			a, b = ra, rb
+			continue
+		}
+		if c := cmp.Compare(a[0], b[0]); c != 0 {
+			return c
+		}
+		a, b = a[1:], b[1:]
+	}
+	return cmp.Compare(len(a), len(b))
+}
+
+// leadingNumber da el número con que empieza s y el resto; -1 si no
+// empieza con un dígito.
+func leadingNumber(s string) (int, string) {
+	i := 0
+	for i < len(s) && i < 9 && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	if i == 0 {
+		return -1, s
+	}
+	n, _ := strconv.Atoi(s[:i])
+	return n, s[i:]
 }
