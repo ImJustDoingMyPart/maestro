@@ -185,7 +185,7 @@ function buildLegend(el: ChartEl, spec: ChartLine[], colors: string[]): HTMLSpan
 function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
   const fmt = FORMAT[el.dataset.unit!] || FORMAT.plain;
   const stacked = "stack" in el.dataset;
-  const hasData = data.t!.length > 0 && data.series!.some((s) => s.avg!.some((v) => v != null));
+  const hasData = data.t.length > 0 && data.series.some((s) => s.avg.some((v) => v != null));
   el.dataset.state = hasData ? "ok" : "empty";
   const msg = el.querySelector(".chart-msg");
   if (msg) msg.textContent = hasData ? "" : "Sin datos en este rango todavía.";
@@ -202,12 +202,12 @@ function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
     return;
   }
 
-  const raw = data.series!.map((s) => s.avg!);
+  const raw = data.series.map((s) => s.avg);
   let values = raw;
   if (stacked) {
     // Apilado: cada serie es la suma de ella y las anteriores. La leyenda
     // muestra el valor propio, sin sumar.
-    const acc: number[] = new Array(data.t!.length).fill(0);
+    const acc: number[] = new Array(data.t.length).fill(0);
     values = raw.map((col) =>
       col.map((v, i) => {
         if (v == null) return null;
@@ -226,7 +226,7 @@ function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
   };
   showLatest();
 
-  const span = data.t![data.t!.length - 1] - data.t![0];
+  const span = data.t[data.t.length - 1] - data.t[0];
   const fmtTime = timeFormatter(span);
   const single = spec.length === 1;
   const axisCommon = {
@@ -280,12 +280,12 @@ function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
           const idx = u.cursor.idx;
           if (idx == null) return showLatest();
           raw.forEach((col, i) => (legendValues[i].textContent = fmt(col[idx])));
-          if (now) now.textContent = cursorTime.format(new Date(data.t![idx] * 1000));
+          if (now) now.textContent = cursorTime.format(new Date(data.t[idx] * 1000));
         },
       ],
     },
   };
-  el._plot = new uPlot(opts, [data.t!, ...values] as uPlot.AlignedData, box);
+  el._plot = new uPlot(opts, [data.t, ...values] as uPlot.AlignedData, box);
 }
 
 // Los gráficos montados (mountChart) y quién escucha el rango.

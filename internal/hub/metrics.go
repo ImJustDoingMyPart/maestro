@@ -163,14 +163,14 @@ var metricRanges = map[string]struct {
 type metricsData struct {
 	Range  string         `json:"range"`
 	Res    int            `json:"res"`
-	T      []int64        `json:"t"`
-	Series []metricSeries `json:"series"`
+	T      []int64        `json:"t" ts:"nonnull"`      // alignMetrics nunca lo deja en nil
+	Series []metricSeries `json:"series" ts:"nonnull"` // ni esta
 }
 
 type metricSeries struct {
 	Key string     `json:"key"`
-	Avg []*float64 `json:"avg"`
-	Max []*float64 `json:"max"`
+	Avg []*float64 `json:"avg" ts:"nonnull"` // hechas con make
+	Max []*float64 `json:"max" ts:"nonnull"`
 }
 
 // alignMetrics arma la respuesta con los puntos de cada serie, en el orden

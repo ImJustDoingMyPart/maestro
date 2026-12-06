@@ -7,6 +7,10 @@ package hub
 // sin exportar que se caen. Un slice o un mapa nil sale como null, así que
 // se tipan T[] | null.
 //
+// Un campo con el tag ts:"nonnull" se tipa sin el null: es la promesa de
+// que el hub nunca lo manda vacío como nil (lo arma con make o le pone un
+// valor), y vale escribirla en el struct, al lado del código que la cumple.
+//
 // TestTSGen compara lo generado con web/src/app/lib/api.gen.ts y falla si
 // quedó viejo; con -update lo reescribe:
 //
@@ -224,6 +228,13 @@ func (g *tsGen) fields(t reflect.Type) []tsField {
 				tf.opt = "?"
 			}
 			tf.ts = g.typ(f.Type)
+			if f.Tag.Get("ts") == "nonnull" {
+				nn, ok := strings.CutSuffix(tf.ts, " | null")
+				if !ok {
+					g.fail("%s.%s: ts:\"nonnull\" en un campo que no puede ser null", t, f.Name)
+				}
+				tf.ts = nn
+			}
 			if strings.Contains(","+opts+",", ",string,") {
 				tf.ts = "string"
 			}
@@ -325,5 +336,24 @@ func TestTSGenEmbebidos(t *testing.T) {
 	b, _ := json.Marshal(outer{inner: inner{A: 1, B: 2, C: 3}, other: &other{C: 4}, A: "x"})
 	if string(b) != `{"b":2,"A":"x"}` {
 		t.Errorf("encoding/json cambió sus reglas: %s", b)
+	}
+}
+
+// TestTSGenNonNull: el tag saca el null de un slice y es un error en un
+// campo que nunca es null.
+func TestTSGenNonNull(t *testing.T) {
+	type ok struct {
+		L []int `ts:"nonnull"`
+	}
+	type mal struct {
+		N int `ts:"nonnull"`
+	}
+	g := newTSGen()
+	if f := g.fields(reflect.TypeFor[ok]()); f[0].ts != "number[]" {
+		t.Errorf("L = %s, quiero number[]", f[0].ts)
+	}
+	g.fields(reflect.TypeFor[mal]())
+	if len(g.err) != 1 {
+		t.Errorf("errores = %v, quiero uno por N", g.err)
 	}
 }

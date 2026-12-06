@@ -381,15 +381,15 @@ export interface MemberRow {
 
 export interface MetricSeries {
   key: string;
-  avg: (number | null)[] | null;
-  max: (number | null)[] | null;
+  avg: (number | null)[];
+  max: (number | null)[];
 }
 
 export interface MetricsData {
   range: string;
   res: number;
-  t: number[] | null;
-  series: MetricSeries[] | null;
+  t: number[];
+  series: MetricSeries[];
 }
 
 export interface Muestra {
