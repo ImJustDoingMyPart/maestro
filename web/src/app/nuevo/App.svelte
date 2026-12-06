@@ -7,11 +7,19 @@
   import type { Component } from "svelte";
   import Muestrario from "./Muestrario.svelte";
   import Portada from "./Portada.svelte";
+  import Ocultos from "./Ocultos.svelte";
+  import Exportar from "./Exportar.svelte";
+  import Descubiertos from "./Descubiertos.svelte";
+  import Externo from "./Externo.svelte";
 
   const demo = document.getElementById("app")?.hasAttribute("data-demo") ?? false;
   const rutas: { re: RegExp; pagina: Component<{ demo?: boolean }> }[] = [
     { re: /^\/nuevo\/?$/, pagina: Portada },
     { re: /^\/nuevo\/muestrario$/, pagina: Muestrario },
+    { re: /^\/nuevo\/ocultos$/, pagina: Ocultos },
+    { re: /^\/nuevo\/exportar$/, pagina: Exportar },
+    { re: /^\/nuevo\/descubiertos$/, pagina: Descubiertos },
+    { re: /^\/nuevo\/externos\/[^/]+$/, pagina: Externo },
   ];
   const ruta = rutas.find((r) => r.re.test(location.pathname));
 </script>

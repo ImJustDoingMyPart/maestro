@@ -92,11 +92,6 @@
   const nombresDeGrupo = $derived(grupos.filter((g) => !g.otros).map((g) => g.name));
   const conProblemas = (c: ApiCard) => c.state === "down" || c.state === "degraded";
   const problemas = $derived(todas.filter(conProblemas).length);
-  const hosts = $derived.by(() => {
-    const caidos = new Set((data?.hostProblems ?? []).map((h) => h.name));
-    const nombres = [...new Set(todas.map((c) => c.host).filter(Boolean)), ...caidos];
-    return [...new Set(nombres)].sort().map((name) => ({ name, estado: caidos.has(name) ? "down" : "up" }));
-  });
 
   // ---------- Filtros y orden ----------
   type Columna = "" | "nombre" | "estado" | "cpu" | "ram";
@@ -351,9 +346,7 @@
   titulo="Servicios"
   sub={data?.updated ? "Actualizado " + time(data.updated) : ""}
   {acciones}
-  descubiertos={data?.foundPending ?? 0}
-  ocultos={data?.hiddenCount ?? 0}
-  {hosts}
+  portada={data}
   {demo}
 >
   {#if errorCarga}
@@ -374,7 +367,7 @@
       </div>
     {/each}
     {#if data.foundFailing}
-      <a href="/discovered" class="ring-mal hover:bg-muted flex items-center gap-3 rounded-caja p-3 ring-1">
+      <a href="/nuevo/descubiertos" class="ring-mal hover:bg-muted flex items-center gap-3 rounded-caja p-3 ring-1">
         <TriangleAlert class="text-mal size-4 shrink-0" />
         <div class="flex flex-1 flex-col">
           <span>{data.foundFailing === 1 ? "Una unidad descubierta falla" : data.foundFailing + " unidades descubiertas fallan"}</span>
@@ -387,7 +380,7 @@
     {#if editando}
       <div class="flex flex-wrap items-center gap-2">
         <Button size="sm" onclick={() => abrir({ kind: "grupo-nuevo" })}><Plus />Nuevo grupo</Button>
-        <Button size="sm" variant="outline" href="/externals/new"><Plus />Servicio externo</Button>
+        <Button size="sm" variant="outline" href="/nuevo/externos/nuevo"><Plus />Servicio externo</Button>
         <p class="nota text-muted-foreground text-chico">
           {celu.si ? 'Para cambiar de grupo, "Mover a grupo" en el menú de cada servicio.' : "Arrastrá las filas y los grupos por su manija."}
         </p>

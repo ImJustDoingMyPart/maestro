@@ -255,8 +255,10 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	private.HandleFunc("GET /data/metrics", s.metricsHandler)
 	private.HandleFunc("GET /hidden", s.hiddenPage)
 	private.HandleFunc("GET /muestrario", s.muestrarioPage)
-	private.HandleFunc("GET /nuevo/muestrario", s.nuevoPage("Muestrario"))
+	// La interfaz nueva dibuja todas sus pantallas desde el mismo shell, y
+	// cada una pide sus datos a la URL de la interfaz de hoy.
 	private.HandleFunc("GET /nuevo", s.nuevoPage("Servicios"))
+	private.HandleFunc("GET /nuevo/", s.nuevoPage("Maestro"))
 	private.HandleFunc("POST /hidden", s.hide)
 	private.HandleFunc("POST /hidden/show", s.unhide)
 	private.HandleFunc("POST /names", s.rename)

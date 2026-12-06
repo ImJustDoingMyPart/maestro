@@ -79,7 +79,7 @@
     <DropdownMenu.Item disabled={x.nameLocked} title={x.nameLocked ? archivo : undefined} onSelect={() => act({ kind: "rename", key: x.key, name: x.name })}><Pencil />Cambiar nombre</DropdownMenu.Item>
     {#if !miembro}
       <DropdownMenu.Item disabled={card.groupLocked} title={card.groupLocked ? archivo : undefined} onSelect={() => act({ kind: "move", key: card.key, group: card.group })}><FolderInput />Mover a grupo</DropdownMenu.Item>
-      {#if card.editHref}<DropdownMenu.Item onSelect={() => (location.href = card.editHref)}><Settings2 />Editar</DropdownMenu.Item>{/if}
+      {#if card.editHref}<DropdownMenu.Item onSelect={() => (location.href = card.editHref.replace(/^\/externals\//, "/nuevo/externos/"))}><Settings2 />Editar</DropdownMenu.Item>{/if}
       {#if card.separated}
         <DropdownMenu.Item disabled={card.separateLocked} title={card.separateLocked ? archivo : undefined} onSelect={() => act({ kind: "separate", key: card.key, separate: "0" })}><Undo2 />Volver al stack</DropdownMenu.Item>
       {/if}

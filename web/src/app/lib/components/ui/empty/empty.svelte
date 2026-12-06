@@ -14,7 +14,7 @@
 	bind:this={ref}
 	data-slot="empty"
 	class={cn(
-		"gap-4 rounded-caja border-dashed p-10 flex w-full min-w-0 flex-1 flex-col items-center justify-center text-center text-balance",
+		"gap-4 rounded-caja border-dashed p-10 flex w-full min-w-0 flex-col items-center justify-center text-center text-balance",
 		className
 	)}
 	{...restProps}

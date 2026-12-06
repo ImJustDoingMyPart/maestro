@@ -25,6 +25,8 @@
   import { Button } from "$lib/components/ui/button/index.ts";
   import Estado from "$lib/components/Estado.svelte";
   import Hoja from "$lib/components/Hoja.svelte";
+  import { getPortada } from "$lib/api.ts";
+  import type { ApiPortada } from "$lib/api.gen.ts";
   import { cn } from "$lib/utils.ts";
 
   let {
@@ -32,9 +34,7 @@
     activo = "Servicios",
     sub = "",
     acciones,
-    descubiertos = 0,
-    ocultos = 0,
-    hosts = [],
+    portada,
     demo = false,
     children,
   }: {
@@ -42,12 +42,30 @@
     activo?: string;
     sub?: string; // segunda línea del título ("Actualizado 18:42:07")
     acciones?: Snippet;
-    descubiertos?: number;
-    ocultos?: number;
-    hosts?: HostMarco[];
+    // portada son los datos de /api/portada, si la página ya los tiene (la
+    // portada); si no, el marco los pide una vez para los contadores y los
+    // hosts.
+    portada?: ApiPortada | null;
     demo?: boolean;
     children: Snippet;
   } = $props();
+
+  let propia = $state<ApiPortada | null>(null);
+  $effect(() => {
+    if (portada === undefined) getPortada().then((p) => (propia = p), () => {});
+  });
+  const datos = $derived(portada ?? propia);
+  const descubiertos = $derived(datos?.foundPending ?? 0);
+  const ocultos = $derived(datos?.hiddenCount ?? 0);
+  // Los hosts son los de los servicios más los que no responden.
+  const hosts: HostMarco[] = $derived.by(() => {
+    const caidos = new Set((datos?.hostProblems ?? []).map((h) => h.name));
+    const nombres = new Set([...(datos?.groups ?? []).flatMap((g) => g.cards.map((c) => c.host)).filter(Boolean), ...caidos]);
+    return [...nombres].sort().map((name) => ({ name, estado: caidos.has(name) ? "down" : "up" }));
+  });
+  $effect(() => {
+    document.title = titulo + " · Maestro";
+  });
 
   interface Destino {
     t: string;
@@ -58,12 +76,12 @@
   const secciones: Destino[] = $derived([
     { t: "Servicios", i: Server, u: "/nuevo" },
     { t: "Hardware", i: Cpu, u: "/hardware" },
-    { t: "Descubiertos", i: Radar, u: "/discovered", n: descubiertos },
-    { t: "Ocultos", i: EyeOff, u: "/hidden", n: ocultos },
+    { t: "Descubiertos", i: Radar, u: "/nuevo/descubiertos", n: descubiertos },
+    { t: "Ocultos", i: EyeOff, u: "/nuevo/ocultos", n: ocultos },
   ]);
   const utilidades: Destino[] = [
     { t: "Muestrario", i: LayoutGrid, u: "/nuevo/muestrario" },
-    { t: "Exportar maestro.yaml", i: Download, u: "/export" },
+    { t: "Exportar maestro.yaml", i: Download, u: "/nuevo/exportar" },
   ];
   let mas = $state(false);
 </script>
