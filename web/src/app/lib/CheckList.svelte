@@ -1,7 +1,7 @@
 <!-- Los checks de un servicio, con su historial de las últimas 24 horas. -->
 <script>
-  import { stateLabel } from "./states.js";
-  import { dateTime, time } from "./format.js";
+  import { stateLabel } from "./states.ts";
+  import { dateTime, time } from "./format.ts";
 
   let { checks } = $props();
   const barTitle = (b) => dateTime(b.From) + " a " + time(b.To).slice(0, 5) + ": " + b.Summary;

@@ -9,7 +9,7 @@
   import PageHead from "./PageHead.svelte";
   import StatePill from "./StatePill.svelte";
   import ReportButton from "./ReportButton.svelte";
-  import { stateLabel } from "./states.js";
+  import { stateLabel } from "./states.ts";
 
   let { svc, tab, back = "/", ontab = null, children } = $props();
 

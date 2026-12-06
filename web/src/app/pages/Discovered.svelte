@@ -9,7 +9,7 @@
   import { post } from "../lib/api.js";
   import SvcIcon from "../lib/SvcIcon.svelte";
   import StatePill from "../lib/StatePill.svelte";
-  import { stateLabel } from "../lib/states.js";
+  import { stateLabel } from "../lib/states.ts";
 
   let { data, demo } = $props();
   const app = getContext("app");

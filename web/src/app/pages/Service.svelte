@@ -14,8 +14,8 @@
   import Chart from "../lib/Chart.svelte";
   import Ranges from "../lib/Ranges.svelte";
   import { getPage } from "../lib/api.js";
-  import { stateLabel } from "../lib/states.js";
-  import { dateTime } from "../lib/format.js";
+  import { stateLabel } from "../lib/states.ts";
+  import { dateTime } from "../lib/format.ts";
 
   let { data } = $props();
 

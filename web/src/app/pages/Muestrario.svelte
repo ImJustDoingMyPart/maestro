@@ -20,8 +20,8 @@
   import Segmented from "../lib/Segmented.svelte";
   import LogToolbar from "../lib/LogToolbar.svelte";
   import ComposeToolbar from "../lib/ComposeToolbar.svelte";
-  import { stateLabel } from "../lib/states.js";
-  import { time } from "../lib/format.js";
+  import { stateLabel } from "../lib/states.ts";
+  import { time } from "../lib/format.ts";
 
   let { data } = $props();
   const m = $derived(data?.Muestra);

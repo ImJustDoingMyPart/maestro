@@ -4,7 +4,7 @@
   el título más marcado y un punto.
 -->
 <script>
-  import { dateTime } from "./format.js";
+  import { dateTime } from "./format.ts";
 
   let { items, onpick } = $props();
 </script>
