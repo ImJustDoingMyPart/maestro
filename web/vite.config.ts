@@ -1,9 +1,10 @@
 // Arma la interfaz (src/app) para el binario y la sirve en vivo para
 // desarrollar.
 //
-// npm run build deja en static/gen/app/ main.js, main.css y los chunks que
-// se cargan aparte (el editor de Compose con CodeMirror y los gráficos con
-// uPlot, que se importan con import()). Esa carpeta se commitea y embed la
+// npm run build deja en static/gen/app/ main.js, nuevo.js, nuevo.css,
+// uPlot.css (el CSS de los gráficos, que comparten las dos entradas) y los
+// chunks que se cargan aparte (el editor de Compose con CodeMirror y los
+// gráficos con uPlot, que se importan con import()). Esa carpeta se commitea y embed la
 // mete en el binario: go build no necesita Node.
 //
 // npm run dev levanta Vite en el puerto 5173, que reemplaza en vivo el
@@ -80,8 +81,9 @@ export default defineConfig({
       output: {
         entryFileNames: "[name].js",
         chunkFileNames: "chunk-[hash].js",
-        // El CSS de cada entrada sale con su nombre (main.css, nuevo.css),
-        // que es el que piden las plantillas; las fuentes, con el suyo.
+        // El CSS sale con su nombre (nuevo.css, y uPlot.css, que comparten
+        // las dos entradas), que es el que piden las plantillas; las
+        // fuentes, con el suyo.
         assetFileNames: "[name][extname]",
       },
     },

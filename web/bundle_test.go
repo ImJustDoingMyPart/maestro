@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"testing"
 )
@@ -79,5 +80,27 @@ func readSources(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Lo que las plantillas piden de static/ tiene que existir: un cambio en
+// cómo Vite reparte el CSS (un archivo que pasa a llamarse distinto) deja
+// la página sin estilos sin que nada más falle.
+func TestPlantillasPidenLoQueHay(t *testing.T) {
+	pedido := regexp.MustCompile(`(?:href|src)="/static/([^"]+)"`)
+	plantillas, err := filepath.Glob("templates/*.html")
+	if err != nil || len(plantillas) == 0 {
+		t.Fatalf("sin plantillas: %v", err)
+	}
+	for _, p := range plantillas {
+		src, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range pedido.FindAllStringSubmatch(string(src), -1) {
+			if _, err := os.Stat(filepath.Join("static", m[1])); err != nil {
+				t.Errorf("%s pide /static/%s, que no existe", p, m[1])
+			}
+		}
 	}
 }

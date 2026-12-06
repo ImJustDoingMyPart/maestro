@@ -3,7 +3,7 @@
 // La interfaz es una aplicación de Svelte (src/app/, más los módulos de
 // src/ que usa: el visor de logs, el editor de Compose, los gráficos). La
 // arma Vite (vite.config.ts) con los paquetes de package-lock.json, y sale
-// a static/gen/app/: main.js, main.css y los chunks que se cargan aparte.
+// a static/gen/app/: main.js, nuevo.js, nuevo.css, uPlot.css y los chunks que se cargan aparte.
 // La salida se commitea, así un go build alcanza y Node solo hace falta
 // para go generate; después de tocar src/ o package.json hay que correr
 // go generate ./web.
