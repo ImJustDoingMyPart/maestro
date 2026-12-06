@@ -9,6 +9,7 @@
 package redact
 
 import (
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -58,6 +59,51 @@ func SecretName(name string) bool {
 	}
 	return false
 }
+
+// RandomValue dice si un valor parece generado al azar (un token, una
+// clave) aunque su nombre no lo delate (MAESTRO_PUSH_RESTIC=0c3f…): de 20
+// caracteres o más, solo letras, dígitos y _+=-, con letras y dígitos
+// mezclados, sin palabras de cinco letras o más entre los separadores, y
+// más de 3,3 bits de entropía por carácter. Un UUID no cuenta
+// (los logs y la configuración están llenos de IDs que no son secretos), ni
+// algo con / o . (rutas, dominios, versiones).
+func RandomValue(v string) bool {
+	if len(v) < 20 || len(v) > 512 || uuidRe.MatchString(v) {
+		return false
+	}
+	var letter, digit bool
+	count := map[rune]int{}
+	for _, c := range v {
+		switch {
+		case c >= '0' && c <= '9':
+			digit = true
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z':
+			letter = true
+		case c == '_' || c == '+' || c == '=' || c == '-':
+		default:
+			return false
+		}
+		count[c]++
+	}
+	if !letter || !digit {
+		return false
+	}
+	// Una palabra entre separadores (release-2024-candidate) es un nombre,
+	// no un token.
+	for _, seg := range strings.FieldsFunc(v, func(c rune) bool { return c == '-' || c == '_' }) {
+		if len(seg) >= 5 && strings.IndexFunc(seg, func(c rune) bool { return !unicode.IsLetter(c) }) < 0 {
+			return false
+		}
+	}
+	var h float64
+	for _, n := range count {
+		p := float64(n) / float64(len(v))
+		h -= p * math.Log2(p)
+	}
+	return h > 3.3
+}
+
+var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // words parte un nombre en palabras en minúsculas: por separadores y por el
 // paso de minúscula a mayúscula ("apiKey" → api, key).
@@ -127,7 +173,7 @@ func (r *Redactor) Env(content string) string {
 			continue
 		}
 		prefix, name, eq, value := m[1], m[2], m[3], m[4]
-		if !SecretName(name) {
+		if !SecretName(name) && !RandomValue(unquote(stripComment(strings.TrimSpace(value)))) {
 			lines[i] = r.Text(lines[i])
 			continue
 		}
@@ -210,7 +256,7 @@ func (r *Redactor) Compose(content string) string {
 			}
 			blockIndent = -1
 		}
-		if m := composeList.FindStringSubmatch(line); m != nil && SecretName(m[3]) {
+		if m := composeList.FindStringSubmatch(line); m != nil && (SecretName(m[3]) || RandomValue(unquote(strings.TrimSpace(m[4])))) {
 			q, value := m[2], strings.TrimSpace(m[4])
 			if q != "" {
 				value = strings.TrimSuffix(value, q)
@@ -219,7 +265,7 @@ func (r *Redactor) Compose(content string) string {
 				lines[i] = m[1] + q + m[3] + "=" + Mark + q
 				continue
 			}
-		} else if m := composeMap.FindStringSubmatch(line); m != nil && m[6] != "" && SecretName(m[3]) {
+		} else if m := composeMap.FindStringSubmatch(line); m != nil && m[6] != "" && (SecretName(m[3]) || RandomValue(unquote(strings.TrimSpace(stripComment(m[7]))))) {
 			value := strings.TrimSpace(stripComment(m[7]))
 			switch {
 			case strings.HasPrefix(value, "|") || strings.HasPrefix(value, ">"):

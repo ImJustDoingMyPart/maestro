@@ -243,3 +243,46 @@ func TestComposeNoLeak(t *testing.T) {
 		t.Errorf("se escapó el secreto:\n%s", out)
 	}
 }
+
+// TestRandomValue: un valor que parece generado al azar se tapa aunque el
+// nombre no lo delate (pasó con MAESTRO_PUSH_RESTIC, el token del push de
+// Restic, en el informe del 2026-12-06); lo que no parece al azar, no.
+func TestRandomValue(t *testing.T) {
+	for _, v := range []string{
+		"0c3f9a1be27d4c58a9e06b7f12d4e8a3",           // hex de 32
+		"Zq7_kP2-xR9mW4vN8sT1yB6cL3hJ5dF0",           // estilo base64url
+		"ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9", // token de GitHub
+	} {
+		if !RandomValue(v) {
+			t.Errorf("%q tenía que parecer al azar", v)
+		}
+	}
+	for _, v := range []string{
+		"America/Argentina/Buenos_Aires",
+		"enthropic.duckdns.org",
+		"da8e2c4f-1b3a-4c5d-9e6f-7a8b9c0d1e2f", // UUID
+		"unless-stopped",
+		"release-2024-11-candidate",
+		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+		"v2.3.1",
+		"postgres",
+	} {
+		if RandomValue(v) {
+			t.Errorf("%q no tenía que parecer al azar", v)
+		}
+	}
+
+	var r Redactor
+	env := r.Env("MAESTRO_PUSH_RESTIC=0c3f9a1be27d4c58a9e06b7f12d4e8a3\nTZ=America/Argentina/Buenos_Aires")
+	if strings.Contains(env, "0c3f9a") || !strings.Contains(env, "MAESTRO_PUSH_RESTIC="+Mark) || !strings.Contains(env, "Buenos_Aires") {
+		t.Errorf("env = %q", env)
+	}
+	// Aprendido en el .env, se tapa también donde aparezca después.
+	if got := r.Text("push a /push/0c3f9a1be27d4c58a9e06b7f12d4e8a3"); strings.Contains(got, "0c3f9a") {
+		t.Errorf("texto = %q", got)
+	}
+	compose := r.Compose("    environment:\n      - WEBHOOK_ID=Zq7_kP2-xR9mW4vN8sT1yB6cL3hJ5dF0\n      HOOK: Zq7_kP2-xR9mW4vN8sT1yB6cL3hJ5dF0\n    image: valkey/valkey:9@sha256:77aa9a1be27d4c58a9e06b7f12d4e8a3")
+	if strings.Contains(compose, "Zq7_") || !strings.Contains(compose, "@sha256:77aa") {
+		t.Errorf("compose = %q", compose)
+	}
+}
