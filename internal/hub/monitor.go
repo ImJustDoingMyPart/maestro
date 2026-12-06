@@ -476,6 +476,11 @@ func (m *Monitor) History(ctx context.Context, id string, since time.Time) ([]st
 	return results, events, err
 }
 
+// RecentEvents da los cambios de estado de todos los servicios desde since.
+func (m *Monitor) RecentEvents(ctx context.Context, since time.Time) ([]store.StateEvent, error) {
+	return m.store.StateEventsSince(ctx, since)
+}
+
 // maxEvents es cuántos cambios de estado se muestran como mucho.
 const maxEvents = 500
 

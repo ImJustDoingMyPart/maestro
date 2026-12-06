@@ -145,6 +145,19 @@ func (s *Store) LastStateEvents(ctx context.Context) ([]StateEvent, error) {
 	return scanEvents(rows)
 }
 
+// StateEventsSince da los eventos de todos los servicios desde since, del
+// más viejo al más nuevo (las horas de la portada). Son cambios de estado,
+// no resultados: pocos por día aun con muchos servicios.
+func (s *Store) StateEventsSince(ctx context.Context, since time.Time) ([]StateEvent, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, service, at, from_state, to_state, reason FROM state_events
+		WHERE at >= ? ORDER BY at, id`, ms(since))
+	if err != nil {
+		return nil, err
+	}
+	return scanEvents(rows)
+}
+
 // StateEvents da los eventos de un servicio desde since, del más viejo al
 // más nuevo, como mucho los últimos limit.
 func (s *Store) StateEvents(ctx context.Context, service string, since time.Time, limit int) ([]StateEvent, error) {

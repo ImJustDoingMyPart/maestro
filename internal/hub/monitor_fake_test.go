@@ -48,6 +48,16 @@ func (f *fakeMonitor) Push(token string, down bool, msg string) bool {
 func (f *fakeMonitor) History(ctx context.Context, id string, since time.Time) ([]store.CheckResult, []store.StateEvent, error) {
 	return f.results, f.events, nil
 }
+func (f *fakeMonitor) RecentEvents(ctx context.Context, since time.Time) ([]store.StateEvent, error) {
+	var out []store.StateEvent
+	for _, e := range f.events {
+		if !e.At.Before(since) {
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeMonitor) Subscribe(id string) (<-chan store.StateEvent, func()) {
 	if f.live == nil {
 		return nil, func() {}

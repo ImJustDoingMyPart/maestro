@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ImJustDoingMyPart/maestro/internal/catalog"
 	"github.com/ImJustDoingMyPart/maestro/internal/icons"
 )
 
@@ -88,6 +89,19 @@ type serviceCard struct {
 	// AlertLocked: lo fija maestro.yaml (en un stack, para todos).
 	Alert       bool
 	AlertLocked bool
+	// Host es el host del servicio o del stack; vacío si no tiene (un
+	// externo).
+	Host string
+	// CPU (porcentaje de un núcleo, como docker stats) y Mem (bytes) son la
+	// suma de sus contenedores en la última muestra; nil si ninguno se
+	// midió. Hours es una barra por cada una de las últimas 24 horas
+	// (usoPortada).
+	CPU, Mem *float64
+	Hours    []float64
+	// ids son los servicios de la tarjeta (uno, o los del stack) y
+	// containers, sus contenedores.
+	ids        []string
+	containers []catalog.Container
 }
 
 type group struct {

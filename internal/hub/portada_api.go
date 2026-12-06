@@ -77,6 +77,10 @@ type apiCard struct {
 	Alert          bool        `json:"alert"`
 	AlertLocked    bool        `json:"alertLocked"`
 	UpHref         string      `json:"upHref,omitempty"`
+	Host           string      `json:"host"`
+	CPU            *float64    `json:"cpu"` // porcentaje de un núcleo; null sin medición
+	Mem            *float64    `json:"mem"` // bytes; null sin medición
+	Hours          []float64   `json:"hours" ts:"nonnull"`
 }
 
 type apiMember struct {
@@ -128,7 +132,10 @@ func cardJSON(c serviceCard) apiCard {
 		NameLocked: c.NameLocked, GroupLocked: c.GroupLocked, Separated: c.Separated,
 		SeparateLocked: c.SeparateLocked, EditHref: c.EditHref, Found: c.Found,
 		HiddenLocked: c.HiddenLocked, Alert: c.Alert, AlertLocked: c.AlertLocked,
-		UpHref: c.UpHref,
+		UpHref: c.UpHref, Host: c.Host, CPU: c.CPU, Mem: c.Mem, Hours: c.Hours,
+	}
+	if ac.Hours == nil {
+		ac.Hours = []float64{}
 	}
 	if c.Logo != nil {
 		ac.Logo = &apiLogo{Src: c.Logo.Src, SrcDark: c.Logo.SrcDark, Mono: c.Logo.Mono}

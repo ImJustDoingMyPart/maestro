@@ -187,6 +187,13 @@ func TestStateEvents(t *testing.T) {
 	if len(evs) != 1 || evs[0].To != "up" || evs[0].From != "down" {
 		t.Errorf("StateEvents con límite 1 tiene que dar el último: %+v", evs)
 	}
+	all, err := s.StateEventsSince(ctx, t0.Add(time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 2 || all[0].To != "down" || all[1].To != "up" {
+		t.Errorf("StateEventsSince desde t0+1s: %+v", all)
+	}
 }
 
 func TestHidden(t *testing.T) {

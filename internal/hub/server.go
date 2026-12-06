@@ -149,6 +149,7 @@ type monitorView interface {
 	Status(id string) status.Status
 	Checks(id string) []CheckView
 	History(ctx context.Context, id string, since time.Time) ([]store.CheckResult, []store.StateEvent, error)
+	RecentEvents(ctx context.Context, since time.Time) ([]store.StateEvent, error)
 	Subscribe(id string) (<-chan store.StateEvent, func())
 	Push(token string, down bool, msg string) bool
 }
@@ -338,6 +339,12 @@ func (s *server) servicesData(ctx context.Context) pageData {
 	data.Groups, data.HiddenCount = buildGroups(applyNames(withShown(snap, p.Shown), p.Names), s.mon.Status, p)
 	decorateGroups(s.icons, data.Groups, s.chosenIcons(ctx))
 	data.Summary = summarize(data.Groups)
+	now := time.Now()
+	events, err := s.mon.RecentEvents(ctx, now.Add(-horasPortada*time.Hour))
+	if err != nil {
+		s.logger.Error("leer los cambios de estado", "err", err)
+	}
+	usoPortada(data.Groups, snap.Systems, events, s.mon.Status, now)
 	data.FoundPending = pending(snap.Discovered, p.Shown)
 	data.FoundFailing = failingHidden(snap.Discovered, p.Shown)
 

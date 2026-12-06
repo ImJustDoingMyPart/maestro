@@ -280,6 +280,9 @@ func singleCard(svc catalog.Service, st status.Status) serviceCard {
 		AlertLocked:    svc.AlertFromFile,
 		icon:           serviceHint(svc),
 		IconLocked:     svc.IconFromFile,
+		Host:           svc.Host,
+		ids:            []string{svc.ID},
+		containers:     contenedores(svc),
 	}
 	if len(svc.Containers) > 0 {
 		c.MetricsHref = metricsPath(svc.ID)
@@ -341,6 +344,8 @@ func stackCard(host, project string, members []catalog.Service, statusOf func(st
 		Key:         stackKey(host, project),
 		StackHref:   stackPath(host, project),
 		State:       StateUp,
+		Host:        host,
+		containers:  contenedores(members...),
 		icon:        iconHint{hints: []string{project}},
 	}
 	c.Group, c.GroupLocked = stackGroup(project, members)
@@ -372,6 +377,7 @@ func stackCard(host, project string, members []catalog.Service, statusOf func(st
 	for _, m := range members {
 		c.Alert = c.Alert || m.Alert
 		c.AlertLocked = c.AlertLocked && m.AlertFromFile
+		c.ids = append(c.ids, m.ID)
 		st := statusOf(m.ID)
 		c.Members = append(c.Members, memberRow{
 			Href: servicePath(m.ID), Name: m.Name, Key: serviceKey(m.ID), NameLocked: m.NameFromFile,

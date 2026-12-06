@@ -16,6 +16,7 @@ import (
 
 	"github.com/ImJustDoingMyPart/maestro/internal/httpserver"
 	"github.com/ImJustDoingMyPart/maestro/internal/icons"
+	"github.com/ImJustDoingMyPart/maestro/internal/status"
 	"github.com/ImJustDoingMyPart/maestro/web"
 )
 
@@ -85,7 +86,38 @@ func demoLive(now time.Time) []group {
 	} else if len(c.Members) == 0 {
 		c.State, c.Reason = StateUp, ""
 	}
+	for _, c := range all {
+		demoUso(c)
+	}
 	return groups
+}
+
+// demoUso inventa el host, el uso y las horas de una tarjeta del demo, a
+// partir de su nombre para que no cambien entre vueltas: arriba las 24
+// horas salvo la última, que es el estado de ahora.
+func demoUso(c *serviceCard) {
+	c.Host = "debian-vm"
+	switch c.Name {
+	case "Router":
+		c.Host = ""
+	case "AdGuard Home":
+		c.Host = "adguard"
+	}
+	c.Hours = make([]float64, horasPortada)
+	for i := range c.Hours {
+		c.Hours[i] = horaArriba
+	}
+	c.Hours[horasPortada-1] = valorHora(status.State(c.State))
+	if c.Host == "" || c.State == StateDown || c.State == StateUnknown {
+		return
+	}
+	h := 0
+	for _, r := range c.Name {
+		h = h*31 + int(r)
+	}
+	h = max(h, -h)
+	cpu, mem := float64(h%250)/10, float64((h%2000+40)<<20)
+	c.CPU, c.Mem = &cpu, &mem
 }
 
 // demoFound son descubiertos inventados para mirar la bandeja.

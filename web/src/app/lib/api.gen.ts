@@ -62,6 +62,10 @@ export interface ApiCard {
   alert: boolean;
   alertLocked: boolean;
   upHref?: string;
+  host: string;
+  cpu: number | null;
+  mem: number | null;
+  hours: number[];
 }
 
 export interface ApiGroup {
@@ -470,6 +474,10 @@ export interface ServiceCard {
   HiddenLocked: boolean;
   Alert: boolean;
   AlertLocked: boolean;
+  Host: string;
+  CPU: number | null;
+  Mem: number | null;
+  Hours: number[] | null;
 }
 
 export interface ServiceDetail {
