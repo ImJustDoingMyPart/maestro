@@ -3,15 +3,15 @@
 // node --test web/src/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { issuesFor, tabsToSpaces, pathSpot } from "./issues.ts";
+import { issuesFor, tabsToSpaces, pathSpot, type Line, type Spot } from "./issues.ts";
 
 const P = "/home/x/docker/demo/compose.yml";
-// lines arma los renglones como los usa issues.js (texto y posición).
-const lines = (t) => {
+// lines arma los renglones como los usa issues.ts (texto y posición).
+const lines = (t: string): Line[] => {
   let from = 0;
   return t.split("\n").map((text) => { const l = { text, from, to: from + text.length }; from += text.length + 1; return l; });
 };
-const at = (text, i) => text.slice(i.from, i.to);
+const at = (text: string, i: Partial<Spot>) => text.slice(i.from, i.to);
 
 test("tabulación: la marca la revisión local, una sola vez", () => {
   const text = "services:\n\tweb:\n\t\timage: nginx\n";
@@ -64,7 +64,7 @@ test("version obsoleta", () => {
   const text = 'version: "3"\nservices: {}\n';
   const [i] = issuesFor({ text, file: "compose", base: "compose.yml", warnings: [`${P}: the attribute \`version\` is obsolete, it will be ignored, please remove it to avoid potential confusion`] });
   assert.equal(i.line, 1);
-  assert.match(i.raw, /^compose\.yml: the attribute/);
+  assert.match(i.raw ?? "", /^compose\.yml: the attribute/);
 });
 
 test("servicio sin image y lista con índice", () => {

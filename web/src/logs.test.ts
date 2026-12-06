@@ -25,7 +25,7 @@ test("detectLevel", () => {
     ['{"level":30}', INFO],
     ["ERRORS=0", INFO],
     ["", INFO],
-  ];
+  ] as const;
   for (const [s, want] of cases) assert.equal(detectLevel(s), want, s);
 });
 
@@ -35,10 +35,16 @@ test("stripAnsi", () => {
   assert.equal(stripAnsi("sin escapes"), "sin escapes");
 });
 
-const mk = (n) => Array.from({ length: n }, (_, i) => ({ text: `l${i}`, even: i % 2 === 0 }));
+interface Row {
+  text: string;
+  even: boolean;
+  seq?: number;
+}
+
+const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ text: `l${i}`, even: i % 2 === 0 }));
 
 test("buffer sin filtro descarta las viejas de a tandas", () => {
-  const b = new LogBuffer(100);
+  const b = new LogBuffer<Row>(100);
   assert.equal(b.push(mk(112)), 0); // dentro del margen de 1/8
   assert.equal(b.size, 112);
   const dropped = b.push(mk(1));
@@ -49,7 +55,7 @@ test("buffer sin filtro descarta las viejas de a tandas", () => {
 });
 
 test("buffer con filtro", () => {
-  const b = new LogBuffer(100);
+  const b = new LogBuffer<Row>(100);
   b.push(mk(10));
   b.setFilter((l) => l.even);
   assert.equal(b.size, 5);
@@ -61,7 +67,7 @@ test("buffer con filtro", () => {
   // Al descartar, la vista pierde solo las filas filtradas que se fueron.
   const dropped = b.push(mk(101));
   assert.equal(b.lines.length, 100);
-  assert.equal(b.at(0).seq >= b.base, true);
+  assert.equal(b.at(0).seq! >= b.base, true);
   assert.equal(dropped, 7); // las pares de las 13 descartadas: seq 0,2,…,12
   b.setFilter(null);
   assert.equal(b.size, 100);
