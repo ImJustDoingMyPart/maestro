@@ -2,7 +2,7 @@
 // (node --test web/src/), que el proyecto no exige para compilar.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectLevel, stripAnsi, INFO, WARN, ERROR } from "./level.js";
+import { detectLevel, stripAnsi, INFO, WARN, ERROR } from "./level.ts";
 import { LogBuffer } from "./buffer.ts";
 
 test("detectLevel", () => {

@@ -9,6 +9,9 @@ export const INFO = 0;
 export const WARN = 1;
 export const ERROR = 2;
 
+// Level es uno de los tres niveles.
+export type Level = typeof INFO | typeof WARN | typeof ERROR;
+
 // Las palabras sueltas solo cuentan en mayúsculas: "0 errors" o "error
 // handling" en minúsculas suelen ser texto, no el nivel.
 const ERROR_WORD = /\b(?:ERROR|ERR|FATAL|CRIT|CRITICAL|PANIC|EMERG|ALERT)\b/;
@@ -23,11 +26,11 @@ const PINO = /"level"\s*:\s*(\d{2})\b/;
 // ANSI: colores y movimientos del cursor que escriben muchas imágenes.
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
 
-export function stripAnsi(s) {
+export function stripAnsi(s: string): string {
   return s.includes("\x1b") ? s.replace(ANSI, "") : s;
 }
 
-export function detectLevel(s) {
+export function detectLevel(s: string): Level {
   const kv = KV.exec(s);
   if (kv) {
     return kv[1].toLowerCase().startsWith("warn") ? WARN : ERROR;

@@ -11,7 +11,7 @@
 // Una línea larga se lee entera tocándola.
 
 import { LogBuffer } from "./buffer.ts";
-import { detectLevel, stripAnsi, INFO, WARN, ERROR } from "./level.js";
+import { detectLevel, stripAnsi, INFO, WARN, ERROR } from "./level.ts";
 
 const CAP = 10000; // líneas que se guardan
 // En pausa (el usuario subió a leer) el buffer puede crecer hasta acá antes
