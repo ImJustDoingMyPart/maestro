@@ -7,6 +7,7 @@
   marco se refresca cada 15 segundos, como la portada.
 -->
 <script lang="ts">
+  import { cambiarURL } from "$lib/ruta.svelte.ts";
   import { onMount } from "svelte";
   import CircleAlert from "@lucide/svelte/icons/circle-alert";
   import ExternalLink from "@lucide/svelte/icons/external-link";
@@ -76,7 +77,7 @@
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     pestania = id;
-    history.replaceState(null, "", href);
+    cambiarURL(href);
     try {
       if (id === "metrics" && !graficos) graficos = (await getPage<Datos>(href)).data.charts;
       if (id === "compose" && (!stack || stack.err)) stack = (await getPage<Datos>(href)).data.stack;

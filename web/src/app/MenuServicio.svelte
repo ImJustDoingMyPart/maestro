@@ -19,6 +19,7 @@
 </script>
 
 <script lang="ts">
+  import { ir } from "$lib/ruta.svelte.ts";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import FileText from "@lucide/svelte/icons/file-text";
@@ -65,24 +66,24 @@
   <DropdownMenu.Content align="end">
     <DropdownMenu.Label>{x.name}</DropdownMenu.Label>
     {#if !miembro}
-      {#if card.href}<DropdownMenu.Item onSelect={() => (location.href = card.href)}><FileText />Abrir la página</DropdownMenu.Item>{/if}
+      {#if card.href}<DropdownMenu.Item onSelect={() => ir(card.href)}><FileText />Abrir la página</DropdownMenu.Item>{/if}
       {#if card.upHref}
         <DropdownMenu.Item onSelect={() => act({ kind: "up", href: card.upHref ?? "", name: card.name })}><Play />Levantar el stack</DropdownMenu.Item>
       {:else if card.url}
         <DropdownMenu.Item onSelect={() => window.open(card.url, "_blank", "noopener")}><ExternalLink />Abrir el servicio</DropdownMenu.Item>
       {/if}
-      {#if card.metricsHref}<DropdownMenu.Item onSelect={() => (location.href = card.metricsHref)}><ChartLine />Métricas</DropdownMenu.Item>{/if}
-      {#if card.stackHref}<DropdownMenu.Item onSelect={() => (location.href = card.stackHref)}><FileCode />Compose</DropdownMenu.Item>{/if}
+      {#if card.metricsHref}<DropdownMenu.Item onSelect={() => ir(card.metricsHref)}><ChartLine />Métricas</DropdownMenu.Item>{/if}
+      {#if card.stackHref}<DropdownMenu.Item onSelect={() => ir(card.stackHref)}><FileCode />Compose</DropdownMenu.Item>{/if}
       <DropdownMenu.Separator />
     {:else}
-      <DropdownMenu.Item onSelect={() => (location.href = miembro.href)}><FileText />Abrir la página</DropdownMenu.Item>
+      <DropdownMenu.Item onSelect={() => ir(miembro.href)}><FileText />Abrir la página</DropdownMenu.Item>
       <DropdownMenu.Separator />
     {/if}
     <DropdownMenu.Item disabled={x.nameLocked} title={x.nameLocked ? archivo : undefined} onSelect={() => act({ kind: "rename", key: x.key, name: x.name })}><Pencil />Cambiar nombre</DropdownMenu.Item>
     {#if !miembro}
       <DropdownMenu.Item disabled={card.iconLocked} title={card.iconLocked ? archivo : undefined} onSelect={() => act({ kind: "icon", key: card.key, name: card.name, icon: card.iconSet })}><ImageIcon />Cambiar ícono</DropdownMenu.Item>
       <DropdownMenu.Item disabled={card.groupLocked} title={card.groupLocked ? archivo : undefined} onSelect={() => act({ kind: "move", key: card.key, group: card.group })}><FolderInput />Mover a grupo</DropdownMenu.Item>
-      {#if card.editHref}<DropdownMenu.Item onSelect={() => (location.href = card.editHref)}><Settings2 />Editar</DropdownMenu.Item>{/if}
+      {#if card.editHref}<DropdownMenu.Item onSelect={() => ir(card.editHref)}><Settings2 />Editar</DropdownMenu.Item>{/if}
       {#if card.separated}
         <DropdownMenu.Item disabled={card.separateLocked} title={card.separateLocked ? archivo : undefined} onSelect={() => act({ kind: "separate", key: card.key, separate: "0" })}><Undo2 />Volver al stack</DropdownMenu.Item>
       {/if}

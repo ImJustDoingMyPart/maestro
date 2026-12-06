@@ -4,9 +4,11 @@
   que se carga aparte al entrar acá). compose.ts encuentra sus partes por
   clases y atributos data-*; no les toca las clases y deja el estado en
   data-kind y data-estado, que acá se leen con variantes.
-  Irse con cambios sin guardar lo frena el navegador (beforeunload).
+  Irse con cambios sin guardar lo frena el navegador (beforeunload) o, sin
+  recarga, la navegación de la aplicación (guardia en lib/ruta.svelte.ts).
 -->
 <script lang="ts">
+  import { guardia } from "$lib/ruta.svelte.ts";
   import { onMount } from "svelte";
   import CircleAlert from "@lucide/svelte/icons/circle-alert";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
@@ -28,11 +30,14 @@
   const base = (p: string | undefined) => (p || "").split("/").pop() || "";
 
   let raiz = $state<HTMLElement>();
-  let editor = $state.raw<{ setVisible(on: boolean): void; destroy(): void } | null>(null);
+  let editor = $state.raw<{ setVisible(on: boolean): void; dirty(): boolean; destroy(): void } | null>(null);
   let archivo = $state("compose");
 
   onMount(() => {
     let muerto = false;
+    // Irse a otra pantalla sin recargar no dispara beforeunload: la
+    // pregunta la hace la navegación de la aplicación.
+    const soltar = guardia(() => !!editor?.dirty());
     if (raiz) {
       const r = raiz;
       import("../compose.ts").then((m) => {
@@ -41,6 +46,7 @@
     }
     return () => {
       muerto = true;
+      soltar();
       editor?.destroy();
       editor = null;
     };

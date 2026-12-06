@@ -5,6 +5,7 @@
   errores vuelven en el JSON de la página.
 -->
 <script lang="ts">
+  import { ir } from "$lib/ruta.svelte.ts";
   import Trash from "@lucide/svelte/icons/trash-2";
   import type { ExternalForm, PageData } from "$lib/api.gen.ts";
   import { submit, type Fields } from "$lib/api.ts";
@@ -46,7 +47,7 @@
     if (f.redirects) fields.redirects = "1";
     const r = await submit<Pick<PageData, "ext">>(f.id ? "/externals/" + encodeURIComponent(f.id) : "/externals", fields);
     guardando = false;
-    if (r.ok) location.href = "/";
+    if (r.ok) ir("/");
     else errores = r.data?.ext?.errors ?? [r.error ?? "No se pudo guardar."];
   }
 
@@ -55,7 +56,7 @@
     guardando = true;
     const r = await submit("/externals/" + encodeURIComponent(f.id) + "/delete", {});
     guardando = false;
-    if (r.ok) location.href = "/";
+    if (r.ok) ir("/");
     else {
       borrar = false;
       errores = [r.error ?? "No se pudo borrar."];

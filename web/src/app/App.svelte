@@ -1,7 +1,8 @@
 <!--
   La aplicación: el hub sirve el mismo shell en cada URL y acá se elige la
   pantalla por la ruta. Cada pantalla pide sus datos a su propia URL (con
-  Accept: application/json) o a /api/…; pasar de una a otra recarga.
+  Accept: application/json) o a /api/…. Pasar de una a otra no recarga:
+  lib/ruta.svelte.ts intercepta los enlaces y cambia la URL con history.
 -->
 <script lang="ts">
   import type { Component } from "svelte";
@@ -14,6 +15,7 @@
   import Hardware from "./Hardware.svelte";
   import Servicio from "./Servicio.svelte";
   import Login from "./Login.svelte";
+  import { iniciar, ruta as navegacion } from "$lib/ruta.svelte.ts";
 
   const raiz = document.getElementById("app");
   const demo = raiz?.hasAttribute("data-demo") ?? false;
@@ -31,13 +33,20 @@
     { re: /^\/stacks\/[^/]+\/[^/]+$/, pagina: Servicio },
     { re: /^\/externals\/[^/]+$/, pagina: Externo },
   ];
-  const ruta = rutas.find((r) => r.re.test(location.pathname));
+  if (!login) iniciar(rutas.map((r) => r.re));
+  // La pantalla se elige de nuevo en cada navegación (navegacion.n).
+  const ruta = $derived.by(() => {
+    void navegacion.n;
+    return rutas.find((r) => r.re.test(location.pathname));
+  });
 </script>
 
 {#if login}
   <Login setup={raiz?.hasAttribute("data-setup") ?? false} error={raiz?.dataset.error ?? ""} usuario={raiz?.dataset.usuario ?? ""} />
 {:else if ruta}
-  <ruta.pagina {demo} />
+  {#key navegacion.n}
+    <ruta.pagina {demo} />
+  {/key}
 {:else}
   <p class="p-4">No existe esa página.</p>
 {/if}

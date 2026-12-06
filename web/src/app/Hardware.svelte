@@ -9,6 +9,7 @@
   enseguida; si el hub lo rechaza, se recarga lo que había.
 -->
 <script lang="ts">
+  import { ir } from "$lib/ruta.svelte.ts";
   import { onMount } from "svelte";
   import type { SortableEvent } from "sortablejs";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -173,7 +174,7 @@
         <!-- En modo edición la pestaña es un botón: en el teléfono, mantener
              apretado un enlace abre el menú del navegador y no el arrastre. -->
         {#if editando}
-          <button type="button" data-host={x.name} class={clase} aria-current={x.name === elegido ? "page" : undefined} onclick={() => { pestania(); location.href = url; }}>
+          <button type="button" data-host={x.name} class={clase} aria-current={x.name === elegido ? "page" : undefined} onclick={() => { pestania(); ir(url); }}>
             <Estado estado={x.ok ? "up" : "down"} soloPunto />{x.name}
           </button>
         {:else}

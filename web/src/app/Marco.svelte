@@ -4,10 +4,18 @@
   teléfono. La sección activa va invertida («Líneas»).
 -->
 <script lang="ts" module>
+  import type { ApiNotifications, ApiPortada } from "$lib/api.gen.ts";
+
   export interface HostMarco {
     name: string;
     estado: string;
   }
+
+  // Lo último que el marco leyó queda entre pantallas: al navegar sin
+  // recarga el marco se vuelve a montar, y así los contadores, los hosts y
+  // los avisos aparecen enseguida en vez de parpadear hasta el pedido nuevo.
+  let ultimaPortada: ApiPortada | null = null;
+  let ultimosAvisos: ApiNotifications | null = null;
 </script>
 
 <script lang="ts">
@@ -29,7 +37,6 @@
   import Estado from "$lib/components/Estado.svelte";
   import Hoja from "$lib/components/Hoja.svelte";
   import { getJSON, getPortada, post } from "$lib/api.ts";
-  import type { ApiNotifications, ApiPortada } from "$lib/api.gen.ts";
   import Avisos from "./Avisos.svelte";
   import { cn } from "$lib/utils.ts";
 
@@ -54,9 +61,12 @@
     children: Snippet;
   } = $props();
 
-  let propia = $state<ApiPortada | null>(null);
+  let propia = $state<ApiPortada | null>(ultimaPortada);
   $effect(() => {
-    if (portada === undefined) getPortada().then((p) => (propia = p), () => {});
+    if (portada === undefined) getPortada().then((p) => (propia = ultimaPortada = p), () => {});
+  });
+  $effect(() => {
+    if (portada) ultimaPortada = portada;
   });
   const datos = $derived(portada ?? propia);
   const descubiertos = $derived(datos?.foundPending ?? 0);
@@ -91,14 +101,14 @@
 
   // Avisos: se piden cada 15 segundos mientras la pestaña se ve y la hoja
   // está cerrada. Abrirla marca todo como leído.
-  let avisos = $state<ApiNotifications | null>(null);
+  let avisos = $state<ApiNotifications | null>(ultimosAvisos);
   let falloAvisos = $state(false);
   let verAvisos = $state(false);
   let marcando: Promise<unknown> = Promise.resolve();
   const sinLeer = $derived(avisos?.unread ?? 0);
   async function pedirAvisos() {
     try {
-      avisos = await getJSON<ApiNotifications>("/api/notifications");
+      avisos = ultimosAvisos = await getJSON<ApiNotifications>("/api/notifications");
       falloAvisos = false;
     } catch {
       falloAvisos = true; // queda lo último que se leyó
