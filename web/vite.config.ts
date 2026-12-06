@@ -1,0 +1,89 @@
+// Arma la interfaz (src/app) para el binario y la sirve en vivo para
+// desarrollar.
+//
+// npm run build deja en static/gen/app/ main.js, main.css y los chunks que
+// se cargan aparte (el editor de Compose con CodeMirror y los gráficos con
+// uPlot, que se importan con import()). Esa carpeta se commitea y embed la
+// mete en el binario: go build no necesita Node.
+//
+// npm run dev levanta Vite en el puerto 5173, que reemplaza en vivo el
+// componente editado. Lo que no es la interfaz (las páginas como JSON, los
+// eventos, el login, la API y los estáticos) se lo pasa al hub local, que
+// tiene que estar corriendo en MAESTRO_HUB (por defecto 127.0.0.1:8090, el de maestro serve).
+import { defineConfig, type ProxyOptions } from "vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import path from "node:path";
+
+const hub = process.env.MAESTRO_HUB ?? "http://127.0.0.1:8090";
+const base = "/static/gen/app/";
+
+// toHub le pasa al hub todo lo que no sirve Vite. El shell de la
+// aplicación (app.html) pide el bundle compilado; acá se lo cambia por el
+// cliente de Vite y la entrada en vivo. El resto pasa tal cual, también
+// los eventos (SSE), que no se acumulan.
+const toHub: ProxyOptions = {
+  target: hub,
+  changeOrigin: true,
+  selfHandleResponse: true,
+  configure(proxy) {
+    proxy.on("proxyReq", (req) => req.removeHeader("accept-encoding"));
+    proxy.on("proxyRes", (res, _req, out) => {
+      const html = (res.headers["content-type"] ?? "").startsWith("text/html");
+      if (!html) {
+        out.writeHead(res.statusCode ?? 502, res.headers);
+        res.pipe(out);
+        return;
+      }
+      const chunks: Buffer[] = [];
+      res.on("data", (c: Buffer) => chunks.push(c));
+      res.on("end", () => {
+        const page = Buffer.concat(chunks)
+          .toString("utf8")
+          .replace(`<link rel="stylesheet" href="${base}main.css">`, "")
+          .replace(
+            `<script type="module" src="${base}main.js"></script>`,
+            `<script type="module" src="${base}@vite/client"></script><script type="module" src="${base}src/app/main.js"></script>`,
+          );
+        const headers = { ...res.headers };
+        delete headers["content-length"];
+        out.writeHead(res.statusCode ?? 502, headers);
+        out.end(page);
+      });
+    });
+  },
+};
+
+export default defineConfig({
+  plugins: [svelte()],
+  base,
+  resolve: {
+    alias: { $lib: path.resolve("src/app/lib") },
+  },
+  build: {
+    outDir: "static/gen/app",
+    emptyOutDir: true,
+    target: "es2022",
+    modulePreload: false,
+    cssCodeSplit: false,
+    rollupOptions: {
+      input: { main: "src/app/main.js" },
+      output: {
+        entryFileNames: "[name].js",
+        chunkFileNames: "chunk-[hash].js",
+        // Con cssCodeSplit en false todo el CSS sale en un archivo, que
+        // app.html pide como main.css.
+        assetFileNames: (a) => (a.names.some((n) => n.endsWith(".css")) ? "main.css" : "[name][extname]"),
+      },
+    },
+  },
+  server: {
+    host: "127.0.0.1",
+    port: 5173,
+    strictPort: true,
+    proxy: {
+      // Bajo static/gen/app/ Vite sirve el código en vivo; todo lo demás
+      // (páginas, JSON, eventos, login, API, maestro.css, fuentes) es del hub.
+      "^/(?!static/gen/app/)": toHub,
+    },
+  },
+});

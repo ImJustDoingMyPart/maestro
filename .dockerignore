@@ -11,3 +11,4 @@ CLAUDE.md
 GEMINI.md
 deploy
 Dockerfile
+web/node_modules

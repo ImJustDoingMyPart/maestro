@@ -1,5 +1,4 @@
 # Archivos de terceros copiados de npm, sin modificar salvo lo indicado.
 beercss-5.0.3/                      beercss@5.0.3 dist/cdn (solo .min.*, sin variantes scoped/custom-element/loader)
 beercss-5.0.3/material-dynamic-colors.min.js   material-dynamic-colors@1.2.0 dist/cdn
-sortable-1.15.7.min.js              sortablejs@1.15.7 Sortable.min.js
 fonts/google-sans-flex-5.3.2/      @fontsource-variable/google-sans-flex@5.3.2 files/google-sans-flex-{latin,latin-ext}-wght-normal.woff2 y LICENSE (OFL 1.1) como OFL.txt

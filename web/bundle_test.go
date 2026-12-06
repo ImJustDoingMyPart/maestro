@@ -6,60 +6,40 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 )
 
 // El bundle commiteado tiene que salir de src/ tal como está: si alguien
 // cambia src/ y se olvida de go generate, el binario llevaría el JS viejo.
-// El test corre la misma línea de //go:generate de sveltebuild, con la
-// salida en un directorio temporal, y compara archivo por archivo (los
-// mismos nombres, que llevan el hash de los chunks, y el mismo contenido).
-// El compilador de Svelte necesita Node: sin Node el test se saltea.
+// El test corre el mismo vite build de go generate, con la salida en un
+// directorio temporal, y compara archivo por archivo (los mismos nombres,
+// que llevan el hash de los chunks, y el mismo contenido). Sin Node o sin
+// los paquetes de npm (npm ci los instala) el test se saltea.
 func TestBundleAlDia(t *testing.T) {
 	if testing.Short() {
 		t.Skip("compila el bundle")
 	}
 	// go test guarda en caché el resultado y solo lo invalida si cambian
-	// los archivos que abrió este proceso: los que lee esbuild no cuentan.
-	// Por eso se leen acá también, con npm.lock (que fija lo que hay en
-	// node_modules).
+	// los archivos que abrió este proceso: los que lee Vite no cuentan.
+	// Por eso se leen acá también, con la configuración y el lockfile.
 	readSources(t)
-	if _, err := os.ReadFile("npm.lock"); err != nil {
-		t.Fatal(err)
+	for _, f := range []string{"package.json", "package-lock.json", "vite.config.ts"} {
+		if _, err := os.ReadFile(f); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if _, err := os.Stat("node_modules/svelte/.npmfetch"); err != nil {
-		t.Skip("faltan los paquetes de npm (go generate ./web los baja)")
+	if _, err := os.Stat("node_modules/.package-lock.json"); err != nil {
+		t.Skip("faltan los paquetes de npm (go generate ./web los instala)")
 	}
 	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("sin Node no se compila Svelte")
+		t.Skip("sin Node no se compila la interfaz")
 	}
 
-	src, err := os.ReadFile("embed.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var args []string
-	for l := range strings.Lines(string(src)) {
-		if rest, ok := strings.CutPrefix(strings.TrimSpace(l), "//go:generate go run ../internal/sveltebuild "); ok {
-			args = append([]string{"run", "../internal/sveltebuild"}, strings.Fields(rest)...)
-		}
-	}
-	if args == nil {
-		t.Fatal("no encontré la línea //go:generate de sveltebuild en embed.go")
-	}
-	var committed string
+	const committed = "static/gen/app"
 	out := filepath.Join(t.TempDir(), "app")
-	for i, a := range args {
-		if a == "-outdir" && i+1 < len(args) {
-			committed, args[i+1] = args[i+1], out
-		}
-	}
-	if committed == "" {
-		t.Fatal("la línea de sveltebuild no tiene -outdir")
-	}
-	if b, err := exec.Command("go", args...).CombinedOutput(); err != nil {
-		t.Fatalf("go %s: %v\n%s", strings.Join(args, " "), err, b)
+	cmd := exec.Command("node", "node_modules/vite/bin/vite.js", "build", "--logLevel", "warn", "--emptyOutDir", "--outDir", out)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("vite build: %v\n%s", err, b)
 	}
 
 	names := func(dir string) []string {

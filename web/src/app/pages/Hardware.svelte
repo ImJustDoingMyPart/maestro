@@ -10,9 +10,9 @@
   se lo devuelve a su lugar y se cambia el estado, que es lo que manda.
 -->
 <script>
-  import { getContext, onMount, tick } from "svelte";
+  import { getContext, onMount } from "svelte";
   import { post } from "../lib/api.js";
-  import { dur } from "../lib/motion.js";
+  import { sortable } from "../lib/sortable.ts";
   import HwCard from "../lib/HwCard.svelte";
   import Chart from "../lib/Chart.svelte";
   import Ranges from "../lib/Ranges.svelte";
@@ -54,7 +54,6 @@
     return () => {
       clearInterval(t);
       document.removeEventListener("visibilitychange", vis);
-      stopSorting();
       document.body.classList.remove("editing");
     };
   });
@@ -94,15 +93,7 @@
     send("/hardware/hidden", { item: it.ID, hidden: it.Hidden ? "1" : "0" });
   }
 
-  // ---------- Arrastrar ----------
-  let sortables = [];
-  let gen = 0;
-  function stopSorting() {
-    gen++;
-    sortables.forEach((s) => s.destroy());
-    sortables = [];
-  }
-
+  // ---------- Arrastrar (lib/sortable.ts) ----------
   // lists son las listas que se ordenan, por el atributo data-hw-sort.
   function listFor(name) {
     switch (name) {
@@ -122,66 +113,39 @@
     return null;
   }
 
-  async function startSorting() {
-    const mine = ++gen;
-    await tick();
-    if (mine !== gen || !window.Sortable || !editing) return;
-    sortables.forEach((s) => s.destroy());
-    sortables = [];
-    const common = {
-      animation: dur("--dur-m"),
-      easing: getComputedStyle(document.documentElement).getPropertyValue("--ease").trim(),
-      delay: 250,
-      delayOnTouchOnly: true,
-      forceFallback: true,
-      fallbackTolerance: 4,
-      filter: "[data-hw-hide], [data-icon-pick]",
-      preventOnFilter: false,
-      ghostClass: "drag-ghost",
-      chosenClass: "drag-chosen",
-    };
-    const sortable = (el, extra, onMove) => {
-      let next = null;
-      sortables.push(
-        Sortable.create(el, {
-          ...common,
-          ...extra,
-          onStart: (e) => {
-            dragging = true;
-            next = e.item.nextSibling;
-          },
-          onEnd: (e) => {
-            e.from.insertBefore(e.item, next); // la página vuelve a como la dejó Svelte
-            dragging = false;
-            if (e.oldDraggableIndex !== e.newDraggableIndex) onMove(e.oldDraggableIndex, e.newDraggableIndex);
-          },
-        }),
-      );
-    };
-    for (const el of document.querySelectorAll(".hw-host [data-hw-sort]")) {
-      const name = el.dataset.hwSort;
-      const extra = name === "sections" ? { draggable: ".hw-section", handle: "[data-hw-handle]" } : { draggable: "[data-hw-item]" };
-      sortable(el, extra, (from, to) => {
-        const list = listFor(name);
-        if (!list) return;
-        const [it] = list.splice(from, 1);
-        list.splice(to, 0, it);
-        send("/hardware/order", { item: list.map((x) => x.ID) });
-      });
-    }
-    const tabs = document.querySelector("[data-hw-hosts]");
-    if (tabs) {
-      sortable(tabs, { draggable: ".host-tab" }, (from, to) => {
-        const [it] = local.Hardware.splice(from, 1);
-        local.Hardware.splice(to, 0, it);
-        post("/hardware/hosts", { host: local.Hardware.map((x) => x.Name) }).then((err) => err && flash(err));
-      });
-    }
+  const ondrag = (on) => (dragging = on);
+  const filter = "[data-hw-hide], [data-icon-pick]";
+  function order(name) {
+    const extra = name === "sections" ? { draggable: ".hw-section", handle: "[data-hw-handle]" } : { draggable: "[data-hw-item]" };
+    return sortable(
+      editing && {
+        ...extra,
+        filter,
+        ondrag,
+        onmove: (e) => {
+          const list = listFor(name);
+          if (!list) return;
+          const [it] = list.splice(e.oldDraggableIndex, 1);
+          list.splice(e.newDraggableIndex, 0, it);
+          send("/hardware/order", { item: list.map((x) => x.ID) });
+        },
+      },
+    );
   }
-  $effect(() => {
-    if (editing && h) startSorting();
-    else stopSorting();
-  });
+  const orderHosts = $derived(
+    sortable(
+      editing && {
+        draggable: ".host-tab",
+        filter,
+        ondrag,
+        onmove: (e) => {
+          const [it] = local.Hardware.splice(e.oldDraggableIndex, 1);
+          local.Hardware.splice(e.newDraggableIndex, 0, it);
+          post("/hardware/hosts", { host: local.Hardware.map((x) => x.Name) }).then((err) => err && flash(err));
+        },
+      },
+    ),
+  );
 
   const plural = (n, one, many) => (n === 1 ? one : many);
 </script>
@@ -202,7 +166,7 @@
 {/if}
 
 {#if hosts.length > 1}
-  <nav class="page-bar" aria-label="Hosts" data-hw-hosts>
+  <nav class="page-bar" aria-label="Hosts" data-hw-hosts {@attach orderHosts}>
     {#each hosts as x (x.Name)}
       <a class="host-tab" class:active={x.Name === sel} href={"/hardware?host=" + encodeURIComponent(x.Name)} data-host={x.Name} aria-current={x.Name === sel ? "page" : null} onclick={tabClick}>
         <span class="dot {x.OK ? 'up' : 'down'}"></span><span>{x.Name}</span>
@@ -243,7 +207,7 @@
       </article>
     {/if}
 
-    <div class="hw-sections" data-hw-sort="sections">
+    <div class="hw-sections" data-hw-sort="sections" {@attach order("sections")}>
       {#each h.Sections ?? [] as sec, si (sec.ID)}
         <div class="hw-section" class:is-hidden={sec.Hidden} data-hw-item={sec.ID}>
           <h2 class="section-title">
@@ -251,23 +215,23 @@
             <Eye hidden={sec.Hidden} onclick={() => toggle(h.Sections, si)} />
           </h2>
           {#if sec.ID === "section:storage"}
-            <div class="hw-cards balanced" data-hw-sort="storage">
+            <div class="hw-cards balanced" data-hw-sort="storage" {@attach order("storage")}>
               {#each h.Storage ?? [] as c, i (c.ID || c.Title)}<HwCard {c} ontoggle={() => toggle(h.Storage, i)} />{/each}
             </div>
             {#if h.FSChart}<div class="hw-charts"><Chart spec={h.FSChart} /></div>{/if}
           {:else if sec.ID === "section:tiles"}
-            <div class="hw-tiles balanced" data-hw-sort="tiles">
+            <div class="hw-tiles balanced" data-hw-sort="tiles" {@attach order("tiles")}>
               {#each h.Tiles ?? [] as c, i (c.ID || c.Title)}<HwCard {c} ontoggle={() => toggle(h.Tiles, i)} />{/each}
             </div>
           {:else if sec.ID === "section:charts"}
-            <div class="hw-charts" data-hw-sort="charts">
+            <div class="hw-charts" data-hw-sort="charts" {@attach order("charts")}>
               {#each h.Charts ?? [] as c, i (c.ID || c.Title)}<Chart spec={c} ontoggle={() => toggle(h.Charts, i)} />{/each}
             </div>
           {:else if sec.ID === "section:guests"}
-            <div class="hw-cards balanced" data-hw-sort="guests">
+            <div class="hw-cards balanced" data-hw-sort="guests" {@attach order("guests")}>
               {#each h.GuestCards ?? [] as c, i (c.ID || c.Title)}<HwCard {c} ontoggle={() => toggle(h.GuestCards, i)} />{/each}
             </div>
-            <div class="hw-charts" data-hw-sort="guestcharts">
+            <div class="hw-charts" data-hw-sort="guestcharts" {@attach order("guestcharts")}>
               {#each h.GuestCharts ?? [] as c, i (c.ID || c.Title)}<Chart spec={c} ontoggle={() => toggle(h.GuestCharts, i)} />{/each}
             </div>
           {:else if sec.ID === "section:containers"}

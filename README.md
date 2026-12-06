@@ -20,23 +20,25 @@ go build -o maestro ./cmd/maestro
 
 ### Interfaz
 
-La interfaz es una aplicación de [Svelte](https://svelte.dev/) 5 en `web/src/app/`, más los módulos de `web/src/` que usa (el visor de logs, el editor de Compose con [CodeMirror 6](https://codemirror.net/), los gráficos con [uPlot](https://github.com/leeoniya/uPlot)). La arma `internal/sveltebuild`: [esbuild](https://esbuild.github.io/) (escrito en Go, herramienta de `go.mod`) con un plugin que compila cada `.svelte` con el compilador de Svelte, que sí necesita Node. La salida va a `web/static/gen/app/` y se commitea, así `go build` alcanza. Después de tocar `web/src/`:
+La interfaz es una aplicación de [Svelte](https://svelte.dev/) 5 en `web/src/app/`, más los módulos de `web/src/` que usa (el visor de logs, el editor de Compose con [CodeMirror 6](https://codemirror.net/), los gráficos con [uPlot](https://github.com/leeoniya/uPlot)). La arma [Vite](https://vite.dev/) (`web/vite.config.ts`) y la salida va a `web/static/gen/app/`, que se commitea: `go build` alcanza y Node solo hace falta para tocar la interfaz. Después de tocar `web/src/`:
 
 ```sh
-go generate ./web
+go generate ./web    # npm ci && npm run build
 ```
 
 Sale en módulos ES con code splitting: `main.js` es la aplicación y el editor y los gráficos son chunks aparte que el navegador baja solo al entrar a Compose o a un gráfico.
 
 Cada página de la aplicación está en la misma URL de dos formas: sin más, el shell (`web/templates/app.html`, que monta la aplicación); con `Accept: application/json`, los datos de la página. Al tocar un link propio la aplicación cambia la URL con `pushState`, pide esos datos y dibuja la página nueva, sin recargar. Solo el login es una página aparte.
 
-Los paquetes de npm no se instalan con npm: `go generate` corre antes `internal/npmfetch`, que baja a `web/node_modules/` (ignorado por git) las versiones fijas de `web/npm.lock` y verifica el sha512 de cada tarball. El lockfile lista todos los paquetes, también los transitivos; para agregar o actualizar uno:
+Para desarrollar la interfaz, con un hub corriendo en local con `--dev` (la cookie de sesión sin `Secure`, porque Vite sirve por HTTP), `npm run dev` en `web/` levanta Vite en `http://127.0.0.1:5173`: cambia en vivo el componente que se edita sin perder lo que hay en pantalla y le pasa al hub todo lo demás (páginas, eventos, login, API). El hub se elige con `MAESTRO_HUB` (por defecto `http://127.0.0.1:8090`, el de `maestro serve`).
 
 ```sh
-go run ./internal/npmfetch -lock web/npm.lock -add @codemirror/view@6.43.15
+cd web && npm run dev
 ```
 
-Un test de `web` falla si el bundle commiteado no sale de `web/src/` tal como está (sin Node o sin los paquetes de npm, se saltea). La lógica pura del visor (niveles, buffer) tiene tests aparte: `node --test web/src/`.
+Las versiones de los paquetes de npm quedan fijas, con el sha512 de cada uno, en `web/package-lock.json`, y `web/.npmrc` lleva `ignore-scripts=true`: ningún paquete ejecuta código al instalarse.
+
+Dos tests de `web` necesitan Node y los paquetes de npm (sin ellos se saltean): uno falla si el bundle commiteado no sale de `web/src/` tal como está y el otro corre `svelte-check` sobre la interfaz. La lógica pura del visor (niveles, buffer) tiene tests aparte: `node --test web/src/`.
 
 ### Portada de prueba
 

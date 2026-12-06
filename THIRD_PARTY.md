@@ -7,8 +7,7 @@ Maestro es MIT (ver `LICENSE`). El binario lleva embebido esto, cada uno con su 
 | Beer CSS 5.0.3 | `web/static/beercss-5.0.3` | MIT |
 | Material Symbols (la fuente de íconos que trae Beer CSS) | `web/static/beercss-5.0.3/*.woff2` | Apache-2.0 |
 | Google Sans Flex 5.3.2 | `web/static/fonts/google-sans-flex-5.3.2` | SIL Open Font License 1.1 (`OFL.txt`) |
-| SortableJS 1.15.7 | `web/static/sortable-1.15.7.min.js` | MIT |
-| Svelte, CodeMirror 6, uPlot (en el bundle de `web/static/gen/app`) | versiones en `web/npm.lock` | MIT |
+| Svelte, CodeMirror 6, uPlot, SortableJS (en el bundle de `web/static/gen/app`) | versiones en `web/package-lock.json` | MIT |
 
 Las dependencias de Go están en `go.mod`, cada una con la licencia de su módulo (Apache-2.0, BSD o MIT).
 

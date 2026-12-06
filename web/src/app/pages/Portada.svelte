@@ -19,6 +19,7 @@
   import PageHead from "../lib/PageHead.svelte";
   import Modal from "../lib/Modal.svelte";
   import { getPortada, post } from "../lib/api.js";
+  import { sortable } from "../lib/sortable.ts";
   import { dur, ease } from "../lib/motion.js";
 
   let { live = false, demo = false } = $props();
@@ -75,7 +76,6 @@
       clearInterval(t);
       document.removeEventListener("visibilitychange", vis);
       window.removeEventListener("maestro:refresh", refresh);
-      stopSorting();
       document.body.classList.remove("editing");
     };
   });
@@ -178,84 +178,9 @@
     if (!on) refresh();
   }
 
-  // Arrastrar con SortableJS (anda con el dedo). SortableJS mueve el
-  // elemento en la página; al soltar se lo devuelve a su lugar y se cambia
-  // el estado, que es lo que manda: así Svelte no pierde la cuenta.
-  // Se rearman después de cada refresco (puede haber grupos nuevos); gen
-  // descarta un armado que quedó viejo mientras esperaba a la página.
-  let sortables = [];
-  let gen = 0;
-  function stopSorting() {
-    gen++;
-    sortables.forEach((s) => s.destroy());
-    sortables = [];
-  }
-  async function startSorting() {
-    const mine = ++gen;
-    await tick();
-    if (mine !== gen || !window.Sortable || !editing) return;
-    sortables.forEach((s) => s.destroy());
-    sortables = [];
-    const common = {
-      animation: dur("--dur-m"),
-      easing: getComputedStyle(document.documentElement).getPropertyValue("--ease").trim(),
-      delay: 250,
-      delayOnTouchOnly: true,
-      forceFallback: true,
-      fallbackTolerance: 4,
-      ghostClass: "drag-ghost",
-      chosenClass: "drag-chosen",
-    };
-    let next = null;
-    document.querySelectorAll("#services .group .cards").forEach((grid) => {
-      sortables.push(
-        Sortable.create(grid, {
-          ...common,
-          group: "cards",
-          draggable: "[data-key]",
-          filter: ".card-menu, .svc-actions",
-          preventOnFilter: false,
-          onStart: (e) => {
-            dragging = true;
-            next = e.item.nextSibling;
-          },
-          onEnd: (e) => {
-            e.from.insertBefore(e.item, next); // la página vuelve a como la dejó Svelte
-            dragging = false;
-            const from = e.from.closest(".group").dataset.group;
-            const to = e.to.closest(".group").dataset.group;
-            if (from === to && e.oldDraggableIndex === e.newDraggableIndex) return;
-            moveCard(e.item.dataset.key, from, to, e.newDraggableIndex);
-          },
-        }),
-      );
-    });
-    const list = document.querySelector("#services .groups");
-    if (list) {
-      let gnext = null;
-      sortables.push(
-        Sortable.create(list, {
-          ...common,
-          draggable: ".group:not(.otros)",
-          handle: ".group-handle",
-          onStart: (e) => {
-            dragging = true;
-            gnext = e.item.nextSibling;
-          },
-          onEnd: (e) => {
-            list.insertBefore(e.item, gnext);
-            dragging = false;
-            if (e.oldDraggableIndex === e.newDraggableIndex) return;
-            moveGroup(e.oldDraggableIndex, e.newDraggableIndex);
-          },
-        }),
-      );
-    }
-  }
-  $effect(() => {
-    if (editing && data) startSorting();
-    else stopSorting();
-  });
+  // Arrastrar: lib/sortable.ts. Mientras se arrastra no se refresca.
+  const ondrag = (on) => (dragging = on);
+  const group = (el) => el.closest(".group").dataset.group;
 
   async function settle(fn) {
     instant = true;
@@ -378,7 +303,17 @@
       </article>
     {/if}
 
-    <div class="groups">
+    <div
+      class="groups"
+      {@attach sortable(
+        editing && {
+          draggable: ".group:not(.otros)",
+          handle: ".group-handle",
+          ondrag,
+          onmove: (e) => moveGroup(e.oldDraggableIndex, e.newDraggableIndex),
+        },
+      )}
+    >
       {#each data.groups as g (g.name)}
         <section class="group" class:empty={g.empty} class:otros={g.otros} data-group={g.name} animate:flip={{ duration: flipDur, easing: ease }} transition:fade={{ duration: dur("--dur-m"), easing: ease }}>
           <div class="group-head">
@@ -391,7 +326,18 @@
               <button type="button" class="icon-btn edit-only" disabled={g.otros || g.locked} title={g.otros ? "Otros es el grupo de las tarjetas sin grupo" : g.locked ? "El grupo viene de maestro.yaml" : "Borrar"} aria-label={"Borrar el grupo " + g.name} onclick={() => groupDialog("group-delete", g.name)}><i>delete</i></button>
             {/if}
           </div>
-          <div class="cards">
+          <div
+            class="cards"
+            {@attach sortable(
+              editing && {
+                draggable: "[data-key]",
+                filter: ".card-menu, .svc-actions",
+                group: "cards",
+                ondrag,
+                onmove: (e) => moveCard(e.item.dataset.key, group(e.from), group(e.to), e.newDraggableIndex),
+              },
+            )}
+          >
             {#each g.cards as card (card.key || card.name)}
               <div class="card-slot" data-key={card.key} animate:flip={{ duration: flipDur, easing: ease }} in:receive={{ key: card.key }} out:send={{ key: card.key }}>
                 <Card
