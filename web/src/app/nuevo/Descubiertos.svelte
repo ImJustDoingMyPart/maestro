@@ -9,6 +9,7 @@
   import FileText from "@lucide/svelte/icons/file-text";
   import Inbox from "@lucide/svelte/icons/inbox";
   import Radar from "@lucide/svelte/icons/radar";
+  import ImageIcon from "@lucide/svelte/icons/image";
   import Search from "@lucide/svelte/icons/search";
   import type { FoundRow, PageData } from "$lib/api.gen.ts";
   import { post } from "$lib/api.ts";
@@ -23,6 +24,7 @@
   import { logoDe } from "$lib/format.ts";
   import Marco from "./Marco.svelte";
   import Aviso from "./Aviso.svelte";
+  import Icono, { type ObjetivoIcono } from "./Icono.svelte";
 
   let { demo = false }: { demo?: boolean } = $props();
   const pagina = cargar<Pick<PageData, "Found">>("/discovered");
@@ -31,6 +33,7 @@
   let soloFallas = $state(false);
   let ocupado = $state("");
   let error = $state("");
+  let icono = $state<ObjetivoIcono | null>(null);
 
   const falla = (r: FoundRow) => r.State === "down" || r.State === "degraded";
   function visible(r: FoundRow) {
@@ -75,6 +78,7 @@
                 <span class="truncate font-medio">{r.Label}</span>
                 <span class="text-muted-foreground truncate text-chico" title={r.Sub}>{r.Sub}</span>
               </a>
+              <Button variant="ghost" size="icon-sm" title="Cambiar ícono" aria-label={"Cambiar el ícono de " + r.Label} disabled={demo} onclick={() => (icono = { key: r.Key, name: r.Label, icon: r.IconSet })}><ImageIcon /></Button>
               {#if r.InFile}
                 <Button variant="outline" size="sm" disabled title="Está declarado en maestro.yaml: se cambia ahí"><FileText /><span class="hidden sm:inline">En el archivo</span></Button>
               {:else if r.Shown}
@@ -98,3 +102,5 @@
     </Empty.Root>
   {/if}
 </Marco>
+
+<Icono objetivo={icono} cerrar={() => (icono = null)} guardado={pagina.recargar} />

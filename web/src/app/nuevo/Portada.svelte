@@ -57,6 +57,7 @@
   import Sigla from "$lib/components/Sigla.svelte";
   import Detalle from "./Detalle.svelte";
   import Marco from "./Marco.svelte";
+  import Icono, { type ObjetivoIcono } from "./Icono.svelte";
   import MenuServicio, { type Accion } from "./MenuServicio.svelte";
 
   let { demo = false }: { demo?: boolean } = $props();
@@ -166,6 +167,7 @@
     | { kind: "grupo-nombre"; name: string }
     | { kind: "grupo-borrar"; name: string };
   let dialogo = $state<Dialogo | null>(null);
+  let icono = $state<ObjetivoIcono | null>(null);
   let errorDialogo = $state("");
   function abrir(d: Dialogo) {
     errorDialogo = "";
@@ -191,6 +193,9 @@
         break;
       case "hide":
         avisar(await correr("/hidden", { key: a.key }));
+        break;
+      case "icon":
+        icono = { key: a.key, name: a.name, icon: a.icon };
         break;
       case "up": {
         const err = await post(a.href, {});
@@ -592,6 +597,8 @@
 {/if}
 
 <datalist id="nombres-de-grupo">{#each nombresDeGrupo as n (n)}<option value={n}></option>{/each}</datalist>
+
+<Icono objetivo={icono} cerrar={() => (icono = null)} guardado={refrescar} />
 
 <Dialog.Root open={dialogo !== null} onOpenChange={(o) => !o && (dialogo = null)}>
   <Dialog.Content>

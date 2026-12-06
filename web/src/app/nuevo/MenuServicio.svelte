@@ -14,7 +14,8 @@
     | { kind: "alert"; key: string; alert: "0" | "1" }
     | { kind: "unshow"; key: string }
     | { kind: "hide"; key: string }
-    | { kind: "up"; href: string; name: string };
+    | { kind: "up"; href: string; name: string }
+    | { kind: "icon"; key: string; name: string; icon: string };
 </script>
 
 <script lang="ts">
@@ -26,6 +27,7 @@
   import FileCode from "@lucide/svelte/icons/file-code";
   import Play from "@lucide/svelte/icons/play";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import ImageIcon from "@lucide/svelte/icons/image";
   import FolderInput from "@lucide/svelte/icons/folder-input";
   import Settings2 from "@lucide/svelte/icons/settings-2";
   import Undo2 from "@lucide/svelte/icons/undo-2";
@@ -79,6 +81,7 @@
     {/if}
     <DropdownMenu.Item disabled={x.nameLocked} title={x.nameLocked ? archivo : undefined} onSelect={() => act({ kind: "rename", key: x.key, name: x.name })}><Pencil />Cambiar nombre</DropdownMenu.Item>
     {#if !miembro}
+      <DropdownMenu.Item disabled={card.iconLocked} title={card.iconLocked ? archivo : undefined} onSelect={() => act({ kind: "icon", key: card.key, name: card.name, icon: card.iconSet })}><ImageIcon />Cambiar ícono</DropdownMenu.Item>
       <DropdownMenu.Item disabled={card.groupLocked} title={card.groupLocked ? archivo : undefined} onSelect={() => act({ kind: "move", key: card.key, group: card.group })}><FolderInput />Mover a grupo</DropdownMenu.Item>
       {#if card.editHref}<DropdownMenu.Item onSelect={() => (location.href = card.editHref.replace(/^\/externals\//, "/nuevo/externos/"))}><Settings2 />Editar</DropdownMenu.Item>{/if}
       {#if card.separated}

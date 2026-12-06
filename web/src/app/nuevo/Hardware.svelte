@@ -36,6 +36,7 @@
   import Marco from "./Marco.svelte";
   import Aviso from "./Aviso.svelte";
   import TarjetaHw from "./TarjetaHw.svelte";
+  import Icono, { type ObjetivoIcono } from "./Icono.svelte";
 
   let { demo = false }: { demo?: boolean } = $props();
   const pagina = cargar<Pick<PageData, "Hardware" | "HWHost" | "Live">>("/hardware" + location.search);
@@ -43,6 +44,7 @@
   let editando = $state(false);
   let arrastrando = false;
   let error = $state("");
+  let icono = $state<ObjetivoIcono | null>(null);
 
   const hosts = $derived(pagina.data?.Hardware ?? []);
   const elegido = $derived(pagina.data?.HWHost ?? "");
@@ -215,12 +217,12 @@
             <div class={cn("flex flex-col gap-4", sec.Hidden && "opacity-50")}>
               {#if sec.ID === "section:storage"}
                 <div class={grilla} {@attach ordenar(h, "Storage")}>
-                  {#each h.Storage ?? [] as c (c.ID || c.Title)}<TarjetaHw {c} {editando} alternar={() => alternar(c)} />{/each}
+                  {#each h.Storage ?? [] as c (c.ID || c.Title)}<TarjetaHw {c} {editando} alternar={() => alternar(c)} cambiarIcono={() => (icono = { key: c.Key, name: c.Title, icon: c.IconSet })} />{/each}
                 </div>
                 {#if h.FSChart}<Grafico spec={h.FSChart} />{/if}
               {:else if sec.ID === "section:tiles"}
                 <div class={grilla} {@attach ordenar(h, "Tiles")}>
-                  {#each h.Tiles ?? [] as c (c.ID || c.Title)}<TarjetaHw {c} {editando} alternar={() => alternar(c)} />{/each}
+                  {#each h.Tiles ?? [] as c (c.ID || c.Title)}<TarjetaHw {c} {editando} alternar={() => alternar(c)} cambiarIcono={() => (icono = { key: c.Key, name: c.Title, icon: c.IconSet })} />{/each}
                 </div>
               {:else if sec.ID === "section:charts"}
                 <div class={grillaGraficos} {@attach ordenar(h, "Charts")}>
@@ -228,7 +230,7 @@
                 </div>
               {:else if sec.ID === "section:guests"}
                 <div class={grilla} {@attach ordenar(h, "GuestCards")}>
-                  {#each h.GuestCards ?? [] as c (c.ID || c.Title)}<TarjetaHw {c} {editando} alternar={() => alternar(c)} />{/each}
+                  {#each h.GuestCards ?? [] as c (c.ID || c.Title)}<TarjetaHw {c} {editando} alternar={() => alternar(c)} cambiarIcono={() => (icono = { key: c.Key, name: c.Title, icon: c.IconSet })} />{/each}
                 </div>
                 <div class={grillaGraficos} {@attach ordenar(h, "GuestCharts")}>
                   {#each h.GuestCharts ?? [] as c (c.ID || c.Title)}<Grafico spec={c} {editando} alternar={() => alternar(c)} />{/each}
@@ -250,6 +252,8 @@
     {/if}
   {/if}
 </Marco>
+
+<Icono objetivo={icono} cerrar={() => (icono = null)} guardado={pagina.recargar} />
 
 {#snippet red(rx: string, tx: string)}
   <span class="inline-flex items-center gap-1 [&_svg]:size-3"><ArrowDown aria-label="Recibe" />{rx}<ArrowUp class="ms-2" aria-label="Envía" />{tx}</span>
