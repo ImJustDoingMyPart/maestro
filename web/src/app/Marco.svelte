@@ -180,16 +180,18 @@
       </div>
       {@render acciones?.()}
     </header>
-    <main class="flex flex-1 flex-col gap-4 p-4 pb-16 md:p-6">{@render children()}</main>
+    <main class="flex flex-1 flex-col gap-4 p-4 md:p-6">{@render children()}</main>
+    <!-- En el teléfono, la navegación queda pegada abajo con sticky y no
+         fixed: ocupa su lugar al final de la columna, así el final del
+         contenido nunca queda debajo de ella. -->
+    <nav data-nav-celu class="bg-background sticky bottom-0 z-10 grid grid-cols-4 border-t px-1 py-2 md:hidden">
+      {#each secciones.slice(0, 3) as d (d.t)}
+        {@render boton(d.t, d.i, d.t === activo, d.u, d.n)}
+      {/each}
+      {@render boton("Más", Ellipsis, false, "", ocultos + sinLeer, () => (mas = true))}
+    </nav>
   </div>
 </div>
-
-<nav data-nav-celu class="bg-background fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 border-t px-1 py-2 md:hidden">
-  {#each secciones.slice(0, 3) as d (d.t)}
-    {@render boton(d.t, d.i, d.t === activo, d.u, d.n)}
-  {/each}
-  {@render boton("Más", Ellipsis, false, "", ocultos + sinLeer, () => (mas = true))}
-</nav>
 
 {#snippet boton(t: string, Icono: Component, sel: boolean, u: string, n?: number, abrir?: () => void)}
   {@const activa = sel}

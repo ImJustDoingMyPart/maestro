@@ -587,7 +587,7 @@
 {#if aviso}
   <div
     class={cn(
-      "fixed inset-x-4 bottom-16 z-50 rounded-flotante px-4 py-3 md:start-auto md:end-6 md:bottom-6 md:max-w-dialogo",
+      "fixed inset-x-4 top-4 z-50 rounded-flotante px-4 py-3 md:start-auto md:end-6 md:top-auto md:bottom-6 md:max-w-dialogo",
       aviso.error ? "bg-mal text-primary-foreground" : "bg-primary text-primary-foreground",
     )}
     role={aviso.error ? "alert" : "status"}
