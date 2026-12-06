@@ -36,6 +36,9 @@
   import Horas from "$lib/components/Horas.svelte";
   import Sigla from "$lib/components/Sigla.svelte";
 
+  // demo llega como a todas las páginas; el muestrario es igual en los dos.
+  let {}: { demo?: boolean } = $props();
+
   // Tema: el del sistema, o claro u oscuro a mano para comparar.
   let tema = $state("sistema");
   $effect(() => {

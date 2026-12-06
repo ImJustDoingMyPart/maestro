@@ -176,9 +176,11 @@ func newDemoHandler(logger *slog.Logger, ic *icons.Resolver) (http.Handler, erro
 	mux.HandleFunc("GET /muestrario", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r, muestraData(ic))
 	})
-	mux.HandleFunc("GET /nuevo/muestrario", func(w http.ResponseWriter, r *http.Request) {
-		p.render(w, logger, "nuevo", pageData{Title: "Muestrario", Demo: true})
-	})
+	for path, title := range map[string]string{"/nuevo/muestrario": "Muestrario", "/nuevo": "Servicios"} {
+		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
+			p.render(w, logger, "nuevo", pageData{Title: title, Demo: true})
+		})
+	}
 	mux.HandleFunc("GET /hardware", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r, pageData{Title: "Hardware"})
 	})

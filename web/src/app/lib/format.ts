@@ -21,4 +21,16 @@ export function dateTime(t: string | null | undefined): string {
   return d ? dateTimeFmt.format(d) : "";
 }
 
+// cpu da "12,4 %" (porcentaje de un núcleo, como docker stats); "—" sin
+// medición.
+const decimal = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
+export const cpu = (v: number | null | undefined): string => (v == null ? "—" : decimal.format(v) + " %");
+
+// bytes da "512 MiB" o "2,1 GiB"; "—" sin medición.
+export function bytes(v: number | null | undefined): string {
+  if (v == null) return "—";
+  const mib = v / 2 ** 20;
+  return mib < 1024 ? Math.round(mib) + " MiB" : decimal.format(mib / 1024) + " GiB";
+}
+
 export const plural = (n: number, one: string, many: string): string => n + " " + (n === 1 ? one : many);

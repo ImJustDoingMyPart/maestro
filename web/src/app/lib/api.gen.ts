@@ -49,7 +49,7 @@ export interface ApiCard {
   stateLabel: string;
   reason: string;
   group: string;
-  members: ApiMember[] | null;
+  members: ApiMember[];
   stackHref: string;
   metricsHref: string;
   nameLocked: boolean;
@@ -74,7 +74,7 @@ export interface ApiGroup {
   locked: boolean;
   empty: boolean;
   orderLocked: boolean;
-  cards: ApiCard[] | null;
+  cards: ApiCard[];
 }
 
 export interface ApiHostProblem {
@@ -125,12 +125,12 @@ export interface ApiNotifications {
 export interface ApiPortada {
   live: boolean;
   demo: boolean;
-  groups: ApiGroup[] | null;
+  groups: ApiGroup[];
   summary: ApiSummary;
   hiddenCount: number;
   foundPending: number;
   foundFailing: number;
-  hostProblems: ApiHostProblem[] | null;
+  hostProblems: ApiHostProblem[];
   updated: string;
 }
 

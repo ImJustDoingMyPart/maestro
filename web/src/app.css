@@ -114,6 +114,12 @@
 	--serie-3: oklch(0.68 0 0);
 	--serie-4: oklch(0.8 0 0);
 	color-scheme: light;
+	/* Duraciones y curva para lo que se anima desde JS (lib/motion.ts y
+	   el arrastre de lib/sortable.ts), con los nombres de maestro.css. */
+	--dur-s: 150ms;
+	--dur-m: 200ms;
+	--dur-l: 300ms;
+	--ease: cubic-bezier(0.2, 0, 0, 1);
 }
 .dark {
 	--filete: oklch(1 0 0 / 14%);
@@ -155,7 +161,9 @@
 	--container-pagina: 80rem;
 	--container-dialogo: min(28rem, 100vw - 2rem);
 	--container-angosto: 24rem;
-	--container-menu: 12rem;
+	--container-menu: 14rem;
+	/* El lateral del marco en la computadora. */
+	--container-lateral: 15rem;
 
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
@@ -273,6 +281,14 @@
 /* Columnas de .balanceado: cols-2, cols-3… */
 @utility cols-* {
 	--cols: --value(integer);
+}
+
+/* Lo que se arrastra (lib/sortable.ts): el hueco que deja queda tenue. */
+.drag-ghost {
+	opacity: 40%;
+}
+.drag-chosen {
+	cursor: grabbing;
 }
 
 /* Encabezado de una caja con una acción a la derecha. */

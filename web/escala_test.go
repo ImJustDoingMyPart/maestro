@@ -119,9 +119,16 @@ func clasesDe(nombre, src string) []claseLeida {
 					continue
 				}
 				fin := desde + m[1]
-				// Una cadena seguida de ":" es la clave de un objeto
-				// ("icon-xs": …), no una clase.
-				if resto := strings.TrimLeft(src[fin:], " \t"); strings.HasPrefix(resto, ":") {
+				// Una cadena entre "{" o "," y ":" es la clave de un
+				// objeto ("icon-xs": …), no una clase; en un ternario
+				// (ok ? "a" : "b") la precede "?" y sí lo es. Tampoco es
+				// clase la de una comparación (estado === "down").
+				antes := strings.TrimRight(src[:desde+m[0]], " \t\n")
+				resto := strings.TrimLeft(src[fin:], " \t")
+				if strings.HasPrefix(resto, ":") && (strings.HasSuffix(antes, "{") || strings.HasSuffix(antes, ",")) {
+					continue
+				}
+				if strings.HasSuffix(antes, "==") || strings.HasSuffix(antes, "!=") {
 					continue
 				}
 				add(src[desde+m[2*g]:desde+m[2*g+1]], desde+m[2*g])
@@ -289,14 +296,14 @@ func TestEscalaDetecta(t *testing.T) {
 	const v = tv({ base: "p-13 rounded-caja", variants: { size: { "icon-xs": "size-3.5 [&_svg]:size-4" } } });
 </script>
 <div class="gap-[13px] data-[state=open]:p-2" style="color: red"></div>
-<span class={["px-2.5", ok && "bg-(--x)", "origin-(--bits-menu-origin)"]}></span>`
+<span class={["px-2.5", ok && "bg-(--x)", "origin-(--bits-menu-origin)", e === "p-7" ? "p-9" : ""]}></span>`
 	var got []string
 	for _, c := range clasesDe("x.svelte", src) {
 		if p := problemaDeEscala(c.clase); p != "" {
 			got = append(got, c.clase)
 		}
 	}
-	want := []string{"gap-[13px]", "p-13", "size-3.5", "px-2.5", "bg-(--x)"}
+	want := []string{"gap-[13px]", "p-13", "size-3.5", "px-2.5", "bg-(--x)", "p-9"}
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {

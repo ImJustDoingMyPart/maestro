@@ -12,12 +12,12 @@ import (
 type apiPortada struct {
 	Live         bool             `json:"live"`
 	Demo         bool             `json:"demo"`
-	Groups       []apiGroup       `json:"groups"`
+	Groups       []apiGroup       `json:"groups" ts:"nonnull"`
 	Summary      apiSummary       `json:"summary"`
 	HiddenCount  int              `json:"hiddenCount"`
 	FoundPending int              `json:"foundPending"`
 	FoundFailing int              `json:"foundFailing"`
-	HostProblems []apiHostProblem `json:"hostProblems"`
+	HostProblems []apiHostProblem `json:"hostProblems" ts:"nonnull"`
 	Updated      string           `json:"updated"` // RFC 3339; vacío si no hubo vuelta
 }
 
@@ -41,7 +41,7 @@ type apiGroup struct {
 	Locked      bool      `json:"locked"`
 	Empty       bool      `json:"empty"`
 	OrderLocked bool      `json:"orderLocked"`
-	Cards       []apiCard `json:"cards"`
+	Cards       []apiCard `json:"cards" ts:"nonnull"`
 }
 
 type apiLogo struct {
@@ -64,7 +64,7 @@ type apiCard struct {
 	StateLabel     string      `json:"stateLabel"`
 	Reason         string      `json:"reason"`
 	Group          string      `json:"group"`
-	Members        []apiMember `json:"members"`
+	Members        []apiMember `json:"members" ts:"nonnull"`
 	StackHref      string      `json:"stackHref"`
 	MetricsHref    string      `json:"metricsHref"`
 	NameLocked     bool        `json:"nameLocked"`

@@ -1,16 +1,23 @@
 <!--
-  La interfaz nueva: por ahora solo el muestrario, en /nuevo/muestrario.
-  Las pantallas llegan acá a medida que se rehacen.
+  La interfaz nueva (etapa 12). Cada pantalla se carga entera desde el hub
+  (/nuevo, /nuevo/muestrario); los enlaces a las que todavía no se
+  rehicieron llevan a la interfaz de hoy.
 -->
 <script lang="ts">
+  import type { Component } from "svelte";
   import Muestrario from "./Muestrario.svelte";
+  import Portada from "./Portada.svelte";
 
-  const rutas = [{ re: /^\/nuevo\/muestrario$/, pagina: Muestrario }];
+  const demo = document.getElementById("app")?.hasAttribute("data-demo") ?? false;
+  const rutas: { re: RegExp; pagina: Component<{ demo?: boolean }> }[] = [
+    { re: /^\/nuevo\/?$/, pagina: Portada },
+    { re: /^\/nuevo\/muestrario$/, pagina: Muestrario },
+  ];
   const ruta = rutas.find((r) => r.re.test(location.pathname));
 </script>
 
 {#if ruta}
-  <ruta.pagina />
+  <ruta.pagina {demo} />
 {:else}
   <p class="p-4">No existe esa página.</p>
 {/if}
