@@ -12,6 +12,7 @@
 // tiene que estar corriendo en MAESTRO_HUB (por defecto 127.0.0.1:8090, el de maestro serve).
 import { defineConfig, type ProxyOptions } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
+import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 
 const hub = process.env.MAESTRO_HUB ?? "http://127.0.0.1:8090";
@@ -37,13 +38,20 @@ const toHub: ProxyOptions = {
       const chunks: Buffer[] = [];
       res.on("data", (c: Buffer) => chunks.push(c));
       res.on("end", () => {
-        const page = Buffer.concat(chunks)
-          .toString("utf8")
-          .replace(`<link rel="stylesheet" href="${base}main.css">`, "")
-          .replace(
-            `<script type="module" src="${base}main.js"></script>`,
-            `<script type="module" src="${base}@vite/client"></script><script type="module" src="${base}src/app/main.ts"></script>`,
-          );
+        // Cada shell pide su entrada armada (main en app.html, nuevo en
+        // nuevo.html); en vivo va el fuente, que trae su CSS.
+        let page = Buffer.concat(chunks).toString("utf8");
+        for (const [entrada, fuente] of [
+          ["main", "src/app/main.ts"],
+          ["nuevo", "src/app/nuevo/main.ts"],
+        ]) {
+          page = page
+            .replace(`<link rel="stylesheet" href="${base}${entrada}.css">`, "")
+            .replace(
+              `<script type="module" src="${base}${entrada}.js"></script>`,
+              `<script type="module" src="${base}@vite/client"></script><script type="module" src="${base}${fuente}"></script>`,
+            );
+        }
         const headers = { ...res.headers };
         delete headers["content-length"];
         out.writeHead(res.statusCode ?? 502, headers);
@@ -54,7 +62,7 @@ const toHub: ProxyOptions = {
 };
 
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [tailwindcss(), svelte()],
   base,
   resolve: {
     alias: { $lib: path.resolve("src/app/lib") },
@@ -64,15 +72,17 @@ export default defineConfig({
     emptyOutDir: true,
     target: "es2022",
     modulePreload: false,
-    cssCodeSplit: false,
+    // Cada entrada lleva su CSS: la interfaz nueva (nuevo, con Tailwind)
+    // no puede cargar en la de hoy (main, con Beer CSS), ni al revés.
+    cssCodeSplit: true,
     rollupOptions: {
-      input: { main: "src/app/main.ts" },
+      input: { main: "src/app/main.ts", nuevo: "src/app/nuevo/main.ts" },
       output: {
         entryFileNames: "[name].js",
         chunkFileNames: "chunk-[hash].js",
-        // Con cssCodeSplit en false todo el CSS sale en un archivo, que
-        // app.html pide como main.css.
-        assetFileNames: (a) => (a.names.some((n) => n.endsWith(".css")) ? "main.css" : "[name][extname]"),
+        // El CSS de cada entrada sale con su nombre (main.css, nuevo.css),
+        // que es el que piden las plantillas; las fuentes, con el suyo.
+        assetFileNames: "[name][extname]",
       },
     },
   },

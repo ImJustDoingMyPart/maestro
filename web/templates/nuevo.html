@@ -1,0 +1,19 @@
+{{/* Shell de la interfaz nueva (web/src/app/nuevo, etapa 12): Tailwind y
+     shadcn-svelte, sin Beer CSS. Convive con app.html mientras se rehacen
+     las pantallas; el hub la sirve en /nuevo/…. */}}
+{{define "layout"}}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{.Title}} · Maestro</title>
+  <link rel="stylesheet" href="/static/gen/app/nuevo.css">
+  <script type="module" src="/static/gen/app/nuevo.js"></script>
+</head>
+<body>
+  <div id="app"{{if .Demo}} data-demo{{end}}></div>
+  <noscript><p>Maestro necesita JavaScript.</p></noscript>
+</body>
+</html>
+{{end}}

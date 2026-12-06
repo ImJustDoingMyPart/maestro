@@ -190,6 +190,14 @@ func (s *server) page(w http.ResponseWriter, r *http.Request, code int, data pag
 	s.pages.renderCode(w, s.logger, code, "app", pageData{Title: data.Title, Demo: data.Demo})
 }
 
+// nuevoPage sirve una pantalla de la interfaz nueva (web/src/app/nuevo,
+// etapa 12): por ahora solo el shell, que la dibuja sin pedir datos.
+func (s *server) nuevoPage(title string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		s.pages.render(w, s.logger, "nuevo", pageData{Title: title})
+	}
+}
+
 // wantsJSON dice si el pedido es del router de la aplicación.
 func wantsJSON(r *http.Request) bool {
 	return strings.Contains(r.Header.Get("Accept"), "application/json")

@@ -102,7 +102,7 @@ var demoFound = []Discovered{
 // servicios falsos en la portada, Descubiertos con datos inventados,
 // Hardware vacío y el muestrario. Sin login ni agents.
 func newDemoHandler(logger *slog.Logger, ic *icons.Resolver) (http.Handler, error) {
-	p, err := parsePages(web.Templates, "app")
+	p, err := parsePages(web.Templates, "app", "nuevo")
 	if err != nil {
 		return nil, err
 	}
@@ -143,6 +143,9 @@ func newDemoHandler(logger *slog.Logger, ic *icons.Resolver) (http.Handler, erro
 	})
 	mux.HandleFunc("GET /muestrario", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r, muestraData(ic))
+	})
+	mux.HandleFunc("GET /nuevo/muestrario", func(w http.ResponseWriter, r *http.Request) {
+		p.render(w, logger, "nuevo", pageData{Title: "Muestrario", Demo: true})
 	})
 	mux.HandleFunc("GET /hardware", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r, pageData{Title: "Hardware"})

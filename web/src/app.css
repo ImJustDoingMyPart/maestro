@@ -1,0 +1,300 @@
+/* Estilos de la interfaz nueva: Tailwind con una escala cerrada y el
+   estilo «Líneas» (blanco y negro, filetes, JetBrains Mono para lo que
+   nombra, mide o se toca e Inter para las oraciones que explican).
+
+   El @theme borra todo lo que trae Tailwind (--*: initial) y define solo
+   los tokens propios: una clase que pide un valor que no está acá (un
+   rounded-lg, un text-sm, un shadow-md) no genera CSS, y web/escala_test.go
+   lo marca. Los colores son roles, con un valor por tema en :root y .dark;
+   los radios, uno por familia (PLAN.md, "Coherencia visual"). Los espacios
+   son la grilla de 4 px: --spacing es 0.25rem y el test solo deja los
+   números 0, 0.5, 1, 2, 3, 4, 6, 8, 10 y 16. */
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "@fontsource-variable/inter/wght.css";
+
+/* Tailwind genera solo lo que usa la interfaz nueva. */
+@source "./app/lib/components";
+@source "./app/nuevo";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Variantes de estado de bits-ui (las de shadcn-svelte/tailwind.css). */
+@custom-variant data-open {
+	&:where([data-state="open"]),
+	&:where([data-open]:not([data-open="false"])) {
+		@slot;
+	}
+}
+@custom-variant data-closed {
+	&:where([data-state="closed"]),
+	&:where([data-closed]:not([data-closed="false"])) {
+		@slot;
+	}
+}
+@custom-variant data-checked {
+	&:where([data-state="checked"]),
+	&:where([data-checked]:not([data-checked="false"])) {
+		@slot;
+	}
+}
+@custom-variant data-unchecked {
+	&:where([data-state="unchecked"]),
+	&:where([data-unchecked]:not([data-unchecked="false"])) {
+		@slot;
+	}
+}
+@custom-variant data-disabled {
+	&:where([data-disabled="true"]),
+	&:where([data-disabled]:not([data-disabled="false"])) {
+		@slot;
+	}
+}
+@custom-variant data-active {
+	&:where([data-state="active"]),
+	&:where([data-active]:not([data-active="false"])) {
+		@slot;
+	}
+}
+@custom-variant data-horizontal {
+	&:where([data-orientation="horizontal"]) {
+		@slot;
+	}
+}
+@custom-variant data-vertical {
+	&:where([data-orientation="vertical"]) {
+		@slot;
+	}
+}
+
+@font-face {
+	font-family: "JetBrains Mono";
+	font-weight: 400;
+	font-display: swap;
+	src: url("./fuentes/jetbrains-mono-400.woff2") format("woff2");
+}
+@font-face {
+	font-family: "JetBrains Mono";
+	font-weight: 500;
+	font-display: swap;
+	src: url("./fuentes/jetbrains-mono-500.woff2") format("woff2");
+}
+@font-face {
+	font-family: "JetBrains Mono";
+	font-weight: 600 700;
+	font-display: swap;
+	src: url("./fuentes/jetbrains-mono-600.woff2") format("woff2");
+}
+
+/* Colores por tema. El claro es el de base; .dark lo pisa (lo pone
+   main.ts según el sistema, y el muestrario a mano). En el celular y en
+   oscuro el fondo es negro puro (píxel apagado en AMOLED) y las cajas
+   flotan en gris. */
+:root {
+	--filete: oklch(0 0 0 / 16%);
+	--background: oklch(1 0 0);
+	--foreground: oklch(0.145 0 0);
+	--card: oklch(1 0 0);
+	--popover: oklch(1 0 0);
+	--primary: oklch(0.15 0 0);
+	--primary-foreground: oklch(0.985 0 0);
+	--muted: oklch(0.955 0 0);
+	--muted-foreground: oklch(0.45 0 0);
+	--destructive: oklch(0.577 0.245 27.325);
+	--border: var(--filete);
+	--input: oklch(0 0 0 / 28%);
+	--ring: oklch(0.708 0 0);
+	--bien: oklch(0.696 0.17 162.48);
+	--aviso: oklch(0.769 0.188 70.08);
+	--mal: oklch(0.637 0.237 25.331);
+	--quieto: oklch(0.705 0.015 286.067);
+	--velo: oklch(0 0 0 / 10%);
+	--serie-1: var(--foreground);
+	--serie-2: oklch(0.55 0 0);
+	--serie-3: oklch(0.68 0 0);
+	--serie-4: oklch(0.8 0 0);
+	color-scheme: light;
+}
+.dark {
+	--filete: oklch(1 0 0 / 14%);
+	--background: oklch(0.115 0 0);
+	--foreground: oklch(0.985 0 0);
+	--card: oklch(0.145 0 0);
+	--popover: oklch(0.165 0 0);
+	--primary: oklch(0.96 0 0);
+	--primary-foreground: oklch(0.205 0 0);
+	--muted: oklch(0.22 0 0);
+	--muted-foreground: oklch(0.76 0 0);
+	--destructive: oklch(0.704 0.191 22.216);
+	--input: oklch(1 0 0 / 26%);
+	--ring: oklch(0.556 0 0);
+	--velo: oklch(0 0 0 / 50%);
+	--serie-2: oklch(0.7 0 0);
+	--serie-3: oklch(0.55 0 0);
+	--serie-4: oklch(0.42 0 0);
+	color-scheme: dark;
+}
+@media (max-width: 47.99rem) {
+	.dark {
+		--background: oklch(0 0 0);
+		--card: oklch(0.17 0 0);
+	}
+}
+
+@theme inline {
+	--*: initial;
+
+	--spacing: 0.25rem;
+	--breakpoint-sm: 40rem;
+	--breakpoint-md: 48rem;
+	--breakpoint-lg: 64rem;
+	--breakpoint-xl: 80rem;
+	/* Anchos: el contenido de una página; un diálogo (con 1 rem de aire a
+	   cada lado en el celular); lo angosto, como una hoja lateral o el texto
+	   de un vacío; el mínimo de un menú. */
+	--container-pagina: 80rem;
+	--container-dialogo: min(28rem, 100vw - 2rem);
+	--container-angosto: 24rem;
+	--container-menu: 12rem;
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-popover: var(--popover);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-destructive: var(--destructive);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	/* Lo que tapa la página detrás de un diálogo o una hoja. */
+	--color-velo: var(--velo);
+	--color-transparent: transparent;
+	--color-current: currentColor;
+	/* Estados: el único color de la interfaz, siempre con su texto. */
+	--color-bien: var(--bien);
+	--color-aviso: var(--aviso);
+	--color-mal: var(--mal);
+	--color-quieto: var(--quieto);
+	/* Series de los gráficos, en grises. */
+	--color-serie-1: var(--serie-1);
+	--color-serie-2: var(--serie-2);
+	--color-serie-3: var(--serie-3);
+	--color-serie-4: var(--serie-4);
+
+	--font-interfaz: "JetBrains Mono", ui-monospace, monospace;
+	--font-prosa: "Inter Variable", system-ui, sans-serif;
+	--default-font-family: var(--font-interfaz);
+	--default-mono-font-family: var(--font-interfaz);
+
+	/* Tipos por rol. rotulo es el de los botones, pestañas y encabezados
+	   de tabla (en mayúsculas); chico, segundas líneas y notas; cuerpo, el
+	   texto de siempre; titulo, el de una caja; pagina, el de la página;
+	   cifra, un valor grande (los mosaicos de Hardware). */
+	--text-rotulo: 0.6875rem;
+	--text-rotulo--line-height: 1rem;
+	--text-chico: 0.75rem;
+	--text-chico--line-height: 1rem;
+	--text-cuerpo: 0.875rem;
+	--text-cuerpo--line-height: 1.25rem;
+	--text-titulo: 1rem;
+	--text-titulo--line-height: 1.5rem;
+	--text-pagina: 1.5rem;
+	--text-pagina--line-height: 2rem;
+	--text-cifra: 1.75rem;
+	--text-cifra--line-height: 2rem;
+
+	--font-weight-normal: 400;
+	--font-weight-medio: 500;
+	--font-weight-fuerte: 600;
+
+	--tracking-rotulo: 0.05em;
+
+	/* Radios, uno por familia. caja: tarjetas, filas, gráficos, campos;
+	   control: botones, interruptores, pestañas; flotante: menús, diálogos
+	   y hojas; insignia: insignias y barras; full: puntos y píldoras. */
+	--radius-caja: 0.25rem;
+	--radius-control: 0.25rem;
+	--radius-flotante: 0.25rem;
+	--radius-insignia: 0.125rem;
+	--radius-full: 9999px;
+
+	/* Movimiento: lo que entra frena al llegar, lo que sale arranca rápido. */
+	--ease-salida: cubic-bezier(0.2, 0, 0, 1);
+	--ease-entrada: cubic-bezier(0.3, 0, 1, 1);
+	--animate-girar: spin 1s linear infinite;
+	/* Entrada y salida de menús, diálogos y avisos (las de tw-animate-css,
+	   que el --*: initial borra): las utilidades fade-*, zoom-* y slide-*
+	   ajustan desde dónde. */
+	--animate-in: enter var(--tw-animation-duration, var(--tw-duration, 150ms)) var(--tw-ease, var(--ease-salida)) var(--tw-animation-delay, 0s) var(--tw-animation-iteration-count, 1) var(--tw-animation-direction, normal) var(--tw-animation-fill-mode, none);
+	--animate-out: exit var(--tw-animation-duration, var(--tw-duration, 150ms)) var(--tw-ease, var(--ease-entrada)) var(--tw-animation-delay, 0s) var(--tw-animation-iteration-count, 1) var(--tw-animation-direction, normal) var(--tw-animation-fill-mode, none);
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+	html {
+		font-family: var(--font-interfaz);
+	}
+	body {
+		@apply bg-background text-foreground text-cuerpo;
+	}
+	/* Las oraciones que le explican algo a la persona van en Inter: la
+	   clase nota (ayudas sueltas, con su filete) y las descripciones de los
+	   vacíos y los diálogos. */
+	.nota {
+		border-inline-start: 1px solid var(--input);
+		padding-inline-start: --spacing(3);
+	}
+	.nota,
+	[data-slot="empty-description"],
+	[data-slot="dialog-description"],
+	[data-slot="sheet-description"] {
+		font-family: var(--font-prosa);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		*::before,
+		*::after {
+			animation-duration: 0s !important;
+			transition-duration: 0s !important;
+		}
+	}
+}
+
+/* Columnas de .balanceado: cols-2, cols-3… */
+@utility cols-* {
+	--cols: --value(integer);
+}
+
+/* Encabezado de una caja con una acción a la derecha. */
+@utility grid-cols-accion {
+	grid-template-columns: 1fr auto;
+}
+
+/* Disposición de widgets (la regla .balanced de maestro.css): columnas del
+   mismo ancho y sin huecos al final. Mide el contenedor, no la ventana. */
+@utility medido {
+	container-type: inline-size;
+}
+@utility balanceado {
+	--cols: 1;
+	--hueco: --spacing(3);
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--hueco);
+	& > * {
+		display: grid;
+		flex: 0 0 calc((100% - (var(--cols) - 1) * var(--hueco)) / var(--cols));
+		min-width: 0;
+	}
+}
