@@ -20,7 +20,7 @@ import { yaml } from "@codemirror/lang-yaml";
 import { tags as t } from "@lezer/highlight";
 
 import { Viewer, fillHeight } from "./viewer.js";
-import { dotenv } from "./dotenv.js";
+import { dotenv } from "./dotenv.ts";
 import { issuesFor, tabsToSpaces } from "./issues.js";
 
 // checkDelay es la pausa sin teclear después de la cual se revisa el

@@ -2,9 +2,13 @@
 // Es un StreamLanguage (un tokenizador por renglón) porque no hay un
 // paquete de CodeMirror para .env y no vale la pena una gramática de Lezer.
 
-import { StreamLanguage, LanguageSupport } from "@codemirror/language";
+import { StreamLanguage, LanguageSupport, type StreamParser } from "@codemirror/language";
 
-const parser = {
+interface State {
+  inValue: boolean; // ya pasó el "=": lo que sigue es el valor
+}
+
+const parser: StreamParser<State> = {
   name: "dotenv",
   startState: () => ({ inValue: false }),
   token(stream, state) {
@@ -31,12 +35,12 @@ const parser = {
       return "comment";
     }
     stream.next();
-    while (!stream.eol() && !/[$#\s]/.test(stream.peek())) stream.next();
+    while (!stream.eol() && !/[$#\s]/.test(stream.peek()!)) stream.next();
     return "string";
   },
   languageData: { commentTokens: { line: "#" } },
 };
 
-export function dotenv() {
+export function dotenv(): LanguageSupport {
   return new LanguageSupport(StreamLanguage.define(parser));
 }
