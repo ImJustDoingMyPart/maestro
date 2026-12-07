@@ -30,6 +30,8 @@
   import * as Table from "$lib/components/ui/table/index.ts";
   import * as Tabs from "$lib/components/ui/tabs/index.ts";
   import { Textarea } from "$lib/components/ui/textarea/index.ts";
+import type { ApiPortada } from "$lib/api.gen.ts";
+import Paleta from "./Paleta.svelte";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.ts";
   import * as Tooltip from "$lib/components/ui/tooltip/index.ts";
   import Estado from "$lib/components/Estado.svelte";
@@ -85,6 +87,20 @@
     ["serie-7", "bg-serie-7"],
     ["serie-8", "bg-serie-8"],
   ];
+  // La paleta con los servicios de arriba; elegir uno no sale del
+  // muestrario.
+  let paleta = $state(false);
+  const portadaPaleta = {
+    groups: [
+      {
+        name: "Archivos",
+        cards: [
+          { name: "Immich", host: "debian-vm", group: "Archivos", href: "", stackHref: "#", metricsHref: "#", members: ["immich-server", "database", "redis"].map((name, i) => ({ name, href: "#", state: i === 2 ? "degraded" : "up" })) },
+          ...servicios.slice(1).map((s) => ({ name: s.nombre, host: s.host, group: "Media", href: "#", stackHref: "#", metricsHref: "#", members: [], state: s.estado })),
+        ],
+      },
+    ],
+  } as unknown as ApiPortada;
   let rango = $state("24h");
   let avisar = $state(true);
 </script>
@@ -290,6 +306,8 @@
         </Dialog.Footer>
       </Dialog.Content>
     </Dialog.Root>
+    <Button variant="outline" onclick={() => (paleta = true)}>Paleta (Ctrl+K)</Button>
+    <Paleta bind:abierta={paleta} datos={portadaPaleta} demo verAvisos={() => {}} />
     <Sheet.Root>
       <Sheet.Trigger>
         {#snippet child({ props })}<Button {...props} variant="outline">Hoja</Button>{/snippet}

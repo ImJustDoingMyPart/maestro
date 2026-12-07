@@ -466,3 +466,8 @@
 [data-logs][data-fijo] .log-scroll {
 	height: var(--container-lateral);
 }
+/* La lista de la paleta de comandos: lo que entra en un ancho angosto de
+   alto, y el resto con scroll. */
+[data-slot="command-list"] {
+	max-height: var(--container-angosto);
+}

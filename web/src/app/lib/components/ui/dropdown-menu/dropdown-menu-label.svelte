@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { cn, type WithElementRef } from "$lib/utils.ts";
+	import { rotuloMenu } from "../menu.ts";
 	import type { HTMLAttributes } from "svelte/elements";
 
 	let {
@@ -17,7 +18,7 @@
 	bind:this={ref}
 	data-slot="dropdown-menu-label"
 	data-inset={inset}
-	class={cn("text-muted-foreground px-2 py-1 text-rotulo font-medio uppercase tracking-rotulo data-inset:pl-8", className)}
+	class={cn(rotuloMenu, "data-inset:pl-8", className)}
 	{...restProps}
 >
 	{@render children?.()}

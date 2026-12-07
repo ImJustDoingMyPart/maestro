@@ -82,6 +82,17 @@ try {
   await verTexto(donde, "Web de prueba");
   await sinRecarga(donde);
 
+  // La paleta: Ctrl+K, el nombre y Enter llevan al servicio sin recargar.
+  donde = "paleta";
+  await page.keyboard.press("Control+k");
+  await page.getByPlaceholder("Buscar una pantalla o un servicio").waitFor({ timeout: 5000 });
+  await page.keyboard.type("de prueba");
+  await page.keyboard.press("Enter");
+  await esperarURL(donde, "/services/web");
+  await sinRecarga(donde);
+  await page.goBack();
+  await esperarURL(donde, "/");
+
   donde = "servicio";
   // La tarjeta abre el detalle, y de ahí "Abrir la página".
   await page.getByText("Web de prueba").first().click();

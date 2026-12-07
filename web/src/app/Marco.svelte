@@ -38,6 +38,7 @@
   import Hoja from "$lib/components/Hoja.svelte";
   import { getJSON, getPortada, post } from "$lib/api.ts";
   import Avisos from "./Avisos.svelte";
+  import Paleta from "./Paleta.svelte";
   import { cn } from "$lib/utils.ts";
 
   let {
@@ -98,6 +99,14 @@
     { t: "Exportar maestro.yaml", i: Download, u: "/export" },
   ];
   let mas = $state(false);
+  let paleta = $state(false);
+  // Ctrl+K (⌘K en Mac) abre y cierra la paleta desde cualquier pantalla.
+  function atajo(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      paleta = !paleta;
+    }
+  }
 
   // Avisos: se piden cada 15 segundos mientras la pestaña se ve y la hoja
   // está cerrada. Abrirla marca todo como leído.
@@ -232,4 +241,6 @@
   </div>
 </Hoja>
 
+<svelte:window onkeydown={atajo} />
+<Paleta bind:abierta={paleta} {datos} {demo} verAvisos={abrirAvisos} />
 <Avisos abierta={verAvisos} cerrar={cerrarAvisos} datos={avisos} fallo={falloAvisos} />
