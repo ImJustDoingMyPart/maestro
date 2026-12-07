@@ -1,8 +1,12 @@
 package hub
 
 import (
+	"context"
+	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -86,21 +90,92 @@ func (l *failLimiter) recent(key string, now time.Time) []time.Time {
 	return f
 }
 
-// clientIP es la IP de quien hace el pedido. Detrás de Caddy, RemoteAddr
-// es Caddy y la del cliente es la última de X-Forwarded-For: Caddy la
-// agrega al final, así que lo que mande el cliente en ese header queda
-// antes y no sirve para cambiar de clave. Sin el header (directo, o en
-// --dev), RemoteAddr.
-func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		if ip := strings.TrimSpace(parts[len(parts)-1]); ip != "" {
-			return ip
+// proxies son las direcciones de las que se cree el X-Forwarded-For (el
+// flag --trusted-proxy): IPs, rangos CIDR o nombres de host. Sin ninguna,
+// el header no cuenta. Un nombre se resuelve en cada pedido que lo
+// necesita, que es solo el login: en Docker, la IP de "caddy" cambia
+// cuando se recrea el contenedor.
+type proxies struct {
+	prefixes []netip.Prefix
+	hosts    []string
+	lookup   func(ctx context.Context, host string) ([]netip.Addr, error)
+}
+
+var hostnameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$`)
+
+// parseProxies lee la lista de --trusted-proxy.
+func parseProxies(list []string) (proxies, error) {
+	p := proxies{lookup: func(ctx context.Context, host string) ([]netip.Addr, error) {
+		return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	}}
+	for _, v := range list {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			continue
+		}
+		if pre, err := netip.ParsePrefix(v); err == nil {
+			p.prefixes = append(p.prefixes, pre.Masked())
+		} else if a, err := netip.ParseAddr(v); err == nil {
+			p.prefixes = append(p.prefixes, netip.PrefixFrom(a.Unmap(), a.Unmap().BitLen()))
+		} else if hostnameRe.MatchString(v) {
+			p.hosts = append(p.hosts, v)
+		} else {
+			return proxies{}, fmt.Errorf("--trusted-proxy: %q no es una IP, un rango CIDR ni un nombre de host", v)
 		}
 	}
+	return p, nil
+}
+
+// trusts dice si a es uno de los proxies.
+func (p proxies) trusts(ctx context.Context, a netip.Addr) bool {
+	a = a.Unmap()
+	for _, pre := range p.prefixes {
+		if pre.Contains(a) {
+			return true
+		}
+	}
+	if len(p.hosts) == 0 {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	for _, h := range p.hosts {
+		addrs, err := p.lookup(ctx, h)
+		if err != nil {
+			continue
+		}
+		for _, b := range addrs {
+			if b.Unmap() == a {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// clientIP es la IP de quien hace el pedido. Si la conexión viene de un
+// proxy de confianza (Caddy), la del cliente es la última de
+// X-Forwarded-For: Caddy la agrega al final, así que lo que mande el
+// cliente en ese header queda antes y no sirve para cambiar de clave. Si
+// viene de cualquier otro lado, el header no cuenta: si no, otro
+// contenedor de la misma red podría inventarse una IP por intento y
+// esquivar el límite de logins.
+func (p proxies) clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	xff := r.Header.Get("X-Forwarded-For")
+	if xff == "" {
+		return host
+	}
+	remote, err := netip.ParseAddr(host)
+	if err != nil || !p.trusts(r.Context(), remote) {
+		return host
+	}
+	parts := strings.Split(xff, ",")
+	if ip := strings.TrimSpace(parts[len(parts)-1]); ip != "" {
+		return ip
 	}
 	return host
 }

@@ -325,7 +325,7 @@ El token va siempre en `MAESTRO_AGENT_TOKEN` (no en un flag: se vería en `ps`).
 
 ## Seguridad
 
-- Login desde la primera versión, con un límite de 10 intentos fallidos cada 15 minutos por IP (la última de `X-Forwarded-For`, que pone el proxy).
+- Login desde la primera versión, con un límite de 10 intentos fallidos cada 15 minutos por IP (la de la conexión, o la última de `X-Forwarded-For` si el pedido viene de un proxy nombrado con `--trusted-proxy`).
 - `Content-Security-Policy`: el JavaScript sale solo de `/static`, sin nada en línea ni `eval`. Las contraseñas se guardan como hashes argon2id. La sesión es un token aleatorio en una cookie `HttpOnly`, `Secure` y `SameSite=Lax`, y en la base solo queda su hash.
 - Los POST de otro origen se rechazan con `http.CrossOriginProtection`.
 - El agent no se publica y exige un token Bearer. El token se compara en tiempo constante y no se muestra en los logs.

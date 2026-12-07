@@ -1,8 +1,12 @@
 package hub
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"strings"
 	"testing"
@@ -45,19 +49,72 @@ func TestFailLimiter(t *testing.T) {
 }
 
 func TestClientIP(t *testing.T) {
-	for _, c := range []struct{ remote, xff, want string }{
-		{"10.0.0.2:5555", "", "10.0.0.2"},
-		{"172.18.0.5:443", "203.0.113.7", "203.0.113.7"},
-		{"172.18.0.5:443", "1.2.3.4, 203.0.113.7", "203.0.113.7"}, // lo que manda el cliente queda antes
-		{"[::1]:80", "", "::1"},
+	px, err := parseProxies([]string{"172.18.0.5", "10.9.0.0/16", "caddy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	px.lookup = func(_ context.Context, host string) ([]netip.Addr, error) {
+		if host == "caddy" {
+			return []netip.Addr{netip.MustParseAddr("172.18.0.9")}, nil
+		}
+		return nil, errors.New("no existe")
+	}
+	for _, c := range []struct {
+		px                proxies
+		remote, xff, want string
+	}{
+		{px, "10.0.0.2:5555", "", "10.0.0.2"},
+		{px, "172.18.0.5:443", "203.0.113.7", "203.0.113.7"},
+		{px, "172.18.0.5:443", "1.2.3.4, 203.0.113.7", "203.0.113.7"}, // lo que manda el cliente queda antes
+		{px, "10.9.3.4:443", "203.0.113.7", "203.0.113.7"},            // dentro del rango
+		{px, "172.18.0.9:443", "203.0.113.7", "203.0.113.7"},          // el nombre resuelto
+		{px, "[::ffff:172.18.0.5]:443", "203.0.113.7", "203.0.113.7"}, // IPv4 dentro de IPv6
+		{px, "[::1]:80", "", "::1"},
+		// Otro contenedor de la red: el header que manda no cuenta.
+		{px, "172.18.0.6:443", "203.0.113.7", "172.18.0.6"},
+		// Sin --trusted-proxy, nunca cuenta.
+		{proxies{}, "172.18.0.5:443", "203.0.113.7", "172.18.0.5"},
 	} {
 		r := httptest.NewRequest("POST", "/login", nil)
 		r.RemoteAddr = c.remote
 		if c.xff != "" {
 			r.Header.Set("X-Forwarded-For", c.xff)
 		}
-		if got := clientIP(r); got != c.want {
+		if got := c.px.clientIP(r); got != c.want {
 			t.Errorf("clientIP(%q, %q) = %q, quería %q", c.remote, c.xff, got, c.want)
+		}
+	}
+}
+
+func TestParseProxiesInvalido(t *testing.T) {
+	for _, v := range []string{"caddy;rm", "10.0.0.0/99", "-caddy", "a b"} {
+		if _, err := parseProxies([]string{v}); err == nil {
+			t.Errorf("parseProxies(%q) aceptado", v)
+		}
+	}
+}
+
+// Sin proxy de confianza, cambiar X-Forwarded-For en cada intento no
+// esquiva el límite.
+func TestLoginNoSeEsquivaConXFF(t *testing.T) {
+	srv := testServer(t, Snapshot{Services: []catalog.Service{}})
+	c := client(t)
+	for i := 0; i <= loginMaxFails; i++ {
+		req, _ := http.NewRequest("POST", srv.URL+"/login", strings.NewReader("username=admin&password=mala"))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Origin", srv.URL)
+		req.Header.Set("X-Forwarded-For", fmt.Sprintf("198.51.100.%d", i))
+		res, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		want := http.StatusUnauthorized
+		if i == loginMaxFails {
+			want = http.StatusTooManyRequests
+		}
+		if res.StatusCode != want {
+			t.Fatalf("intento %d = %d, quería %d", i+1, res.StatusCode, want)
 		}
 	}
 }

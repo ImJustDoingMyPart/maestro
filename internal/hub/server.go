@@ -29,6 +29,10 @@ type Options struct {
 	// Dev desactiva el atributo Secure de la cookie, para probar por HTTP
 	// sin Caddy. Nunca en producción.
 	Dev bool
+	// TrustedProxies son los proxies de los que se cree el
+	// X-Forwarded-For (IP, CIDR o nombre de host, como "caddy"). Vacío: la
+	// IP del cliente es la de la conexión.
+	TrustedProxies []string
 }
 
 // Serve corre el hub hasta que se cancele ctx.
@@ -36,6 +40,13 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 	cfg, err := config.Load(opts.ConfigPath)
 	if err != nil {
 		return err
+	}
+	px, err := parseProxies(opts.TrustedProxies)
+	if err != nil {
+		return err
+	}
+	if len(opts.TrustedProxies) == 0 {
+		logger.Info("sin --trusted-proxy: el límite de logins cuenta la IP de la conexión, no X-Forwarded-For")
 	}
 	st, err := store.Open(ctx, opts.DBPath)
 	if err != nil {
@@ -99,7 +110,7 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 	ic := icons.New(filepath.Join(filepath.Dir(opts.DBPath), "icons"), logger)
 	go ic.Run(ctx)
 
-	h, err := newHandler(poller, poller, poller, mon, st, auth.NewSessions(st, !opts.Dev, logger), cfg.APIToken, logger, withIcons(ic), withAlarms(alarms))
+	h, err := newHandler(poller, poller, poller, mon, st, auth.NewSessions(st, !opts.Dev, logger), cfg.APIToken, logger, withIcons(ic), withAlarms(alarms), withTrustedProxies(px))
 	if err != nil {
 		return err
 	}
@@ -171,6 +182,7 @@ type server struct {
 	pages    pages
 	icons    *icons.Resolver // nil: sin logos (tests)
 	logins   *failLimiter    // intentos fallidos de login por IP
+	proxies  proxies         // de quién se cree el X-Forwarded-For
 	alarms   *alarmEngine    // nil: sin alarmas (tests)
 	notif    notifStore      // nil si la base no guarda notificaciones (tests con prefs falsas)
 	logger   *slog.Logger
@@ -189,6 +201,11 @@ type handlerOption func(*server)
 // withIcons sirve /icons/ y pone los logos de los servicios.
 func withIcons(r *icons.Resolver) handlerOption {
 	return func(s *server) { s.icons = r }
+}
+
+// withTrustedProxies dice de quién se cree el X-Forwarded-For.
+func withTrustedProxies(p proxies) handlerOption {
+	return func(s *server) { s.proxies = p }
 }
 
 // withAlarms le da a la campanita las alarmas activas.
@@ -453,7 +470,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	username, password := r.PostFormValue("username"), r.PostFormValue("password")
 
-	ip := clientIP(r)
+	ip := s.proxies.clientIP(r)
 	if blocked, wait := s.logins.Blocked(ip); blocked {
 		mins := int(wait/time.Minute) + 1
 		s.logger.Warn("login frenado por intentos fallidos", "user", username, "ip", ip)

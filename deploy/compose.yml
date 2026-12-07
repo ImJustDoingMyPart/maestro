@@ -16,7 +16,9 @@ services:
     image: maestro:dev
     restart: unless-stopped
     # Sin socket de Docker: el hub solo le pide datos al agent.
-    command: ["serve", "--listen", "0.0.0.0:8090", "--config", "/config/maestro.yaml", "--db", "/data/maestro.db"]
+    # --trusted-proxy: el límite de logins cree el X-Forwarded-For solo si
+    # el pedido viene de Caddy (el contenedor "caddy" de caddy_net).
+    command: ["serve", "--listen", "0.0.0.0:8090", "--config", "/config/maestro.yaml", "--db", "/data/maestro.db", "--trusted-proxy", "caddy"]
     environment:
       MAESTRO_TOKEN_VM: ${MAESTRO_TOKEN_VM:?falta en .env}
       # Avisos a Telegram (telegram: en maestro.yaml), opcionales.

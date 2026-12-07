@@ -107,6 +107,7 @@ func runServe(ctx context.Context, args []string, stderr io.Writer) error {
 	dbPath := fs.String("db", "maestro.db", "base SQLite")
 	dev := fs.Bool("dev", false, "cookie sin Secure, para probar por HTTP en local")
 	demo := fs.Bool("demo", false, "portada con servicios falsos, sin login ni agents")
+	trusted := fs.String("trusted-proxy", "", "proxies de los que se cree X-Forwarded-For, separados por comas: IPs, rangos CIDR o nombres de host (detrás de Caddy en Docker: caddy)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -115,7 +116,7 @@ func runServe(ctx context.Context, args []string, stderr io.Writer) error {
 	if *demo {
 		return hub.ServeDemo(ctx, *listen, logger)
 	}
-	return hub.Serve(ctx, hub.Options{Listen: *listen, ConfigPath: *cfgPath, DBPath: *dbPath, Dev: *dev}, logger)
+	return hub.Serve(ctx, hub.Options{Listen: *listen, ConfigPath: *cfgPath, DBPath: *dbPath, Dev: *dev, TrustedProxies: splitList(*trusted)}, logger)
 }
 
 // runPasswd crea el usuario o le cambia la contraseña. La contraseña se pide
@@ -301,4 +302,12 @@ func currentVersion() string {
 		rev = rev[:12]
 	}
 	return "dev-" + rev + dirty
+}
+
+// splitList parte una lista separada por comas; vacía, nil.
+func splitList(s string) []string {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	return strings.Split(s, ",")
 }
