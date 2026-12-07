@@ -1,0 +1,121 @@
+// Recorre la interfaz en un navegador de verdad (Chromium por
+// playwright-core, sin bajar navegadores): cada pantalla carga sin errores
+// en la consola, pasar de una a otra no recarga la aplicación y Atrás y
+// Adelante vuelven a la pantalla anterior. Lo corre TestNavegador
+// (web/navegador_test.go), que levanta los dos hubs y pasa por el entorno:
+//   NAVEGADOR  el ejecutable de Chromium
+//   HUB        un hub real con el servicio "web" y el usuario de USUARIO y CLAVE
+//   DEMO       un hub en modo --demo
+import { chromium } from "playwright-core";
+
+const { NAVEGADOR, HUB, DEMO, USUARIO, CLAVE } = process.env;
+const fallas = [];
+const falla = (m) => fallas.push(m);
+
+const browser = await chromium.launch({ executablePath: NAVEGADOR, headless: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  let donde = "";
+  // Las respuestas con error se anotan con su URL; el mensaje de consola
+  // que las acompaña ("Failed to load resource") no la dice.
+  page.on("console", (m) => m.type() === "error" && !m.text().startsWith("Failed to load resource") && falla(`${donde}: consola: ${m.text()}`));
+  page.on("response", (r) => r.status() >= 400 && falla(`${donde}: ${r.status()} en ${new URL(r.url()).pathname}`));
+  page.on("pageerror", (e) => falla(`${donde}: excepción: ${e.message}`));
+  page.on("dialog", (d) => {
+    falla(`${donde}: diálogo inesperado: ${d.message()}`);
+    d.dismiss();
+  });
+
+  // La marca vive en window: si una navegación recarga la página, se pierde.
+  const marcar = () => page.evaluate(() => (window.__sinRecarga = true));
+  const sinRecarga = async (que) => {
+    if (!(await page.evaluate(() => window.__sinRecarga === true))) falla(`${que}: recargó la página`);
+  };
+  const esperarURL = async (que, path) => {
+    try {
+      await page.waitForURL((u) => u.pathname === path, { timeout: 5000 });
+    } catch {
+      falla(`${que}: la URL quedó en ${new URL(page.url()).pathname}, se esperaba ${path}`);
+    }
+  };
+  const verTexto = async (que, texto) => {
+    try {
+      await page.getByText(texto, { exact: false }).first().waitFor({ timeout: 5000 });
+    } catch {
+      const hay = (await page.locator("main").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
+      falla(`${que}: no apareció «${texto}»; la página dice «${hay}»`);
+    }
+  };
+
+  // El hub real: login, cada sección del lateral y un servicio.
+  donde = "login";
+  await page.goto(HUB + "/login");
+  await page.fill("#username", USUARIO);
+  await page.fill("#password", CLAVE);
+  await page.click("main form button[type=submit], form[action='/login'] button[type=submit]");
+  await esperarURL("login", "/");
+  await verTexto("portada", "Web de prueba");
+  await marcar();
+
+  for (const [path, texto] of [
+    ["/hardware", "Hardware"],
+    ["/discovered", "Descubiertos"],
+    ["/hidden", "Ocultos"],
+    ["/export", "maestro.yaml"],
+    ["/muestrario", "Muestrario"],
+  ]) {
+    donde = path;
+    await page.locator(`a[href="${path}"]:visible`).first().click();
+    await esperarURL(path, path);
+    await verTexto(path, texto);
+    await sinRecarga(path);
+  }
+
+  // El muestrario no tiene el lateral: se vuelve con Atrás.
+  donde = "atrás del muestrario";
+  await page.goBack();
+  await esperarURL(donde, "/export");
+  await sinRecarga(donde);
+  donde = "/";
+  await page.locator('a[href="/"]:visible').first().click();
+  await esperarURL(donde, "/");
+  await verTexto(donde, "Web de prueba");
+  await sinRecarga(donde);
+
+  donde = "servicio";
+  // La tarjeta abre el detalle, y de ahí "Abrir la página".
+  await page.getByText("Web de prueba").first().click();
+  await page.getByRole("link", { name: "Abrir la página" }).click();
+  await esperarURL("servicio", "/services/web");
+  await verTexto("servicio", "Un servicio externo no tiene logs");
+  await sinRecarga("servicio");
+
+  donde = "atrás";
+  await page.goBack();
+  await esperarURL("atrás", "/");
+  await verTexto("atrás", "Web de prueba");
+  await sinRecarga("atrás");
+
+  donde = "adelante";
+  await page.goForward();
+  await esperarURL("adelante", "/services/web");
+  await sinRecarga("adelante");
+
+  // Recargar una pantalla interna la sirve entera (el hub da el shell).
+  donde = "recarga";
+  await page.reload();
+  await verTexto("recarga", "Web de prueba");
+
+  // El modo demo: las pantallas que sirve.
+  for (const path of ["/", "/hardware", "/discovered", "/muestrario"]) {
+    donde = "demo " + path;
+    const r = await page.goto(DEMO + path);
+    if (!r || r.status() !== 200) falla(`${donde}: respondió ${r?.status()}`);
+    await page.waitForLoadState("networkidle");
+  }
+} finally {
+  await browser.close();
+}
+
+for (const f of fallas) console.log(f);
+process.exit(fallas.length ? 1 : 0);

@@ -226,6 +226,7 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.StripPrefix("/static/", staticHandler()))
+	mux.HandleFunc("GET /favicon.ico", noFavicon)
 	mux.HandleFunc("GET /login", s.loginPage)
 	mux.HandleFunc("POST /login", s.login)
 	mux.HandleFunc("POST /setup", s.setup)
@@ -491,4 +492,12 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 		s.logger.Error("logout", "err", err)
 	}
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
+}
+
+// noFavicon contesta el /favicon.ico que el navegador pide por su cuenta:
+// sin ícono propio, un 204 en vez de un 404 en la consola (o, sin sesión,
+// una redirección al login).
+func noFavicon(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "max-age=86400")
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -25,6 +25,7 @@
     "@types/sortablejs": "1.15.9",
     "bits-ui": "2.22.0",
     "cn": "0.5.2",
+    "playwright-core": "1.65.2",
     "sortablejs": "1.15.7",
     "svelte": "5.57.3",
     "svelte-check": "4.7.9",
