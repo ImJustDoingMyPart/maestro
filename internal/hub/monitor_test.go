@@ -276,6 +276,42 @@ func TestMonitorReinicioConEventoDie(t *testing.T) {
 	}
 }
 
+// Una salida pedida (docker restart, un despliegue, el apagado del
+// server) no degrada, ni la primera vez que el hub ve el contenedor (el
+// hub que se reinició a sí mismo) ni en un reinicio que ve pasar. Una
+// caída después sí.
+func TestMonitorReinicioPedido(t *testing.T) {
+	st, _ := openStore(t)
+	m, _ := newTestMonitor(t, st)
+	const id = "web/app"
+	exit := func(n int) *int { return &n }
+	snap := func(c catalog.Container) Snapshot {
+		c.ID, c.Name, c.Host = "c1", "app", "vm"
+		return Snapshot{
+			Hosts:    []HostStatus{{Name: "vm", OK: true}},
+			Services: []catalog.Service{{ID: id, Source: catalog.SourceCompose, Host: "vm", Containers: []catalog.Container{c}}},
+		}
+	}
+	t0 := time.Now().Add(-5 * time.Minute)
+
+	m.Update(snap(catalog.Container{State: "running", StartedAt: t0, LastExitCode: exit(0), LastExitAt: t0.Add(-2 * time.Second), LastExitRequested: true}))
+	if s := m.Status(id); s.State != "up" {
+		t.Errorf("primera vista después de un restart pedido: %+v", s)
+	}
+
+	t1 := t0.Add(time.Minute)
+	m.Update(snap(catalog.Container{State: "running", StartedAt: t1, LastExitCode: exit(143), LastExitAt: t1.Add(-time.Second), LastExitRequested: true}))
+	if s := m.Status(id); s.State != "up" {
+		t.Errorf("restart pedido visto por el hub: %+v", s)
+	}
+
+	t2 := t1.Add(time.Minute)
+	m.Update(snap(catalog.Container{State: "running", StartedAt: t2, LastExitCode: exit(0), LastExitAt: t2.Add(-time.Second)}))
+	if s := m.Status(id); s.Reason() != "app reiniciado (exit 0)" {
+		t.Errorf("caída con exit 0, sin kill: %+v", s)
+	}
+}
+
 func TestMonitorPrimeraVistaSinReinicio(t *testing.T) {
 	st, _ := openStore(t)
 	m, _ := newTestMonitor(t, st)

@@ -396,7 +396,7 @@ func (p *Poller) rebuildLocked(at time.Time) {
 				Host: name, ID: c.ID, Name: c.Name, Image: c.Image,
 				State: c.State, Health: c.Health, Restarts: c.Restarts,
 				ExitCode: c.ExitCode, StartedAt: c.StartedAt, Labels: c.Labels,
-				LastExitCode: c.LastExitCode, LastExitAt: c.LastExitAt,
+				LastExitCode: c.LastExitCode, LastExitAt: c.LastExitAt, LastExitRequested: c.LastExitRequested,
 			})
 		}
 	}

@@ -87,3 +87,40 @@ func TestExitFromEvent(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordSalidaPedida(t *testing.T) {
+	at := time.Unix(1_800_000_000, 0)
+	ev := func(action events.Action, id string, d time.Duration, attrs map[string]string) events.Message {
+		return events.Message{Type: events.ContainerEventType, Action: action, TimeNano: at.Add(d).UnixNano(),
+			Actor: events.Actor{ID: id, Attributes: attrs}}
+	}
+	die := func(id string, d time.Duration) events.Message {
+		return ev(events.ActionDie, id, d, map[string]string{"exitCode": "0"})
+	}
+	kill := func(id string, d time.Duration, sig string) events.Message {
+		return ev(events.ActionKill, id, d, map[string]string{"signal": sig})
+	}
+	c := &Client{exits: map[string]exitInfo{}, kills: map[string]time.Time{}}
+	for _, m := range []events.Message{
+		kill("parado", 0, "15"), die("parado", 3*time.Second), // docker stop
+		kill("lento", 0, "15"), kill("lento", 10*time.Second, "9"), die("lento", 10*time.Second), // stop con SIGKILL
+		die("caido", 0),                                      // se cayó solo
+		kill("recarga", 0, "1"), die("recarga", time.Second), // HUP para recargar y después se cae
+		kill("viejo", 0, "15"), die("viejo", 5*time.Minute), // el kill quedó lejos
+	} {
+		c.record(m)
+	}
+	for id, want := range map[string]bool{"parado": true, "lento": true, "caido": false, "recarga": false, "viejo": false} {
+		if got := c.exits[id].requested; got != want {
+			t.Errorf("%s: requested = %v, quería %v", id, got, want)
+		}
+	}
+	if len(c.kills) != 0 {
+		t.Errorf("kills sin consumir: %v", c.kills)
+	}
+	// Un kill consumido por su die no hace pedida la caída siguiente.
+	c.record(die("parado", time.Minute))
+	if c.exits["parado"].requested {
+		t.Error("la caída después de un stop quedó como pedida")
+	}
+}

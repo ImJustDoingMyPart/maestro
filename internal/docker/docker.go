@@ -22,7 +22,8 @@ type Client struct {
 	api *client.Client
 
 	mu    sync.Mutex
-	exits map[string]exitInfo // por ID de contenedor; lo llena WatchExits
+	exits map[string]exitInfo  // por ID de contenedor; lo llena WatchExits
+	kills map[string]time.Time // último kill que pide parar, por ID
 }
 
 // exitInfo es la última vez que terminó un contenedor. Docker borra el exit
@@ -31,6 +32,24 @@ type Client struct {
 type exitInfo struct {
 	code int
 	at   time.Time
+	// requested es si alguien lo paró (docker stop o restart, compose
+	// restart o down, el apagado del daemon): Docker emite un evento
+	// "kill" antes del "die". Un proceso que se cae solo da "die" sin
+	// "kill".
+	requested bool
+}
+
+// stopWindow es cuánto puede tardar un contenedor en terminar después del
+// kill que lo para: docker stop espera 10 s antes del SIGKILL, y
+// stop_grace_period lo alarga.
+const stopWindow = 2 * time.Minute
+
+// reloadSignals son las señales que piden recargar, no parar (docker kill
+// -s HUP a un proxy): un kill con una de estas no hace pedida la salida
+// que venga después.
+var reloadSignals = map[string]bool{
+	"1": true, "10": true, "12": true, "28": true,
+	"SIGHUP": true, "SIGUSR1": true, "SIGUSR2": true, "SIGWINCH": true,
 }
 
 // New crea el cliente desde el entorno (DOCKER_HOST y compañía). La versión
@@ -44,7 +63,7 @@ func New() (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Client{api: api, exits: make(map[string]exitInfo)}, nil
+	return &Client{api: api, exits: make(map[string]exitInfo), kills: make(map[string]time.Time)}, nil
 }
 
 // Close libera las conexiones.
@@ -80,12 +99,17 @@ func (c *Client) Containers(ctx context.Context) ([]agent.Container, error) {
 		alive[out[i].ID] = true
 		if e, ok := c.exits[out[i].ID]; ok {
 			code := e.code
-			out[i].LastExitCode, out[i].LastExitAt = &code, e.at
+			out[i].LastExitCode, out[i].LastExitAt, out[i].LastExitRequested = &code, e.at, e.requested
 		}
 	}
 	for id := range c.exits {
 		if !alive[id] {
 			delete(c.exits, id)
+		}
+	}
+	for id := range c.kills {
+		if !alive[id] {
+			delete(c.kills, id)
 		}
 	}
 	return out, nil
@@ -98,8 +122,8 @@ func (c *Client) Containers(ctx context.Context) ([]agent.Container, error) {
 // reinicio cuenta como reciente durante 10 minutos en el hub.
 const exitReplay = time.Hour
 
-// WatchExits escucha los eventos "die" de Docker y guarda el exit code de
-// cada contenedor, hasta que se cancele ctx. Al abrir el stream pide
+// WatchExits escucha los eventos "die" y "kill" de Docker y guarda el exit
+// code de cada contenedor y si alguien lo paró, hasta que se cancele ctx. Al abrir el stream pide
 // también los de la última hora (exitReplay). Si se corta (Docker
 // reinició, se cayó el socket), lo vuelve a abrir con espera creciente,
 // desde el último evento visto: no se pierde lo que pasó en el medio.
@@ -135,7 +159,7 @@ func (c *Client) watchOnce(ctx context.Context, since time.Time) (time.Time, err
 	defer cancel() // cierra el stream si se sale por un error
 	res := c.api.Events(ctx, client.EventsListOptions{
 		Since:   strconv.FormatInt(since.Unix(), 10),
-		Filters: make(client.Filters).Add("type", "container").Add("event", "die"),
+		Filters: make(client.Filters).Add("type", "container").Add("event", "die").Add("event", "kill"),
 	})
 	var last time.Time
 	for {
@@ -145,14 +169,49 @@ func (c *Client) watchOnce(ctx context.Context, since time.Time) (time.Time, err
 		case err := <-res.Err:
 			return last, err
 		case m := <-res.Messages:
-			if id, e, ok := exitFromEvent(m); ok {
-				c.mu.Lock()
-				c.exits[id] = e
-				c.mu.Unlock()
-				last = e.at
+			if at, ok := c.record(m); ok {
+				last = at
 			}
 		}
 	}
+}
+
+// record guarda un evento "kill" o "die". Devuelve su hora y si lo guardó.
+func (c *Client) record(m events.Message) (time.Time, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if id, at, ok := killFromEvent(m); ok {
+		c.kills[id] = at
+		return at, true
+	}
+	id, e, ok := exitFromEvent(m)
+	if !ok {
+		return time.Time{}, false
+	}
+	if k, ok := c.kills[id]; ok && !e.at.Before(k) && e.at.Sub(k) <= stopWindow {
+		e.requested = true
+	}
+	delete(c.kills, id)
+	c.exits[id] = e
+	return e.at, true
+}
+
+// killFromEvent saca el ID y la hora de un evento "kill" que pide parar
+// (no uno con una señal de recarga).
+func killFromEvent(m events.Message) (string, time.Time, bool) {
+	if m.Type != events.ContainerEventType || m.Action != events.ActionKill || m.Actor.ID == "" ||
+		reloadSignals[m.Actor.Attributes["signal"]] {
+		return "", time.Time{}, false
+	}
+	return m.Actor.ID, eventTime(m), true
+}
+
+// eventTime es la hora de un evento, con nanosegundos si los trae.
+func eventTime(m events.Message) time.Time {
+	if m.TimeNano == 0 {
+		return time.Unix(m.Time, 0)
+	}
+	return time.Unix(0, m.TimeNano)
 }
 
 // exitFromEvent saca el exit code y la hora de un evento "die".
@@ -164,11 +223,7 @@ func exitFromEvent(m events.Message) (string, exitInfo, bool) {
 	if err != nil {
 		return "", exitInfo{}, false
 	}
-	at := time.Unix(0, m.TimeNano)
-	if m.TimeNano == 0 {
-		at = time.Unix(m.Time, 0)
-	}
-	return m.Actor.ID, exitInfo{code: code, at: at}, true
+	return m.Actor.ID, exitInfo{code: code, at: eventTime(m)}, true
 }
 
 // fromSummary pasa del tipo del SDK al que viaja al hub. st es el estado

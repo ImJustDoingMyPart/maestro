@@ -258,7 +258,10 @@ const quickRestart = time.Minute
 // anterior estaba arriba (corriendo o en "restarting"); si estaba detenido,
 // es alguien que lo levantó, no un reinicio. La primera vez que se ve un
 // contenedor no hay vuelta anterior: cuenta como reinicio si el agent lo
-// vio terminar menos de quickRestart antes de su arranque. El exit code
+// vio terminar menos de quickRestart antes de su arranque. Una salida que
+// alguien pidió (docker stop o restart, compose restart, un despliegue,
+// el apagado del server) no es un reinicio: el servicio no se degrada por
+// eso. El exit code
 // sale del evento "die" que vio el agent o, si no, del estado
 // "restarting" que vio el hub.
 func (m *Monitor) trackContainer(c catalog.Container, hostOK bool) {
@@ -271,7 +274,7 @@ func (m *Monitor) trackContainer(c catalog.Container, hostOK bool) {
 		cs = &containerSeen{startedAt: c.StartedAt, up: up}
 		m.containers[c.ID] = cs
 		if c.State == "running" && c.LastExitCode != nil && !c.StartedAt.IsZero() &&
-			!c.LastExitAt.After(c.StartedAt) && c.StartedAt.Sub(c.LastExitAt) < quickRestart {
+			!c.LastExitRequested && !c.LastExitAt.After(c.StartedAt) && c.StartedAt.Sub(c.LastExitAt) < quickRestart {
 			code := *c.LastExitCode
 			cs.restartedAt, cs.restartExit = c.StartedAt, &code
 		}
@@ -283,11 +286,15 @@ func (m *Monitor) trackContainer(c catalog.Container, hostOK bool) {
 	}
 	if cs.up && !cs.startedAt.IsZero() && c.StartedAt.After(cs.startedAt) {
 		exit := cs.lastExit
-		if c.LastExitCode != nil && c.LastExitAt.After(cs.startedAt) && !c.LastExitAt.After(c.StartedAt) {
+		seen := c.LastExitCode != nil && c.LastExitAt.After(cs.startedAt) && !c.LastExitAt.After(c.StartedAt)
+		if seen {
 			code := *c.LastExitCode
 			exit = &code
 		}
-		cs.restartedAt, cs.restartExit, cs.lastExit = c.StartedAt, exit, nil
+		if !seen || !c.LastExitRequested {
+			cs.restartedAt, cs.restartExit = c.StartedAt, exit
+		}
+		cs.lastExit = nil
 	}
 	if c.StartedAt.After(cs.startedAt) {
 		cs.startedAt = c.StartedAt

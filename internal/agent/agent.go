@@ -33,9 +33,13 @@ type Container struct {
 	// al contenedor (evento "die" de Docker); nil si no lo vio. A
 	// diferencia de ExitCode, sobreviven a que el contenedor vuelva a
 	// arrancar.
-	LastExitCode *int              `json:"last_exit_code,omitempty"`
-	LastExitAt   time.Time         `json:"last_exit_at,omitzero"`
-	Labels       map[string]string `json:"labels"`
+	LastExitCode *int      `json:"last_exit_code,omitempty"`
+	LastExitAt   time.Time `json:"last_exit_at,omitzero"`
+	// LastExitRequested es si esa salida la pidió alguien (un evento
+	// "kill" antes del "die": docker stop, un restart, el apagado del
+	// daemon) y no fue una caída.
+	LastExitRequested bool              `json:"last_exit_requested,omitempty"`
+	Labels            map[string]string `json:"labels"`
 }
 
 // ContainersResponse es el cuerpo de GET /v1/containers. Va envuelto en un

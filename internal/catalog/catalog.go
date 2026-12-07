@@ -30,7 +30,10 @@ type Container struct {
 	// ExitCode.
 	LastExitCode *int
 	LastExitAt   time.Time
-	Labels       map[string]string
+	// LastExitRequested: esa salida la pidió alguien (docker stop, un
+	// restart, el apagado del daemon); no fue una caída.
+	LastExitRequested bool
+	Labels            map[string]string
 }
 
 // Source dice de dónde sale un servicio.
