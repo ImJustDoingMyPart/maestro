@@ -20,7 +20,7 @@ type Vigia struct {
 	URL    string
 	Every  time.Duration
 	Fails  int
-	Check  func(ctx context.Context) error            // pregunta una vez
+	Check  func(ctx context.Context) error              // pregunta una vez
 	Send   func(ctx context.Context, text string) error // avisa
 	Logger *slog.Logger
 
