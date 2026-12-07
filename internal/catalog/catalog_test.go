@@ -116,6 +116,13 @@ func TestBuild(t *testing.T) {
 			}()},
 		},
 		{
+			name: "un link que no es http(s) no llega a la tarjeta",
+			containers: []Container{compose("jellyfin", "media-stack", "jellyfin",
+				map[string]string{"homepage.href": "javascript:alert(1)", "maestro.url": "data:text/html,hola"})},
+			want: []Service{composeService("media-stack", "jellyfin", compose("jellyfin", "media-stack", "jellyfin",
+				map[string]string{"homepage.href": "javascript:alert(1)", "maestro.url": "data:text/html,hola"}))},
+		},
+		{
 			name:       "maestro pisa a homepage",
 			containers: []Container{compose("jellyfin", "media-stack", "jellyfin", both)},
 			want: []Service{func() Service {

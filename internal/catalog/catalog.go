@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"maps"
 	"net"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -340,7 +341,7 @@ func (c *Catalog) fromContainers(id string, reps []Container, fs FileService) (S
 	s.Hidden = fs.Hidden
 	s.Icon = pick(fs.Icon, "maestro.icon", "homepage.icon")
 	s.IconFromFile = fs.Icon != ""
-	s.URL = pick(fs.URL, "maestro.url", "homepage.href")
+	s.URL = webURL(pick(fs.URL, "maestro.url", "homepage.href"))
 	s.Description = pick(fs.Description, "maestro.description", "homepage.description")
 
 	ignore := c.boolLabel(labels, "maestro.ignore")
@@ -457,4 +458,16 @@ func (c *Catalog) warnOnce(key, msg string, args ...any) {
 	if !visto {
 		c.logger.Warn(msg, append([]any{"key", key}, args...)...)
 	}
+}
+
+// webURL devuelve raw si es una URL http o https absoluta y "" si no. La
+// URL termina en el href del botón Abrir, y un label puede venir de la
+// imagen (los contenedores heredan los de su imagen): un javascript: o un
+// data: no tienen que llegar ahí.
+func webURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return ""
+	}
+	return raw
 }

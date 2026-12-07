@@ -333,6 +333,11 @@ func (c *Config) validate() error {
 			}
 			pushTokens[s.Check.Push] = key
 		}
+		if s.URL != "" {
+			if err := checkURL(s.URL); err != nil {
+				add("services.%s.url: %v", key, err)
+			}
+		}
 		if strings.Contains(key, "/") {
 			// Pisa a un servicio de compose: host y unit no aplican, y
 			// catalog los ignoraría en silencio.

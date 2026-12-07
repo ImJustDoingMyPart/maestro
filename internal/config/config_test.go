@@ -117,6 +117,11 @@ func TestParseErrores(t *testing.T) {
 			want: []string{"public_url"},
 		},
 		{
+			name: "url de un servicio que no es http(s)",
+			data: "services:\n  router:\n    url: javascript:alert(1)\n",
+			want: []string{"services.router.url"},
+		},
+		{
 			name: "clave desconocida en un servicio",
 			data: "services:\n  router:\n    nmae: Router\n",
 			want: []string{"nmae", "line 3"},
