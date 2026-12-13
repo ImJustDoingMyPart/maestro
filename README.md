@@ -11,6 +11,14 @@ It is a single Go binary with two modes:
 
 Every host with an agent also shows its hardware (CPU, RAM, network, disks, temperatures and SMART) with history, and its systemd units and timers, plus Proxmox LXCs and VMs, arrive in the Discovered tray. The interface comes in English and Spanish (see "Language").
 
+## Screenshots and video
+
+Click an image to watch the tour. Domain names and IP addresses are replaced with example values.
+
+| Desktop | Phone |
+|---|---|
+| [![Desktop](docs/media/maestro-desktop.jpg)](docs/media/maestro-desktop.mp4) | [![Phone](docs/media/maestro-phone.jpg)](docs/media/maestro-phone.mp4) |
+
 ## Development
 
 Requires Go 1.27. Node is needed only to rebuild the interface (`go generate ./web`); `go build` does not use it. Code comments and test messages are written in Spanish.

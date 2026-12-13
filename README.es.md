@@ -11,6 +11,14 @@ Es un solo binario de Go con dos modos:
 
 Cada host con agent muestra además su hardware (CPU, RAM, red, discos, temperaturas y SMART) con historial, y las unidades y timers de systemd y las LXC y VMs de Proxmox llegan a la bandeja de Descubiertos. La interfaz está en inglés y en castellano (ver "Idioma").
 
+## Capturas y video
+
+Tocando una imagen se abre el recorrido. Los dominios y las IPs están reemplazados por valores de ejemplo.
+
+| Escritorio | Celular |
+|---|---|
+| [![Escritorio](docs/media/maestro-desktop.jpg)](docs/media/maestro-desktop.mp4) | [![Celular](docs/media/maestro-phone.jpg)](docs/media/maestro-phone.mp4) |
+
 ## Desarrollo
 
 Requiere Go 1.27. Node hace falta solo para regenerar la interfaz (`go generate ./web`); `go build` no lo usa.
