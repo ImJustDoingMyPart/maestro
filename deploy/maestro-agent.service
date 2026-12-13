@@ -1,6 +1,6 @@
-# Agent de Maestro en un host sin Docker: una LXC o el host de Proxmox.
+# Maestro agent on a host without Docker: an LXC or the Proxmox host.
 #
-# Instalación (como root):
+# Install (as root):
 #   install -m 755 maestro /usr/local/bin/maestro    # CGO_ENABLED=0 go build ./cmd/maestro
 #   install -d -m 700 /etc/maestro
 #   printf 'MAESTRO_AGENT_TOKEN=%s\n' "$(openssl rand -hex 32)" > /etc/maestro/agent.env
@@ -8,12 +8,13 @@
 #   cp maestro-agent.service /etc/systemd/system/ && systemctl daemon-reload
 #   systemctl enable --now maestro-agent
 #
-# Después, en maestro.yaml del hub, el host con la IP de este y el mismo
-# token (por variable de entorno del hub, nunca escrito en el archivo).
+# Then, in the hub's maestro.yaml, add the host with this machine's IP and
+# the same token (through a hub environment variable, never written in the
+# file).
 #
-# En el host de Proxmox se agregan --proxmox y --smart a ExecStart (por eso
-# corre como root). En una LXC alcanza con --docker=false: lee su /proc y
-# su systemd.
+# On the Proxmox host add --proxmox and --smart to ExecStart (that is why it
+# runs as root). In an LXC --docker=false is enough: it reads its own /proc
+# and systemd.
 
 [Unit]
 Description=Maestro agent
@@ -23,13 +24,13 @@ Wants=network-online.target
 
 [Service]
 EnvironmentFile=/etc/maestro/agent.env
-# Cambiar la IP por la del host (la que ve el hub). No publicarlo afuera
-# de la LAN: lo protege el token.
+# Replace the IP with this host's (the one the hub sees). Do not expose it
+# outside the LAN: the token is what protects it.
 ExecStart=/usr/local/bin/maestro agent --listen 192.168.0.X:9101 --docker=false
 Restart=on-failure
 RestartSec=5s
-# Solo lee. ProtectSystem=full deja /usr, /boot y /etc de solo lectura;
-# strict sería más estricto, pero pvesh escribe en /run y /var.
+# Read-only. ProtectSystem=full leaves /usr, /boot and /etc read-only; strict
+# would be tighter, but pvesh writes to /run and /var.
 ProtectSystem=full
 ProtectHome=read-only
 PrivateTmp=true

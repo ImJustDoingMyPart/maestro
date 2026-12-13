@@ -1,343 +1,357 @@
 # Maestro
 
-Panel único para un servidor chico administrado por una persona: una portada con el estado de cada servicio, descubierto solo desde Docker, más los que se declaran a mano. Con el tiempo suma logs en vivo, edición de compose, checks, métricas de hardware y alertas.
+**English** · [Español](README.es.md)
 
-Es un solo binario de Go con dos modos:
+A single panel for a small server run by one person. The home page shows the state of every service, discovered straight from Docker (plus the ones you declare by hand), and each of them has its live logs, its metrics and its `compose.yml`, ready to edit and bring back up. If Immich stops answering, you get a Telegram message, and the service page has a Markdown report, with secrets redacted, to paste into an AI agent.
 
-- `maestro serve`: el **hub**. Web, login y base SQLite. No toca el socket de Docker: le pide los datos a los agents.
-- `maestro agent`: uno por **host**. Lee Docker (si hay), `/proc`, `/sys` y systemd, edita y levanta los stacks de compose, y responde solo al hub, con un token.
+It is a single Go binary with two modes:
 
-Estado: las nueve etapas del plan están hechas; reemplaza a Uptime Kuma, Dozzle y Beszel en el server para el que se escribió. La interfaz es una aplicación de Svelte que no recarga al navegar. Además de lo de abajo, cada host con agent tiene su hardware (CPU, RAM, red, discos, temperaturas, SMART) con historial, cada servicio de Docker su pestaña Métricas, y las unidades y timers de systemd y las LXC y VMs de Proxmox llegan a la bandeja de Descubiertos. Lo de etapas anteriores: Hay portada con login y lista de servicios desde Docker; el semáforo combina el estado de los contenedores con checks HTTP, TCP, DNS y push que corren en el hub, y cada cambio de estado queda guardado. Cada servicio tiene su página con el historial de sus checks, la línea de tiempo (logs en vivo con los cambios de estado intercalados) y, si es de compose, la pestaña Compose para editar el `compose.yml` y el `.env` y correr `up`, `down`, `restart` y `pull`. Cada servicio da además un informe en Markdown, con los secretos censurados, para pegarlo en un agente de IA.
+- `maestro serve`: the **hub**. Web, login and a SQLite database. It never touches the Docker socket; it asks the agents for the data.
+- `maestro agent`: one per **host**. It reads Docker (if there is one), `/proc`, `/sys` and systemd, edits and runs compose stacks, and answers only to the hub, with a token.
 
-## Desarrollo
+Every host with an agent also shows its hardware (CPU, RAM, network, disks, temperatures and SMART) with history, and its systemd units and timers, plus Proxmox LXCs and VMs, arrive in the Discovered tray. The interface comes in English and Spanish (see "Language").
 
-Requiere Go 1.27. Node hace falta solo para regenerar la interfaz (`go generate ./web`); `go build` no lo usa.
+## Development
+
+Requires Go 1.27. Node is needed only to rebuild the interface (`go generate ./web`); `go build` does not use it. Code comments and test messages are written in Spanish.
 
 ```sh
 go vet ./... && go test -race ./...
 go build -o maestro ./cmd/maestro
 ```
 
-### Interfaz
+### Interface
 
-La interfaz es una aplicación de [Svelte](https://svelte.dev/) 5 en `web/src/app/`, más los módulos de `web/src/` que usa (el visor de logs, el editor de Compose con [CodeMirror 6](https://codemirror.net/), los gráficos con [uPlot](https://github.com/leeoniya/uPlot)). La arma [Vite](https://vite.dev/) (`web/vite.config.ts`) y la salida va a `web/static/gen/app/`, que se commitea: `go build` alcanza y Node solo hace falta para tocar la interfaz. Después de tocar `web/src/`:
+The interface is a [Svelte](https://svelte.dev/) 5 application in `web/src/app/`, plus the modules in `web/src/` that it uses (the log viewer, the Compose editor with [CodeMirror 6](https://codemirror.net/), the charts with [uPlot](https://github.com/leeoniya/uPlot)). [Vite](https://vite.dev/) builds it (`web/vite.config.ts`) into `web/static/gen/app/`, which is committed, so `go build` is enough and Node is only needed to work on the interface. After touching `web/src/`:
 
 ```sh
 go generate ./web    # npm ci && npm run build
 ```
 
-Sale en módulos ES con code splitting: `main.js` es la aplicación y el editor y los gráficos son chunks aparte que el navegador baja solo al entrar a Compose o a un gráfico.
+The output is ES modules with code splitting. `main.js` is the application, and the editor and the charts are separate chunks that the browser downloads only when you open Compose or a chart.
 
-Cada página de la aplicación está en la misma URL de dos formas: sin más, el shell (`web/templates/app.html`, que monta la aplicación); con `Accept: application/json`, los datos de la página. Al tocar un link propio la aplicación cambia la URL con `pushState`, pide esos datos y dibuja la página nueva, sin recargar. Solo el login es una página aparte.
+Every page of the application lives at one URL in two forms. By default it is the shell (`web/templates/app.html`, which mounts the application); with `Accept: application/json`, it is the page data. Following an internal link changes the URL with `pushState`, fetches that data and draws the new page without reloading. Only the login is a separate page.
 
-Para desarrollar la interfaz, con un hub corriendo en local con `--dev` (la cookie de sesión sin `Secure`, porque Vite sirve por HTTP), `npm run dev` en `web/` levanta Vite en `http://127.0.0.1:5173`: cambia en vivo el componente que se edita sin perder lo que hay en pantalla y le pasa al hub todo lo demás (páginas, eventos, login, API). El hub se elige con `MAESTRO_HUB` (por defecto `http://127.0.0.1:8090`, el de `maestro serve`).
+To work on the interface, start a local hub with `--dev` (session cookie without `Secure`, since Vite serves over HTTP) and run `npm run dev` in `web/`. Vite listens on `http://127.0.0.1:5173`, swaps the component you edit without losing what is on screen, and passes everything else (pages, events, login, API) to the hub. Pick the hub with `MAESTRO_HUB` (by default `http://127.0.0.1:8090`, the one of `maestro serve`).
 
 ```sh
 cd web && npm run dev
 ```
 
-Las versiones de los paquetes de npm quedan fijas, con el sha512 de cada uno, en `web/package-lock.json`, y `web/.npmrc` lleva `ignore-scripts=true`: ningún paquete ejecuta código al instalarse.
+npm package versions are pinned, each with its sha512, in `web/package-lock.json`, and `web/.npmrc` sets `ignore-scripts=true`, so no package runs code on install.
 
-Dos tests de `web` necesitan Node y los paquetes de npm (sin ellos se saltean): uno falla si el bundle commiteado no sale de `web/src/` tal como está y el otro corre `svelte-check` sobre la interfaz. La lógica pura del visor (niveles, buffer) tiene tests aparte: `node --test web/src/`.
+Some tests in `web` need Node and the npm packages, and are skipped without them. One fails if the committed bundle does not come from `web/src/` as it is, another runs `svelte-check` over the interface. The pure logic of the viewer (levels, buffer) has its own tests: `node --test web/src/`.
 
-### Portada de prueba
+### Demo home page
 
-Sin agents ni login, con servicios inventados:
+No agents and no login, with made-up services:
 
 ```sh
 ./maestro serve --demo --listen 127.0.0.1:8090
 ```
 
-### Agent contra un server remoto
+### Agent against a remote server
 
-El SDK de Docker para Go no entiende `DOCKER_HOST=ssh://`, así que el socket remoto se trae con un túnel de SSH:
+The Docker SDK for Go does not understand `DOCKER_HOST=ssh://`, so bring the remote socket over with an SSH tunnel:
 
 ```sh
 ssh -nNT -o StreamLocalBindUnlink=yes \
     -L "$XDG_RUNTIME_DIR/maestro-docker.sock:/var/run/docker.sock" <server> &
 
 export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/maestro-docker.sock"
-export MAESTRO_AGENT_TOKEN="$(openssl rand -hex 32)"   # mínimo 32 caracteres
+export MAESTRO_AGENT_TOKEN="$(openssl rand -hex 32)"   # at least 32 characters
 ./maestro agent --listen 127.0.0.1:9101 --stacks-dir ~/docker
 ```
 
-Con `--stacks-dir`, la pestaña Compose escribe en esa carpeta y `up`/`down` actúan sobre el Docker de `DOCKER_HOST`: contra el server real, eso es escribir en él. Para probar, mejor un stack de juguete en el Docker local con su propia carpeta.
+With `--stacks-dir`, the Compose tab writes into that folder and `up`/`down` act on the Docker behind `DOCKER_HOST`, so against a real server you are writing to it. For testing, use a toy stack on your local Docker with its own folder.
 
-El usuario remoto tiene que estar en el grupo `docker`. Hablar con el socket de Docker equivale a ser root en ese host.
+The remote user has to be in the `docker` group. Talking to the Docker socket is equivalent to being root on that host.
 
 ### Hub
 
 ```sh
-./maestro passwd --db maestro.db --user <usuario>   # pide la contraseña dos veces
+./maestro passwd --db maestro.db --user <user>   # asks for the password twice
 export MAESTRO_TOKEN_VM="$MAESTRO_AGENT_TOKEN"
 ./maestro serve --dev --config maestro.yaml --db maestro.db
 ```
 
-`--dev` deja la cookie de sesión sin `Secure` para poder entrar por `http://`. Sin `--dev`, el hub espera estar detrás de un proxy con HTTPS.
+`--dev` leaves the session cookie without `Secure` so you can log in over `http://`. Without it, the hub expects to sit behind an HTTPS proxy.
 
-## Portada
+## Home page
 
-Tarjetas por grupo. Los grupos van en el orden que se les dio (arrastrando o con `groups:` en el archivo) y después por nombre, sin distinguir mayúsculas, con "Otros" (las tarjetas sin grupo) siempre al final; las tarjetas, en el orden en que se las arrastró y después por nombre. Se refresca cada 15 segundos.
+Cards by group. Groups follow the order you gave them (by dragging, or with `groups:` in the file) and then go by name, ignoring case, with "Other" (cards without a group) always last. Cards follow the order you dragged them into and then go by name. The page refreshes every 15 seconds.
 
-- **Todas las tarjetas tienen la misma forma.** Arriba el logo, el nombre y una segunda línea (el motivo si algo anda mal, si no la descripción); abajo el estado y cuatro botones siempre en el mismo lugar: servicios del stack, Métricas, Compose y Abrir. El que no aplica a esa tarjeta queda apagado en su lugar, así dos tarjetas no se ven distintas por tener distintas cosas. Nombre y segunda línea se cortan con "…" (el texto entero queda al pasar el mouse): el contenido no cambia el tamaño de la tarjeta.
-- **Un stack, una tarjeta.** Un proyecto de compose con más de un servicio es una sola tarjeta (Immich, no sus cinco contenedores). Si uno solo de sus servicios tiene link, la tarjeta toma su nombre, grupo, logo y link; si no, el nombre del proyecto y el primer grupo que declare alguno de sus servicios. Su semáforo es el peor de sus servicios, con el motivo de ese servicio. Al tocarla (o su botón con la cantidad de servicios) se despliegan sus servicios, cada uno con su semáforo y el link a su página. La portada recuerda qué tarjetas están desplegadas mientras dure la pestaña del navegador. Una tarjeta de un servicio suelto lleva a su página.
-- **Sacar del stack.** Un servicio sale de la tarjeta de su stack a una propia con "Sacar del stack" en su menú, con `maestro.separate: "true"` o con `separate: true` en el archivo; "Volver al stack" lo devuelve.
-- **Menú de tres puntos** arriba a la derecha de cada tarjeta, y en cada servicio dentro de un stack: **Cambiar nombre**, **Mover a grupo** (uno que no existe se crea; vacío va a Otros; "Grupo original" vuelve al de los labels), **Sacar del stack** o **Volver al stack**, **Editar** (solo los servicios externos creados desde la interfaz) y **Ocultar**. Mientras un menú o un diálogo están abiertos, la portada no se refresca.
-- **Ocultar.** Ocultar solo la saca de la portada: el estado se sigue calculando y la página del servicio sigue existiendo. `/hidden` lista lo oculto, con un botón para mostrarlo de nuevo. Es distinto de `maestro.ignore`, que saca al servicio del catálogo.
-- **Modo edición** (botón "Editar" arriba): las tarjetas se arrastran dentro de su grupo y de un grupo a otro, y los grupos por su manija; en el celular, manteniendo apretado un momento. Cada grupo tiene botones para cambiarle el nombre (si ya existe uno con el nombre nuevo, los dos quedan en uno) y borrarlo (sus tarjetas pasan a Otros), y abajo están "Nuevo grupo" (aparece vacío al final), "Agregar servicio externo", "Descubiertos", "Ocultos" y "Exportar a maestro.yaml". Mientras dura, la portada no se refresca ni los links navegan.
-- **Servicios externos** (`/externals/new`): lo que no se descubre (el router, un sitio web), con un check HTTP o TCP validado igual que en el archivo. El check push queda solo en el archivo: su token es un secreto. Tampoco se aceptan URLs con usuario y contraseña.
-- **Descubiertos** (`/discovered`): las unidades y timers de systemd y las LXC y VMs de Proxmox que encuentran los agents no van solos a la portada; "Mostrar" las pasa. Ver "Descubiertos" abajo.
-- **Exportar** (`/export`, o `/export.yaml` para bajarlo): lo configurado desde la interfaz como secciones de `maestro.yaml`, para versionarlo y rearmar el hub sin perderlo. No trae hosts ni tokens: la interfaz no guarda secretos. El orden de las tarjetas dentro de cada grupo no se exporta.
+- **All cards have the same shape.** On top, the logo, the name and a second line (the reason if something is wrong, otherwise the description); below, the state and four buttons always in the same place: services in the stack, Metrics, Compose and Open. A button that does not apply to a card is greyed out in its spot. Name and second line are cut with "…" (hover to read them in full), so content never changes the size of a card.
+- **One stack, one card.** A compose project with more than one service is a single card (Immich, not its five containers). If only one of its services has a link, the card takes its name, group, logo and link; otherwise, the project name and the first group declared by any of its services. Its status light is the worst of its services, with that service's reason. Tapping it (or its button with the number of services) unfolds the services, each with its own light and a link to its page. The home page remembers which cards are unfolded for as long as the browser tab lives. A card of a single service leads to its page.
+- **Taking a service out of its stack.** A service moves from its stack's card to one of its own with "Take out of the stack" in its menu, with `maestro.separate: "true"` or with `separate: true` in the file; "Back to the stack" returns it.
+- **Three-dot menu** at the top right of each card, and on each service inside a stack: **Rename**, **Move to group** (a group that does not exist is created; empty goes to Other; "Original group" returns to the one from the labels), **Take out of the stack** or **Back to the stack**, **Edit** (only external services created from the interface) and **Hide**. While a menu or a dialog is open, the home page does not refresh.
+- **Hiding** only takes a card off the home page. Its state is still computed and the service page still exists. `/hidden` lists what is hidden, with a button to show it again. `maestro.ignore` is different, because it removes the service from the catalog.
+- **Edit mode** (the "Edit" switch at the top): cards can be dragged within their group and across groups, and groups by their handle; on a phone, after holding for a moment. Each group has buttons to rename it (if a group with the new name already exists, the two merge) and delete it (its cards go to Other), and you can also create a new group or an external service. While editing, the page does not refresh and links do not navigate.
+- **External services** (`/externals/new`): whatever cannot be discovered (the router, a website), with an HTTP or TCP check validated as in the file. The push check stays in the file only, because its token is a secret. URLs with a user and password are rejected too.
+- **Discovered** (`/discovered`): systemd units and timers and Proxmox LXCs and VMs found by the agents do not go to the home page on their own; "Show" puts them there. See "Discovered" below.
+- **Export** (`/export`, or `/export.yaml` to download): what you configured from the interface as `maestro.yaml` sections, so you can version it and rebuild the hub without losing it. It carries no hosts or tokens, since the interface stores no secrets. The order of cards within each group is not exported.
 
-Todo lo que se configura desde la interfaz se guarda en la base del hub y pisa a los labels, pero no al archivo: si `maestro.yaml` fija un nombre, un grupo, `separate`, `hidden` o el orden de los grupos, el control correspondiente queda deshabilitado (y el hub responde 409 si se lo pide igual).
+Everything configured from the interface is stored in the hub's database and overrides labels, but not the file. If `maestro.yaml` fixes a name, a group, `separate`, `hidden` or the order of the groups, the matching control is disabled (and the hub answers 409 if asked anyway).
 
 ### Logos
 
-Cada tarjeta lleva el logo de su aplicación, de [dashboard-icons](https://github.com/homarr-labs/dashboard-icons) (los mismos que usa Homepage, unos 3800) y, para lo que no tiene, de [selfh.st/icons](https://github.com/selfhst/icons) (unos 3000, CC BY 4.0). El navegador nunca le pide nada a un tercero: pide `/icons/…` al hub, que baja cada logo la primera vez (de jsDelivr o, si jsDelivr no lo sirve, de GitHub) y lo guarda en `icons/`, al lado de la base. Los índices de las dos colecciones también quedan ahí y se renuevan una vez por semana; sin Internet, el hub usa lo que ya tiene y las tarjetas sin logo llevan un ícono genérico.
+Each card carries the logo of its application, from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons) (the ones Homepage uses, about 3800) and, for what it lacks, from [selfh.st/icons](https://github.com/selfhst/icons) (about 3000, CC BY 4.0). The browser never asks a third party for anything. It requests `/icons/…` from the hub, which downloads each logo the first time (from jsDelivr or, if jsDelivr does not serve it, from GitHub) and keeps it in `icons/`, next to the database. The indexes of both collections are kept there too and renewed once a week; with no Internet, the hub uses what it has and cards without a logo get a generic icon.
 
-- **Sin configurar nada.** El hub busca el logo por el nombre del servicio, el servicio y el proyecto de compose, la imagen (`ghcr.io/immich-app/immich-server` da `immich`; los que reempaquetan, como `linuxserver` o `jlesage`, no cuentan) y la unidad de systemd (`AdGuardHome.service` da `adguard-home`). Ignora mayúsculas, guiones y palabras de relleno al final (`-server`, `-app`, `-web`) y, como último recurso, prueba con la primera palabra (`restic-backup.timer` da `restic`).
-- **Elegido desde la interfaz**: "Cambiar ícono" en el menú de tres puntos de una tarjeta, en Descubiertos y, en el modo edición de Hardware, en cada LXC o VM. Busca en las dos colecciones mientras se escribe; "Automático" vuelve al que se adivina. Gana a los labels, no al archivo.
-- **Declarado** con `maestro.icon`, `homepage.icon` o `icon:` en el archivo, en el formato de Homepage: `immich` o `immich.png` (dashboard-icons, y si no está, selfh.st), `sh-aiostreams` (selfh.st), `mdi-dumbbell` ([Material Design Icons](https://pictogrammers.com/library/mdi/)), `si-github` ([Simple Icons](https://simpleicons.org)) o una URL. Un nombre de [Material Symbols](https://fonts.google.com/icons) (`shield`, `router`) se dibuja con su equivalente de [Lucide](https://lucide.dev) si está en la tabla de `web/src/app/lib/simbolos.ts` (unos 80, los comunes en un servidor casero, que se ven en `/muestrario`); uno que no está deja las dos primeras letras del nombre.
-- Los logos con variante clara y oscura siguen el tema del sistema. Cuál es cuál lo decide el hub midiendo los colores de cada SVG, porque dashboard-icons no nombra siempre igual sus variantes.
-- **Centrado óptico**: cada logo trae su propio margen dentro del archivo. El navegador lo dibuja en un canvas, busca dónde están sus píxeles visibles y lo corre y escala para que el dibujo quede centrado y todos ocupen lo mismo; el resultado se guarda por URL (`web/src/app/lib/logos.ts`).
+- **With nothing configured**, the hub looks for the logo by service name, compose service and project, image (`ghcr.io/immich-app/immich-server` gives `immich`; repackagers such as `linuxserver` or `jlesage` do not count) and systemd unit (`AdGuardHome.service` gives `adguard-home`). It ignores case, hyphens and filler words at the end (`-server`, `-app`, `-web`) and, as a last resort, tries the first word (`restic-backup.timer` gives `restic`).
+- **Chosen from the interface**: "Change icon" in a card's three-dot menu, in Discovered and, in Hardware's edit mode, on each LXC or VM. It searches both collections as you type; "Automatic" goes back to the guessed one. It wins over labels, not over the file.
+- **Declared** with `maestro.icon`, `homepage.icon` or `icon:` in the file, in Homepage's format: `immich` or `immich.png` (dashboard-icons, falling back to selfh.st), `sh-aiostreams` (selfh.st), `mdi-dumbbell` ([Material Design Icons](https://pictogrammers.com/library/mdi/)), `si-github` ([Simple Icons](https://simpleicons.org)) or a URL. A [Material Symbols](https://fonts.google.com/icons) name (`shield`, `router`) is drawn with its [Lucide](https://lucide.dev) equivalent if it is in the table of `web/src/app/lib/simbolos.ts` (about 80, the common ones on a home server); one that is not there leaves the first two letters of the name.
+- Logos with light and dark variants follow the system theme. The hub tells which is which by measuring the colors of each SVG, because dashboard-icons does not name its variants consistently.
+- **Optical centering**: every logo comes with its own margin inside the file. The browser draws it on a canvas, finds its visible pixels and shifts and scales it so the drawing is centered and they all take the same space; the result is stored per URL (`web/src/app/lib/logos.ts`).
 
-## Página de un servicio
+## Service page
 
-Tocar una tarjeta de la portada lleva a `/services/<id>` (por ejemplo `/services/media-stack/jellyfin`). Muestra de dónde sale el servicio, su host y sus contenedores, y la pestaña Actividad con los logs en vivo. En una unidad de systemd, los logs son su journal (un timer trae también el de su servicio): el agent lo lee con `journalctl`, el del PATH o, en un contenedor, el del host montado en `--hostfs` (el agent necesita el grupo `systemd-journal` del host), y el hub pide las líneas nuevas cada 3 segundos.
+Tapping a card leads to `/services/<id>` (for instance `/services/media-stack/jellyfin`). It shows where the service comes from, its host and its containers, and the Activity tab with live logs. For a systemd unit, the logs are its journal (a timer also brings the one of its service). The agent reads it with `journalctl`, the one in PATH or, in a container, the host's one mounted at `--hostfs` (the agent needs the host's `systemd-journal` group), and the hub asks for new lines every 3 seconds.
 
 ### Logs
 
-- Al abrir llegan las últimas 1000 líneas y después las nuevas, por Server-Sent Events (`GET /logs/<id>`). Si el servicio tiene réplicas, sus líneas van intercaladas por hora y cada una dice de qué contenedor es; un selector deja ver una sola.
-- Si la conexión se corta, el navegador reconecta solo y el stream sigue desde la última línea recibida, sin repetir ni perder. Cuando el contenedor se detiene, el visor lo avisa y la conexión sigue abierta: llegan los cambios de estado y, cuando el contenedor vuelve a arrancar (el mismo o uno recreado), los logs siguen desde la última línea. Si la lectura se corta por un error, el visor ofrece reintentar.
-- Un contenedor que escribe más de 2000 líneas por segundo no ahoga al navegador: las de más se omiten y se avisa cuántas.
-- El visor guarda las últimas 10 000 líneas y dibuja solo las que se ven. Detecta el nivel de cada línea (`ERROR`, `level=warn`, `"level":"error"`, `[error]`, los niveles numéricos de pino) para filtrar por avisos o errores, busca sin distinguir mayúsculas y saca los códigos de color ANSI.
-- Al subir para leer se pausa el avance automático (mientras tanto guarda hasta 50 000 líneas para que lo que se lee no se borre); el botón del costado vuelve al final. Tocar una línea la muestra entera, con la fecha completa y el JSON indentado.
+- On opening you get the last 1000 lines and then the new ones, over Server-Sent Events (`GET /logs/<id>`). If the service has replicas, their lines are interleaved by time and each one says which container it comes from; a selector shows just one.
+- If the connection drops, the browser reconnects on its own and the stream resumes from the last line received, with no repeats or gaps. When the container stops, the viewer says so and the connection stays open: state changes keep arriving and, when the container starts again (the same one or a recreated one), logs continue from the last line. If reading fails with an error, the viewer offers to retry.
+- A container writing more than 2000 lines per second does not choke the browser; the excess is skipped and counted.
+- The viewer keeps the last 10,000 lines and draws only the visible ones. It detects the level of each line (`ERROR`, `level=warn`, `"level":"error"`, `[error]`, pino's numeric levels) to filter by warnings or errors, searches ignoring case and strips ANSI color codes.
+- Scrolling up pauses auto-scroll (meanwhile it keeps up to 50,000 lines so what you are reading is not dropped); the side button returns to the end. Tapping a line shows it whole, with the full date and indented JSON.
 
-## Hardware y métricas
+## Hardware and metrics
 
-El agent toma una muestra cada 15 segundos y el hub guarda cada una (una sola vez, aunque la pida dos) como series de tiempo en su base.
+The agent takes a sample every 15 seconds and the hub stores each one (only once, even if asked for twice) as time series in its database.
 
-- **Hardware** (`/hardware`): un host por vez, con una pestaña por host (`/hardware?host=pve`). Arriba, la CPU, la RAM, el swap, la carga (sobre la cantidad de hilos) y la temperatura más alta en el momento, cada una con su barra; gráficos de CPU, memoria, red (por interfaz), discos (lectura y escritura por disco entero) y temperaturas de hwmon, con un gráfico por grupo de sensores (procesador, placa de video, memoria, discos y placa madre; hasta ocho líneas cada uno, las más calientes si hay más); el espacio de cada sistema de archivos; el SMART de los discos; en un Proxmox, sus LXC y VMs con su CPU y RAM; y los contenedores que más memoria usan, con link a su servicio.
-- **Modo edición de Hardware** (botón "Editar"): los mosaicos y los gráficos se ordenan arrastrando y cualquier mosaico, gráfico o sección (Almacenamiento, LXC y VMs, Contenedores) se oculta con el ojo. Vale por host y se guarda en la base del hub; lo oculto se ve apagado mientras se edita, para poder mostrarlo de nuevo. "Mostrar primero" fija el host de entrada: va primero en las pestañas y es el que se ve al abrir `/hardware`.
-- Mosaicos, sistemas de archivos, discos y LXC/VMs son la misma tarjeta: ícono, título y estado arriba (el estado como en la portada), un número grande, una barra (vacía si no aplica) y una línea de detalle. Los mosaicos que quedan solos en su fila van centrados; las tarjetas de almacenamiento y de LXC/VMs y los gráficos que quedan solos ocupan el ancho entero.
-- Un gráfico tiene como mucho ocho líneas, una por color de una paleta fija validada para daltonismo (con tonos propios para el tema oscuro). La leyenda muestra el último valor de cada línea y, con el mouse encima, el de ese momento.
-- **Métricas** (pestaña de la página de un servicio de Docker, `/metrics/<id>`): CPU, memoria, red y disco de cada contenedor, una línea por réplica. Los números son los de `docker stats`: la CPU en porcentaje de un núcleo (200 % son dos núcleos llenos) y la memoria sin la caché de archivos inactiva.
-- Los gráficos son de [uPlot](https://github.com/leeoniya/uPlot); el rango (1 h a 1 año) se elige arriba, vale para toda la página y el navegador lo recuerda. Se refrescan cada minuto. Un hueco en los datos (el agent caído) corta la línea en vez de unir los extremos. `GET /data/metrics?range=24h&key=…` da los datos, con sesión.
-- Cada muestra se suma en tres resoluciones: 1 minuto (se guarda 26 horas), 10 minutos (15 días) y 1 hora (400 días; 90 para los contenedores, que son muchas más series). Hasta 24 h se dibuja por minuto, 7 días cada 10 minutos y más, por hora; cada punto es el promedio del intervalo (también se guarda el máximo).
-- Las interfaces de red que crean Docker y Proxmox para cada contenedor o invitado (`veth`, `tap`, `fwbr`, `docker0`, `br-…`) no se muestran: van y vienen, y su tráfico ya pasa por la interfaz física o el puente principal. Los sistemas de archivos son los de disco (ext4, xfs, btrfs, zfs…), uno por dispositivo. Dos sensores con el mismo chip y nombre (dos módulos de RAM iguales) llevan " (2)".
-- **SMART** (`--smart`, como root): `smartctl -n standby` cada 10 minutos, así un disco en reposo no se despierta para leerlo. Se muestra la autoevaluación, la temperatura, las horas encendido y los sectores reasignados, pendientes e incorregibles (en NVMe, los errores de medio); con sectores malos el disco sale degradado aunque la autoevaluación pase. Una VM no ve el SMART de los discos físicos: lo lee el agent del host de Proxmox.
+- **Hardware** (`/hardware`): one host at a time, with a tab per host (`/hardware?host=pve`). At the top, current CPU, RAM, swap, load (over the number of threads) and highest temperature, each with its bar; charts of CPU, memory, network (per interface), disks (reads and writes per whole disk) and hwmon temperatures, with one chart per sensor group (processor, graphics card, memory, disks and motherboard; up to eight lines each, the hottest ones if there are more); space on each file system; disk SMART; on a Proxmox host, its LXCs and VMs with their CPU and RAM; and the containers using the most memory, linked to their service.
+- **Hardware edit mode** (the "Edit" switch): tiles and charts are reordered by dragging, and any tile, chart or section (Storage, LXCs and VMs, Containers) can be hidden with the eye. It applies per host and is stored in the hub's database; hidden items look dimmed while editing, so you can bring them back. "Show first" pins the entry host, which goes first in the tabs and opens with `/hardware`.
+- Tiles, file systems, disks and LXCs/VMs are the same card: icon, title and state on top (the state as on the home page), a big number, a bar (empty if it does not apply) and a line of detail. Tiles left alone on their row are centered; storage and LXC/VM cards and charts left alone take the full width.
+- A chart has at most eight lines, one per color of a fixed palette validated for color blindness (with its own shades for the dark theme). The legend shows the last value of each line and, on hover, the value at that moment.
+- **Metrics** (tab on a Docker service page, `/metrics/<id>`): CPU, memory, network and disk per container, one line per replica. The numbers are those of `docker stats`: CPU as a percentage of one core (200 % is two full cores) and memory without the inactive file cache.
+- Charts are [uPlot](https://github.com/leeoniya/uPlot); the range (1 h to 1 year) is picked at the top, applies to the whole page and is remembered by the browser. They refresh every minute. A gap in the data (agent down) breaks the line instead of joining the ends. `GET /data/metrics?range=24h&key=…` returns the data, with a session.
+- Each sample is added at three resolutions: 1 minute (kept 26 hours), 10 minutes (15 days) and 1 hour (400 days; 90 for containers, which are many more series). Up to 24 h is drawn per minute, 7 days every 10 minutes and longer ranges per hour; each point is the average of the interval (the maximum is stored too).
+- The network interfaces Docker and Proxmox create for each container or guest (`veth`, `tap`, `fwbr`, `docker0`, `br-…`) are not shown, since they come and go and their traffic already crosses the physical interface or the main bridge. File systems are the on-disk ones (ext4, xfs, btrfs, zfs…), one per device. Two sensors with the same chip and name (two identical RAM modules) get " (2)".
+- **SMART** (`--smart`, as root): `smartctl -n standby` every 10 minutes, so a sleeping disk is not woken up to be read. It shows the self-assessment, temperature, power-on hours and reallocated, pending and uncorrectable sectors (on NVMe, media errors); a disk with bad sectors shows as degraded even if the self-assessment passes. A VM cannot see the SMART of physical disks; the agent on the Proxmox host reads it.
 
-## Descubiertos
+## Discovered
 
-El agent lee por D-Bus (el bus del sistema, que deja leer sin ser root) los servicios y timers de systemd cargados y, con `--proxmox` en un host de Proxmox, las LXC y VMs con `pvesh` cada 30 segundos. Todo va a la bandeja (`/discovered`), por host, con lo que falla primero y un filtro.
+The agent reads loaded systemd services and timers over D-Bus (the system bus, which allows reading without root) and, with `--proxmox` on a Proxmox host, LXCs and VMs with `pvesh` every 30 seconds. Everything goes to the tray (`/discovered`), by host, with failures first and a filter.
 
-- **Estado**: parar no es fallar. Un servicio `active` está arriba; `failed` está caído con el motivo (`falló (exit 1)`); `inactive` está **detenido** (punto gris hueco), no caído: muchas unidades del sistema corren una vez y quedan así; arrancando o deteniéndose, sin datos. Un timer se juzga por cómo terminó la última corrida del servicio que dispara (`última corrida falló (exit 1)`) y está detenido si el timer mismo no está activo. Una LXC o VM prendida está arriba, apagada está detenida y pausada, degradada. Un script con timer (Restic) se vigila así; un push en la misma unidad declarada en el archivo avisa además si deja de correr.
-- **Mostrar** la pasa a la portada como un servicio más: se renombra, se mueve y se ordena como cualquier tarjeta, sus cambios de estado se guardan y tiene su página (`/services/found:<host>/<tipo>/<nombre>`, por ejemplo `found:vm/timer/restic-backup.timer` o `found:pve/lxc/102`; las LXC y VMs se nombran por VMID, que no cambia). "Volver a la bandeja" (o "Ocultar") la saca.
-- **Una unidad que falla avisa aunque no esté en la portada**: arriba de la portada aparece cuántas hay, con link a la bandeja. Las detenidas no avisan.
-- Una unidad declarada en el archivo (`unit` y `host` en `services`) toma su estado del mismo lugar; si el agent responde y no la tiene, sale caída ("no existe en el host"). No se repite: la tarjeta es la del archivo (con sus checks, por ejemplo un push), y en la bandeja la fila lleva a ella y dice "En el archivo" en vez de "Mostrar". Si ya se mostraba desde la bandeja, el historial de esa tarjeta queda en su página vieja.
-- El journal de las unidades todavía no se muestra.
+- **State**: stopping is not failing. An `active` service is up; `failed` is down with the reason (`failed (exit 1)`); `inactive` is **stopped** (hollow grey dot), not down, since many system units run once and stay that way; starting or stopping is no data. A timer is judged by how the last run of the service it triggers ended (`last run failed (exit 1)`) and is stopped if the timer itself is not active. A running LXC or VM is up, a powered-off one is stopped and a paused one degraded. A script with a timer (Restic) is watched this way; a push check on the same unit declared in the file also tells you if it stops running.
+- **Show** turns it into one more service on the home page: you can rename, move and sort it like any card, its state changes are stored and it has its own page (`/services/found:<host>/<type>/<name>`, for instance `found:vm/timer/restic-backup.timer` or `found:pve/lxc/102`; LXCs and VMs are named by VMID, which does not change). "Back to the tray" (or "Hide") takes it off.
+- **A failing unit alerts even if it is not on the home page**: a counter at the top of the home page links to the tray. Stopped ones do not alert.
+- A unit declared in the file (`unit` and `host` under `services`) takes its state from the same place; if the agent answers and does not have it, it shows as down ("does not exist on the host"). It is not duplicated: the card is the one from the file (with its checks, for instance a push), and its row in the tray leads to it and says "In the file" instead of "Show". If it had already been shown from the tray, the history of that card stays on its old page.
 
-## Checks y estado
+## Checks and state
 
-Los checks corren en el hub, cada uno en su goroutine. Un servicio tiene como mucho uno de cada tipo:
+Checks run in the hub, each in its own goroutine. A service has at most one of each kind:
 
-- **HTTP**: un `GET` a la URL. Vale cualquier 2xx, o el código de `expect`. Sigue hasta 10 redirecciones salvo `redirects: false` (entonces el 3xx es la respuesta). Cada vez abre una conexión nueva y no usa el proxy del entorno. En HTTPS guarda el vencimiento del certificado.
-- **TCP**: conecta a `host:puerto` y cierra.
-- **DNS**: le pregunta el nombre de `dns` al servidor de `resolver` (`host` o `host:puerto`, 53 por defecto; sin `resolver`, al del hub) y pasa si da al menos una dirección. Es el monitor DNS de Uptime Kuma: ve que el servidor responde, no solo que el proceso corre o que el puerto acepta conexiones. Va solo en el archivo, sin label.
-- **Push**: lo hace un script al terminar bien, con `curl https://<maestro>/push/<token>` (GET o POST, sin login). Si no llega en `interval` más un 10 %, falla, y sigue fallando una vez por intervalo mientras no llegue. Entiende los parámetros de un push de Uptime Kuma: con `?status=down&msg=<motivo>` el script avisa que corrió pero falló, y el servicio cae con ese motivo (de una línea, hasta 200 caracteres); cualquier otro `status` es que salió bien, y `ping` se ignora. Así un script que le avisaba a Kuma pasa a Maestro cambiando solo la URL. Al reiniciar el hub, el plazo se cuenta desde el último push guardado. La ruta responde `ok` exista o no el token, para no servir de oráculo; los tokens desconocidos quedan en el log.
+- **HTTP**: a `GET` to the URL. Any 2xx passes, or the `expect` code. It follows up to 10 redirects unless `redirects: false` (then the 3xx is the answer). It opens a new connection every time and ignores the environment's proxy. Over HTTPS it records the certificate's expiry date.
+- **TCP**: connects to `host:port` and closes.
+- **DNS**: asks the server in `resolver` (`host` or `host:port`, 53 by default; without `resolver`, the hub's own) for the name in `dns`, and passes if it returns at least one address. It is Uptime Kuma's DNS monitor: it sees that the server answers, not just that the process runs or the port accepts connections. File only, no label.
+- **Push**: a script calls it when it finishes fine, with `curl https://<maestro>/push/<token>` (GET or POST, no login). If it does not arrive within `interval` plus 10 %, it fails, and keeps failing once per interval while it is missing. It understands the parameters of an Uptime Kuma push: with `?status=down&msg=<reason>` the script says it ran and failed, and the service goes down with that reason (one line, up to 200 characters); any other `status` means success, and `ping` is ignored. A script that reported to Kuma moves to Maestro by changing only the URL. After a hub restart, the deadline counts from the last stored push. The route answers `ok` whether the token exists or not, so it cannot be used as an oracle; unknown tokens are logged.
 
-Por defecto, cada 60 s con 10 s de timeout. El timeout nunca pasa del intervalo. Los checks salen del contenedor del hub: en el despliegue de ejemplo está en `caddy_net`, así que `http://jellyfin:8096` resuelve por el DNS de Docker si el servicio está en esa red (igual que en Uptime Kuma).
+By default, every 60 s with a 10 s timeout. The timeout never exceeds the interval. Checks leave from the hub's container; in the example deployment it is on `caddy_net`, so `http://jellyfin:8096` resolves through Docker's DNS if the service is on that network (as with Uptime Kuma).
 
-El estado de un servicio:
+The state of a service:
 
-| Estado | Cuándo |
+| State | When |
 |---|---|
-| Caído | un contenedor no corre; un check HTTP, TCP o DNS falló 3 veces seguidas (como Uptime Kuma con 3 reintentos); un push no llegó o avisó una falla |
-| Degradado | un contenedor está `unhealthy` o reinició hace menos de 10 minutos; un check falló menos de 3 veces; un certificado vence en menos de 14 días |
-| Sin datos | el agent de su host no responde y no hay checks con resultados; un contenedor está arrancando (`starting`); un servicio propio cuyos checks todavía no corrieron |
-| Arriba | ninguna de las anteriores |
+| Down | a container is not running; an HTTP, TCP or DNS check failed 3 times in a row (like Uptime Kuma with 3 retries); a push did not arrive or reported a failure |
+| Degraded | a container is `unhealthy` or restarted less than 10 minutes ago; a check failed fewer than 3 times; a certificate expires in less than 14 days |
+| No data | the agent of its host does not answer and there are no check results; a container is `starting`; a service of your own whose checks have not run yet |
+| Up | none of the above |
 
-Cada cambio de estado se guarda con su motivo (`check http falla: timeout (10s)`, `jellyfin detenido (exit 137)`, `volvió a responder`). No tener datos no es un cambio: si el agent deja de responder y vuelve con todo igual, no queda nada. Un reinicio es una hora de arranque nueva en un contenedor que estaba corriendo; si estaba detenido, volver a levantarlo es un arranque y no cuenta. Docker borra el exit code al arrancar, así que el agent escucha los eventos `die` de Docker y manda el último exit code de cada contenedor: con eso el motivo dice `reiniciado (exit 137)`. Al arrancar el hub, un contenedor que terminó y volvió a arrancar en menos de un minuto cuenta como reiniciado aunque el hub no lo haya visto.
+Every state change is stored with its reason (`check http failing: timeout (10s)`, `jellyfin stopped (exit 137)`, `responding again`). Lacking data is not a change: if the agent stops answering and comes back with everything the same, nothing is recorded. A restart is a new start time on a container that was running; if it was stopped, bringing it up again is a start and does not count. Docker clears the exit code on start, so the agent listens to Docker's `die` events and sends the last exit code of each container, which is how the reason says `restarted (exit 137)`. When the hub starts, a container that ended and started again within a minute counts as restarted even if the hub did not see it.
 
-Los resultados se guardan 7 días; después quedan resúmenes por hora (cantidad, buenos y latencia media) durante un año. La compactación corre cada hora. La base se crea con permisos `600`, y una base con permisos más abiertos se cierra al abrirla.
+Results are kept for 7 days; after that, hourly summaries (count, successes and average latency) for a year. Compaction runs every hour. The database is created with `600` permissions, and one with looser permissions is tightened when opened.
 
-En la página del servicio, cada check muestra su último resultado, la latencia, el certificado, la disponibilidad de las últimas 24 horas y una barra por media hora. Se refresca cada minuto; el semáforo, los contenedores y los motivos, cada 15 segundos. La disponibilidad de un push es por tiempo: cada llamada cubre su intervalo más la gracia, y cuenta la parte del día que estuvo cubierta. La pestaña Actividad intercala los cambios de estado con las líneas de log; un servicio sin logs (externo) muestra la lista. Las horas se ven en la zona del navegador.
+On the service page, each check shows its last result, latency, certificate, availability over the last 24 hours and one bar per half hour. It refreshes every minute; the status light, containers and reasons every 15 seconds. The availability of a push is measured by time: each call covers its interval plus the grace period, and what counts is the part of the day that was covered. The Activity tab interleaves state changes with log lines; a service without logs (external) shows the list. Times are shown in the browser's time zone.
 
-## Notificaciones y alarmas
+## Notifications and alarms
 
-La campanita de la barra (Avisos, en el celular) junta las alarmas activas y, debajo, lo que pasó en los últimos 30 días: alarmas resueltas y caídas de los servicios que tienen los avisos prendidos. La insignia cuenta lo que no se leyó y abrirla lo marca como leído. Mientras haya una alarma activa, la campana queda en el color de la peor.
+The bell in the sidebar (Alerts, on a phone) gathers the active alarms and, below them, what happened in the last 30 days: resolved alarms and outages of services that have alerts on. The badge counts what you have not read, and opening it marks it as read. While an alarm is active, the bell takes the color of the worst one.
 
-Las alarmas salen de las muestras de los agents. Un **aviso** queda en la campanita; una **crítica** además va a Telegram, una vez al abrirse y otra al resolverse.
+Alarms come from the agents' samples. A **warning** stays in the bell; a **critical** one also goes to Telegram, once when it opens and again when it clears.
 
-| Señal | Aviso | Crítica | Se cierra debajo de |
+| Signal | Warning | Critical | Clears below |
 |---|---|---|---|
-| Temperatura de CPU o placa (el sensor más caliente) | 80 °C, 5 min | 90 °C, 2 min | 75 °C |
-| Temperatura de un disco | 60 °C, 10 min | 70 °C, 5 min | 55 °C |
-| Memoria | 90 %, 10 min | 95 %, 10 min | 85 % |
-| Espacio de un sistema de archivos | 90 % | 95 % | 88 % |
-| Autoevaluación SMART | | falló | cuando vuelve a pasar |
-| Agent sin responder | | 3 min | cuando responde |
+| CPU or board temperature (hottest sensor) | 80 °C, 5 min | 90 °C, 2 min | 75 °C |
+| Disk temperature | 60 °C, 10 min | 70 °C, 5 min | 55 °C |
+| Memory | 90 %, 10 min | 95 %, 10 min | 85 % |
+| Space on a file system | 90 % | 95 % | 88 % |
+| SMART self-assessment | | failed | when it passes again |
+| Agent not answering | | 3 min | when it answers |
 
-Los sectores malos avisan cuando el contador sube, no por su valor: suben los reasignados (aviso), los pendientes o los incorregibles (crítica). Con un agent sin responder, las demás alarmas de ese host quedan como estaban hasta tener datos.
+Bad sectors alert when the counter goes up, not by its value: reallocated ones give a warning, pending or uncorrectable ones a critical alarm. With an agent not answering, the other alarms of that host stay as they were until there is data.
 
-## Avisos a Telegram
+## Telegram alerts
 
-Con `telegram:` en `maestro.yaml`, el hub avisa cuando un servicio pasa a **Caído** y cuando sale de Caído, como Uptime Kuma. Degradado (una falla de un check, un reinicio) no avisa, y tampoco quedarse sin datos: si un agent deja de responder, sus servicios pasan a Sin datos y no se avisa (lo cubren los checks, que corren en el hub).
+With `telegram:` in `maestro.yaml`, the hub tells you when a service goes **Down** and when it leaves Down, like Uptime Kuma. Degraded (a failed check, a restart) does not alert, and neither does running out of data: if an agent stops answering, its services move to No data without an alert (the checks, which run in the hub, cover that).
 
 ```
-🔴 Immich dejó de responder
-🕗 14:32 · 💬 check http falla: timeout (10s)
-🔗 Ver en Maestro
+🔴 Immich stopped responding
+🕗 14:32 · 💬 check http failing: timeout (10s)
+🔗 Open in Maestro
 ```
 
-El mensaje va en el HTML de Telegram (lo de afuera, escapado), con "se cayó" o "dejó de responder" según el motivo, la hora del cambio en la zona del proceso (`TZ` en el compose del hub; sin ella, UTC) y un link a la página del servicio si está `public_url`. Un servicio de un stack se nombra con el proyecto: `immich-server (immich)`. Si Telegram rechaza el HTML, va el mismo texto sin formato. Si la red, un 429 o un 5xx lo impiden, reintenta a los 10 s, 30 s, 1, 5, 10 y 30 min (o lo que pida Telegram); un token o un chat mal puestos no se reintentan y quedan en el log, sin el token ni el chat.
+The message is Telegram HTML (with outside content escaped), saying "went down" or "stopped responding" depending on the reason, the time of the change in the process's zone (`TZ` in the hub's compose; without it, UTC) and a link to the service page if `public_url` is set. A service in a stack is named with its project: `immich-server (immich)`. If Telegram rejects the HTML, the same text goes unformatted. If the network, a 429 or a 5xx get in the way, it retries after 10 s, 30 s, 1, 5, 10 and 30 min (or whatever Telegram asks); a wrong token or chat is not retried and is logged, without the token or the chat.
 
-Quién avisa, de mayor a menor prioridad: `alert` en `maestro.yaml`; "Avisar por Telegram" / "Dejar de avisar" en el menú de tres puntos de la tarjeta (en la de un stack, cambia todos sus servicios salvo los que fija el archivo); el label `maestro.alert`; y por defecto, los servicios con checks, las unidades de systemd declaradas en el archivo y lo descubierto que se muestra en la portada. Un servicio oculto sigue avisando; uno ignorado no existe.
+Who gets to alert, from highest to lowest priority: `alert` in `maestro.yaml`; "Alert via Telegram" / "Stop alerting" in a card's three-dot menu (on a stack's card it changes all its services except the ones fixed by the file); the `maestro.alert` label; and by default, services with checks, systemd units declared in the file and discovered items shown on the home page. A hidden service still alerts; an ignored one does not exist.
 
 ```sh
-# Manda "Prueba desde Maestro" a cada chat:
+# Sends a test message to every chat:
 docker compose run --rm hub telegram-test --config /config/maestro.yaml
 ```
 
-## Pestaña Compose
+## Compose tab
 
-`/stacks/<host>/<proyecto>`, enlazada desde la página de cada servicio de compose. Se nombra por stack y no por servicio porque después de un `down` el stack no tiene contenedores ni servicios, y hay que poder levantarlo de nuevo: el agent lo encuentra igual por `<stacks-dir>/<proyecto>/compose.yml`.
+`/stacks/<host>/<project>`, linked from the page of every compose service. It is named by stack rather than by service because after a `down` the stack has no containers or services, and you must be able to bring it up again; the agent still finds it at `<stacks-dir>/<project>/compose.yml`.
 
-**Stacks bajados**: el agent lista los stacks de `--stacks-dir` con sus servicios (`docker compose config`, guardado hasta que cambie el archivo), y los que no tienen ningún contenedor siguen en la portada, en su grupo, como Detenidos con el motivo "stack bajado" y un botón Levantar (`up -d`) en lugar de Abrir. No avisan, salvo que tengan un check en `maestro.yaml` que falle: entonces caen y avisan como cualquier otro.
+**Stacks that are down**: the agent lists the stacks in `--stacks-dir` with their services (`docker compose config`, cached until the file changes), and the ones with no containers stay on the home page, in their group, as Stopped with the reason "stack is down" and a Start button (`up -d`) instead of Open. They do not alert, unless a check in `maestro.yaml` fails, in which case they go down and alert like any other.
 
-- **Editor** con resaltado de YAML y de `.env`, indentación, plegado y buscar y reemplazar (`Ctrl+F`). `Ctrl+S` guarda. Si hay cambios sin guardar, se avisa antes de salir (de la página o del navegador).
-- **Mientras se edita**, después de un segundo sin teclear, el archivo se revisa con la misma validación (sin escribir nada). Los problemas quedan subrayados en su línea, con un punto en el margen, y listados debajo del editor con una explicación en castellano y el mensaje original de compose. Son errores (rojo: compose rechaza el archivo) o avisos (ámbar: compose lo acepta, pero algo no va a andar como parece, por ejemplo una variable que no está en el `.env` y queda vacía, o un `$` dentro de una contraseña, que compose lee como variable y hay que escribir `$$`). Lo que se pega en el compose llega con las tabulaciones de la sangría cambiadas por espacios.
-- **Guardar** valida primero con `docker compose config` sobre una copia temporal al lado del archivo (las rutas relativas del compose se resuelven igual). Si falla, no se escribe nada y los errores quedan marcados en el editor. Si pasa, se muestra el diff, con los avisos si los hay, y se pide confirmar.
-- La escritura es atómica (temporal en la misma carpeta y `rename`) y conserva permisos y dueño; un `.env` nuevo se crea con `0600`. Si el archivo cambió en el disco desde que se abrió la página, no se pisa: se avisa.
-- Después de escribir, si la carpeta es parte de un repo de git y el archivo no está ignorado, se hace un commit **solo de ese archivo** (`<proyecto>: compose.yml editado desde Maestro`), con el autor de `--git-author`. Sin push. Si no hay repo o el archivo está en el `.gitignore` (lo normal para el `.env`), se guarda igual y se avisa.
-- **Acciones**: `up` (`up -d`), `down` (pide confirmación), `restart` y `pull`, sobre el stack entero. La salida llega en vivo al mismo visor de los logs. Hay una operación por stack a la vez: otra acción o un guardado en el medio se rechazan.
-- Una acción no se corta si se cierra la página: un `up` a medias deja el stack roto. El hub sigue leyendo la salida y la guarda una hora; al volver a la página en los 10 minutos siguientes, se ve.
-- `docker compose` corre con el entorno del agent menos las variables `MAESTRO_*` (el token no queda al alcance de la interpolación).
+- **Editor** with YAML and `.env` highlighting, indentation, folding and find and replace (`Ctrl+F`). `Ctrl+S` saves. Leaving the page or the browser with unsaved changes asks first.
+- **While you edit**, after a second without typing, the file is checked with the same validation (nothing is written). Problems are underlined on their line, with a dot in the margin, and listed below the editor with a plain explanation and compose's original message. They are errors (red: compose rejects the file) or warnings (amber: compose accepts it, but something will not work as it looks, such as a variable missing from `.env` that ends up empty, or a `$` inside a password, which compose reads as a variable and must be written `$$`). Indentation tabs in pasted text are turned into spaces.
+- **Saving** first validates with `docker compose config` on a temporary copy next to the file (so relative paths resolve the same way). If it fails, nothing is written and the errors stay marked in the editor. If it passes, you see the diff, with warnings if any, and confirm.
+- The write is atomic (a temporary file in the same folder and a `rename`) and keeps permissions and owner; a new `.env` is created with `0600`. If the file changed on disk since the page was opened, it is not overwritten and you are told.
+- After writing, if the folder belongs to a git repository and the file is not ignored, **only that file** is committed, with the author from `--git-author`. No push. Without a repository, or with the file in `.gitignore` (the usual case for `.env`), it is saved anyway and you are told.
+- **Actions**: `up` (`up -d`), `down` (asks for confirmation), `restart` and `pull`, on the whole stack. The output streams live into the same viewer as the logs. There is one operation per stack at a time; another action or a save in the meantime is rejected.
+- An action is not cut off if the page is closed, since a half-done `up` leaves the stack broken. The hub keeps reading the output and stores it for an hour; coming back to the page within the next 10 minutes shows it.
+- `docker compose` runs with the agent's environment minus the `MAESTRO_*` variables, so the token is out of reach of interpolation.
 
-## Informe para IA
+## AI report
 
-Un resumen en Markdown de un servicio, para pegarlo en un agente de IA o para que un agente lo pida solo: qué es y dónde vive, el estado con sus motivos, cada contenedor (imagen, estado, health, exit code, arranque y reinicios), los checks de las últimas 24 horas (último resultado, disponibilidad, vencimiento del certificado y las últimas 10 fallas), los cambios de estado, las últimas 200 líneas de log de cada contenedor con los errores (`E`) y los avisos (`W`) marcados, y el `compose.yml` y el `.env`.
+A Markdown summary of a service, to paste into an AI agent or for an agent to request on its own: what it is and where it lives, its state with reasons, each container (image, state, health, exit code, start and restarts), the checks of the last 24 hours (last result, availability, certificate expiry and last 10 failures), state changes, the last 200 log lines of each container with errors (`E`) and warnings (`W`) marked, and the `compose.yml` and `.env`.
 
-- En la página del servicio, el botón **Copiar informe** lo copia al portapapeles. Si el navegador no lo deja (sin HTTPS no da el portapapeles), lo muestra en un diálogo para copiarlo a mano.
-- `GET /api/services/<id>/report` da el mismo texto. Pide sesión o el token de la API (`api_token` en `maestro.yaml`, de al menos 32 caracteres, en una variable); sin ninguno de los dos responde 401:
+- On the service page, **Copy report** copies it to the clipboard. If the browser does not allow it (no clipboard without HTTPS), it shows it in a dialog to copy by hand.
+- `GET /api/services/<id>/report` returns the same text. It needs a session or the API token (`api_token` in `maestro.yaml`, at least 32 characters, from a variable); without either it answers 401:
 
 ```sh
 curl -H "Authorization: Bearer $MAESTRO_API_TOKEN" https://<maestro>/api/services/media-stack/jellyfin/report
 ```
 
-**Los secretos se censuran siempre** (no hay modo sin censura: el informe está hecho para salir del servidor; el valor real se ve en la pestaña Compose, con sesión). Se reemplazan por `[censurado]`:
+**Secrets are always redacted** (there is no unredacted mode, since the report is meant to leave the server; the real value is visible in the Compose tab, with a session). They are replaced with `[redacted]`:
 
-- en el `.env`, el valor de toda variable cuyo nombre parece de secreto: contiene `password`, `passwd`, `passphrase`, `secret`, `token`, `credential`, `private` o `apikey`, o tiene una palabra `pass`, `pwd`, `key`, `auth` o `salt` (`DB_PASS`, `homepage.widget.key`, `apiKey`). Los que terminan en `_FILE` son rutas y quedan. `true`, `false`, `yes`, `no`, `0` y `1` también quedan (`WEBUI_AUTH=true` no esconde nada);
-- en el compose, lo mismo en `KEY: valor` y `- KEY=valor` (un bloque `|` entero), salvo que el valor sea solo una referencia (`${VAR}`, `${VAR:?mensaje}`), que no dice nada; y el valor por defecto de `${VAR:-defecto}` si la variable parece secreta o está censurada en el `.env`;
-- en todo el informe (compose, logs, motivos, URLs de los checks): cada valor censurado del `.env` (de 4 caracteres o más) aparezca donde aparezca, la clave de `esquema://usuario:clave@` y el usuario de `esquema://token@`, los parámetros de query con nombre de secreto, los tokens de `Bearer` y `Basic` y las asignaciones `password=…`, `"token":"…"`.
+- in `.env`, the value of every variable whose name looks like a secret: it contains `password`, `passwd`, `passphrase`, `secret`, `token`, `credential`, `private` or `apikey`, or has a word `pass`, `pwd`, `key`, `auth` or `salt` (`DB_PASS`, `homepage.widget.key`, `apiKey`). Those ending in `_FILE` are paths and stay. `true`, `false`, `yes`, `no`, `0` and `1` stay too (`WEBUI_AUTH=true` hides nothing);
+- in compose, the same for `KEY: value` and `- KEY=value` (a whole `|` block), unless the value is only a reference (`${VAR}`, `${VAR:?message}`), which reveals nothing; and the default in `${VAR:-default}` if the variable looks secret or is redacted in `.env`;
+- across the whole report (compose, logs, reasons, check URLs): every redacted `.env` value (4 characters or more) wherever it shows up, the password in `scheme://user:password@` and the user in `scheme://token@`, query parameters with secret names, `Bearer` and `Basic` tokens and `password=…`, `"token":"…"` assignments.
 
-La censura se equivoca a favor de tapar: `cache key: users:42` o `10-vnc-password.sh: executing` también quedan censurados. Se probó con los compose, los `.env` y las últimas 200 líneas de log de todos los stacks de un server real, sin que se escapara ningún valor.
+Redaction errs on the side of covering: `cache key: users:42` or `10-vnc-password.sh: executing` get redacted too. It was tested against the compose files, `.env` files and last 200 log lines of every stack on a real server, with no value slipping through.
 
-## Configuración
+## Language
 
-Lo que se puede descubrir no se configura: todo contenedor aparece solo. Lo habitual se hace desde la interfaz (ver "Portada"); un servicio también se ajusta con labels en su `compose.yml` o con el archivo `maestro.yaml` del hub. Prioridad, de mayor a menor: `maestro.yaml`, la interfaz, labels `maestro.*`, labels `homepage.*` y nombres de compose. Los labels de Homepage ya existentes se aprovechan sin migrar nada.
+Maestro starts in English. The `EN` / `ES` selector at the bottom of the sidebar (under "More" on a phone) switches the interface, Telegram alerts, the AI report and the agents' messages, and the choice is stored in the hub. You can also fix it in `maestro.yaml`, which disables the selector:
 
-### Identidad de un servicio
+```yaml
+language: es # en (default) or es
+```
 
-Un servicio de compose se identifica como `<proyecto>/<servicio>`, por ejemplo `media-stack/jellyfin` o `immich/database`. Las réplicas de un mismo servicio de compose son un solo servicio. Un contenedor sin compose se identifica por su nombre.
+History and alerts already stored keep the language they were written in. The program's logs and the command-line help are in English.
+
+## Configuration
+
+What can be discovered is not configured: every container shows up on its own. The usual settings are made from the interface (see "Home page"); a service can also be tuned with labels in its `compose.yml` or with the hub's `maestro.yaml`. Priority, from highest to lowest: `maestro.yaml`, the interface, `maestro.*` labels, `homepage.*` labels and compose names. Existing Homepage labels are used without migrating anything.
+
+### Identity of a service
+
+A compose service is identified as `<project>/<service>`, for instance `media-stack/jellyfin` or `immich/database`. Replicas of one compose service are a single service. A container without compose is identified by its name.
 
 ### Labels
 
-| Label | Qué hace | Equivalente de Homepage | Si falta |
+| Label | What it does | Homepage equivalent | If missing |
 |---|---|---|---|
-| `maestro.name` | nombre visible | `homepage.name` | servicio de compose |
-| `maestro.group` | grupo de la portada | `homepage.group` | proyecto de compose |
-| `maestro.icon` | ícono | `homepage.icon` | genérico |
-| `maestro.url` | link "Abrir" | `homepage.href` | sin link |
-| `maestro.description` | texto bajo el nombre | `homepage.description` | imagen del contenedor |
-| `maestro.check.http` | URL de un check HTTP | | sin check |
-| `maestro.check.http.expect` | código HTTP esperado | | cualquier 2xx |
-| `maestro.check.http.redirects` | `false`: no seguir redirecciones | | las sigue |
-| `maestro.check.tcp` | `host:puerto` de un check TCP | | sin check |
-| `maestro.check.interval` | cada cuánto, duración de Go (`30s`, `5m`) | | `60s` |
-| `maestro.check.timeout` | cuánto esperar la respuesta | | `10s` |
-| `maestro.alert` | `true`/`false`: avisar por Telegram (ver "Avisos a Telegram") | | `true` si tiene checks |
-| `maestro.ignore` | `true`: no mostrarlo ni vigilarlo | | se muestra |
-| `maestro.separate` | `true`: tarjeta propia, fuera de la de su stack | | en la tarjeta del stack |
+| `maestro.name` | visible name | `homepage.name` | compose service |
+| `maestro.group` | home page group | `homepage.group` | compose project |
+| `maestro.icon` | icon | `homepage.icon` | generic |
+| `maestro.url` | "Open" link | `homepage.href` | no link |
+| `maestro.description` | text under the name | `homepage.description` | container image |
+| `maestro.check.http` | URL of an HTTP check | | no check |
+| `maestro.check.http.expect` | expected HTTP code | | any 2xx |
+| `maestro.check.http.redirects` | `false`: do not follow redirects | | follows them |
+| `maestro.check.tcp` | `host:port` of a TCP check | | no check |
+| `maestro.check.interval` | how often, Go duration (`30s`, `5m`) | | `60s` |
+| `maestro.check.timeout` | how long to wait for the answer | | `10s` |
+| `maestro.alert` | `true`/`false`: alert by Telegram (see "Telegram alerts") | | `true` if it has checks |
+| `maestro.ignore` | `true`: neither show nor watch it | | shown |
+| `maestro.separate` | `true`: its own card, outside its stack's | | in the stack's card |
 
-Una clave `maestro.*` desconocida o un valor inválido se ignora y queda en el log una vez. El check push no tiene label: su token es un secreto y va en `maestro.yaml`.
+An unknown `maestro.*` key or an invalid value is ignored and logged once. The push check has no label, since its token is a secret and goes in `maestro.yaml`.
 
 ### `maestro.yaml`
 
-Ver [`maestro.example.yaml`](maestro.example.yaml). Tiene estas secciones y una clave suelta:
+See [`maestro.example.yaml`](maestro.example.yaml). It has these keys and sections:
 
-- `api_token`: opcional, el token para pedir la API sin sesión (ver "Informe para IA").
-- `telegram`: opcional, el bot de los avisos: `token` (el de BotFather), `chat` (uno o más `chat_id` separados por espacios o comas, como el `TELEGRAM_CHATID` de un `notify.sh`; negativos en grupos y canales) y `api` (opcional, un servidor propio de la Bot API). Token y chat van en variables `${...}`.
-- `public_url`: opcional, la dirección del hub desde afuera (`https://maestro.example.org`), para los links de los avisos.
-- `hosts`: cada host con agent, con `agent` (URL) y `token`.
-- `services`: con clave `<proyecto>/<servicio>` pisa valores de un servicio descubierto; con una clave sin `/` declara uno propio, que es una unidad systemd si tiene `unit` (y entonces necesita `host`) o un servicio externo si no.
-- `stacks`: con clave `<host>/<proyecto>`, `name`, `group` y `hidden` de la tarjeta de un stack. El host tiene que estar en `hosts`.
-- `groups`: lista con el orden de los grupos de la portada. "Otros" no va: siempre queda al final.
+- `language`: optional, `en` or `es` (see "Language").
+- `api_token`: optional, the token to call the API without a session (see "AI report").
+- `telegram`: optional, the alerts bot: `token` (the one from BotFather), `chat` (one or more `chat_id` separated by spaces or commas, like the `TELEGRAM_CHATID` of a `notify.sh`; negative in groups and channels) and `api` (optional, your own Bot API server). Token and chat go in `${...}` variables.
+- `public_url`: optional, the address of the hub from outside (`https://maestro.example.org`), for the links in alerts.
+- `hosts`: each host with an agent, with `agent` (URL) and `token`.
+- `services`: a `<project>/<service>` key overrides values of a discovered service; a key without `/` declares one of your own, which is a systemd unit if it has `unit` (and then needs `host`) or an external service if not.
+- `stacks`: with a `<host>/<project>` key, `name`, `group` and `hidden` of a stack's card. The host has to be in `hosts`.
+- `groups`: list with the order of the home page groups. "Other" is left out, since it always goes last.
 
-| Clave de un servicio | Tipo | Dónde vale |
+| Key of a service | Type | Where it applies |
 |---|---|---|
-| `name`, `group`, `icon`, `url`, `description` | texto | todos |
-| `check` | `{http, expect, redirects, tcp, dns, resolver, push, interval, timeout}` (ver abajo) | todos |
-| `alert`, `ignore` | `true`/`false` | todos |
-| `separate` | `true`/`false` | servicios de compose |
-| `hidden` | `true`: no se muestra en la portada; `false`: no se oculta desde la interfaz | todos |
-| `host` | nombre de un host de `hosts` | solo propios |
-| `unit` | unidad systemd | solo propios |
+| `name`, `group`, `icon`, `url`, `description` | text | all |
+| `check` | `{http, expect, redirects, tcp, dns, resolver, push, interval, timeout}` (see below) | all |
+| `alert`, `ignore` | `true`/`false` | all |
+| `separate` | `true`/`false` | compose services |
+| `hidden` | `true`: not shown on the home page; `false`: cannot be hidden from the interface | all |
+| `host` | name of a host in `hosts` | your own only |
+| `unit` | systemd unit | your own only |
 
-`check` lleva al menos uno de `http` (URL), `tcp` (`host:puerto`), `dns` (un nombre, con `resolver` opcional) o `push` (token, de al menos 16 caracteres y distinto en cada servicio), y opcionalmente `expect` y `redirects` (de `http`) e `interval` y `timeout` (duraciones de Go, para todos los del servicio). Para un push, `interval` es cada cuánto tiene que llegar la llamada. Un `check` en el archivo reemplaza a los de los labels.
+`check` takes at least one of `http` (URL), `tcp` (`host:port`), `dns` (a name, with an optional `resolver`) or `push` (token, at least 16 characters and different in each service), and optionally `expect` and `redirects` (for `http`) and `interval` and `timeout` (Go durations, for all of the service's checks). For a push, `interval` is how often the call has to arrive. A `check` in the file replaces the ones from labels.
 
-Una clave desconocida es un error al arrancar, igual que una variable `${VAR}` que no existe en el entorno. Los secretos van siempre en variables, nunca escritos en el archivo. Dentro de un mapa entre llaves (`{ ... }`), la variable va entre comillas: `token: "${MAESTRO_TOKEN_VM}"`.
+An unknown key is a startup error, and so is a `${VAR}` variable that is not in the environment. Secrets always go in variables, never written in the file. Inside a brace map (`{ ... }`), the variable goes in quotes: `token: "${MAESTRO_TOKEN_VM}"`.
 
-## Despliegue
+## Deployment
 
-`deploy/compose.yml` es un ejemplo con los dos contenedores en el mismo host:
+`deploy/compose.yml` is an example with both containers on the same host:
 
-- `hub` en la red del proxy (por ejemplo, `caddy_net`), sin socket de Docker.
-- `agent` con `network_mode: host`, el socket montado y el grupo `docker` del host por `group_add`, el socket de D-Bus del sistema (para systemd), la raíz del host en `/hostfs` de solo lectura (para el espacio de los discos) y la carpeta de los stacks montada **en la misma ruta que en el host**: los labels de compose dan la ruta del host, y `docker compose` le pasa al daemon las rutas de los bind mounts tal cual. Corre con el uid y el gid del dueño de esa carpeta (`user:`), para que lo que escribe y los commits queden como suyos.
+- `hub` on the proxy's network (for instance `caddy_net`), without the Docker socket.
+- `agent` with `network_mode: host`, the socket mounted and the host's `docker` group through `group_add`, the system D-Bus socket (for systemd), the host root at `/hostfs` read-only (for disk space) and the stacks folder mounted **at the same path as on the host**, because compose labels give the host path and `docker compose` hands bind mount paths to the daemon as they are. It runs with the uid and gid of the folder's owner (`user:`), so what it writes and commits belongs to them.
 
-Son dos imágenes del mismo `Dockerfile`: el hub (por defecto, `distroless/static`) y el agent (`--target agent`, Alpine con el CLI de Docker, el plugin de compose y git). Los dos corren como usuario sin privilegios, con el sistema de archivos de solo lectura y sin capacidades. Mientras no hay ningún usuario, la pantalla de login ofrece crear el primero (usuario, contraseña de 12 caracteres o más y repetirla) y entra con él; apenas existe, esa pantalla desaparece y `/setup` se niega. La creación es atómica: de dos pedidos a la vez, gana uno. Queda en el log con la IP. Hasta crearlo, cualquiera que llegue a la página puede hacerlo: conviene crearlo enseguida después del primer despliegue. También se puede crear, o cambiar la contraseña, por la terminal:
+They are two images from one `Dockerfile`: the hub (the default, `distroless/static`) and the agent (`--target agent`, Alpine with the Docker CLI, the compose plugin and git). Both run as an unprivileged user, with a read-only file system and no capabilities.
+
+While there is no user, the login screen offers to create the first one (name, a password of 12 characters or more, twice) and signs you in; once it exists, that screen disappears and `/setup` refuses. Creation is atomic, so of two simultaneous requests one wins, and it is logged with the IP. Until then, anyone who reaches the page can do it, so create it right after the first deployment. You can also create it, or change the password, from the terminal:
 
 ```sh
-docker compose run --rm hub passwd --db /data/maestro.db --user <usuario>
+docker compose run --rm hub passwd --db /data/maestro.db --user <user>
 ```
 
-### Agent en un host sin Docker (LXC, Proxmox)
+### Agent on a host without Docker (LXC, Proxmox)
 
-El binario es estático: se copia al host y corre como servicio de systemd, sin Docker. [`deploy/maestro-agent.service`](deploy/maestro-agent.service) es la unidad, con las instrucciones arriba. Las opciones del agent:
+The binary is static: copy it to the host and run it as a systemd service, without Docker. [`deploy/maestro-agent.service`](deploy/maestro-agent.service) is the unit, with instructions at the top. The agent's options:
 
-| Opción | Por defecto | Qué hace |
+| Option | Default | What it does |
 |---|---|---|
-| `--listen` | `127.0.0.1:9101` | dónde escucha |
-| `--docker` | `true` | lee Docker (contenedores, logs, stats y stacks); `false` en un host sin Docker |
-| `--stacks-dir`, `--git-author` | | stacks de compose (necesita Docker) |
-| `--systemd` | `true` | servicios y timers por el bus del sistema; en un contenedor hay que montar `/run/dbus/system_bus_socket` |
-| `--proxmox` | `false` | LXC y VMs con `pvesh` (en el host de Proxmox, como root) |
-| `--smart` | `false` | SMART con `smartctl` (como root) |
-| `--vigilar`, `--vigilar-ip` | | URL del hub a mirar cada minuto desde este host; avisa por Telegram (`MAESTRO_TELEGRAM_TOKEN` y `MAESTRO_TELEGRAM_CHAT`) si deja de responder y cuando vuelve. `--vigilar-ip` conecta a otro `ip:puerto` que el del DNS |
-| `--hostfs` | | en un contenedor, dónde está montada la raíz del host (`/:/hostfs:ro`): los sistemas de archivos se buscan ahí |
-| `--proc`, `--sys` | `/proc`, `/sys` | de dónde lee el host. En un contenedor con `network_mode: host`, el `/proc` propio ya da la CPU, la memoria, los discos y la red del host |
+| `--listen` | `127.0.0.1:9101` | where it listens |
+| `--docker` | `true` | reads Docker (containers, logs, stats and stacks); `false` on a host without Docker |
+| `--stacks-dir`, `--git-author` | | compose stacks (needs Docker) |
+| `--systemd` | `true` | services and timers over the system bus; in a container, mount `/run/dbus/system_bus_socket` |
+| `--proxmox` | `false` | LXCs and VMs with `pvesh` (on the Proxmox host, as root) |
+| `--smart` | `false` | SMART with `smartctl` (as root) |
+| `--vigilar`, `--vigilar-ip` | | hub URL to watch every minute from this host; alerts over Telegram (`MAESTRO_TELEGRAM_TOKEN` and `MAESTRO_TELEGRAM_CHAT`) if it stops answering and when it returns. `--vigilar-ip` connects to an `ip:port` other than the DNS one |
+| `--hostfs` | | in a container, where the host root is mounted (`/:/hostfs:ro`): file systems are looked up there |
+| `--proc`, `--sys` | `/proc`, `/sys` | where the host is read from. In a container with `network_mode: host`, its own `/proc` already gives the host's CPU, memory, disks and network |
 
-En una LXC, el agent lo detecta solo y no manda la carga, las temperaturas ni la lectura y escritura de los discos: la LXC comparte el kernel del Proxmox y esos números son los de él (lxcfs separa la CPU, la memoria y el uptime, pero no la carga si no corre con `-l`). Quedan la CPU, la RAM, el swap, la red y el espacio de la LXC. Una VM tiene kernel propio y manda todo lo suyo, salvo temperaturas y SMART, que son del hardware y salen en el Proxmox.
+In an LXC, the agent detects it and leaves out load, temperatures and disk reads and writes, because an LXC shares the Proxmox kernel and those numbers are the host's (lxcfs separates CPU, memory and uptime, but not load unless it runs with `-l`). CPU, RAM, swap, network and the LXC's space remain. A VM has its own kernel and sends everything of its own, except temperatures and SMART, which belong to the hardware and show up on the Proxmox.
 
-Si se cae la máquina del hub, el hub se cae con ella y no avisa nada. Para eso está `--vigilar` en el agent de otra máquina (en mi caso, el Proxmox que hospeda la VM del hub): pregunta por la URL cada minuto y, a las tres fallas seguidas (o un 5xx, que es Caddy diciendo que el hub no está), manda un mensaje a Telegram, y otro cuando vuelve a responder. No cubre que se caiga el Proxmox mismo.
+If the hub's machine goes down, the hub goes with it and alerts nothing. That is what `--vigilar` on another machine's agent is for (in my case, the Proxmox host running the hub's VM): it requests the URL every minute and, after three failures in a row (or a 5xx, which is Caddy saying the hub is not there), sends a Telegram message, and another one when it answers again. It does not cover the Proxmox itself going down.
 
-El token va siempre en `MAESTRO_AGENT_TOKEN` (no en un flag: se vería en `ps`). En el hub, cada host es una entrada de `hosts:` con la URL y el token.
+The token always goes in `MAESTRO_AGENT_TOKEN` (not in a flag, which would show in `ps`). On the hub, each host is an entry under `hosts:` with the URL and the token.
 
-## Seguridad
+## Security
 
-- Login desde la primera versión, con un límite de 10 intentos fallidos cada 15 minutos por IP (la de la conexión, o la última de `X-Forwarded-For` si el pedido viene de un proxy nombrado con `--trusted-proxy`).
-- `Content-Security-Policy`: el JavaScript sale solo de `/static`, sin nada en línea ni `eval`. Las contraseñas se guardan como hashes argon2id. La sesión es un token aleatorio en una cookie `HttpOnly`, `Secure` y `SameSite=Lax`, y en la base solo queda su hash.
-- Los POST de otro origen se rechazan con `http.CrossOriginProtection`.
-- El agent no se publica y exige un token Bearer. El token se compara en tiempo constante y no se muestra en los logs.
-- Montar el socket con `:ro` no hace que la API de Docker sea de solo lectura. El agent levanta y baja stacks y edita sus compose: quien controle el agent (o el hub, que le habla con el token) tiene el equivalente a root en ese host. Por eso el login, el agent sin publicar y el acceso solo detrás del proxy.
-- El agent solo lee y escribe el `compose.yml` y el `.env` de un proyecto, y solo dentro de `--stacks-dir`: una ruta que, resueltos los symlinks, cae afuera se rechaza.
-- El agent de un contenedor monta la raíz del host de solo lectura, para medir el espacio de los discos: lee lo que su usuario puede leer, nada más. Con el socket de Docker ya podía mucho más.
-- El agent de un host de Proxmox corre como root (lo piden `pvesh` y `smartctl`) y solo hace lecturas: sin Docker no edita ni levanta nada.
-- El `.env` viaja del agent al navegador para editarlo: lleva secretos, y por eso esa página solo existe con sesión iniciada.
-- El informe para IA sale censurado siempre. Con el token de la API se puede pedir sin sesión: el token se compara en tiempo constante y uno equivocado queda en el log con la IP.
-- Las líneas de log se insertan como texto, nunca como HTML: un contenedor no puede meter marcado en la página.
-- `/push/<token>` no pide login: el token es la credencial. Se compara en tiempo constante contra todos los tokens, sin cortar en el primero, y la respuesta es la misma exista o no. El token viaja en la URL, así que queda en el log de acceso del proxy si está activado.
+- Login since the first version, with a limit of 10 failed attempts every 15 minutes per IP (the connection's, or the last one in `X-Forwarded-For` if the request comes from a proxy named with `--trusted-proxy`).
+- `Content-Security-Policy`: JavaScript comes only from `/static`, with nothing inline and no `eval`. Passwords are stored as argon2id hashes. The session is a random token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie, and the database keeps only its hash.
+- Cross-origin POSTs are rejected with `http.CrossOriginProtection`.
+- The agent is not published and requires a Bearer token. The token is compared in constant time and never shown in logs.
+- Mounting the socket `:ro` does not make the Docker API read-only. The agent brings stacks up and down and edits their compose files, so whoever controls the agent (or the hub, which holds its token) has the equivalent of root on that host. Hence the login, the unpublished agent and access only behind the proxy.
+- The agent only reads and writes a project's `compose.yml` and `.env`, and only inside `--stacks-dir`: a path that resolves outside it after following symlinks is rejected.
+- A containerized agent mounts the host root read-only to measure disk space. It reads what its user can read, nothing more, and with the Docker socket it could already do much more.
+- The agent on a Proxmox host runs as root (`pvesh` and `smartctl` require it) and only reads; without Docker it edits and starts nothing.
+- The `.env` travels from the agent to the browser to be edited; it holds secrets, so that page exists only with a session.
+- The AI report is always redacted. With the API token it can be requested without a session; the token is compared in constant time and a wrong one is logged with the IP.
+- Log lines are inserted as text, never as HTML, so a container cannot put markup into the page.
+- `/push/<token>` asks for no login, since the token is the credential. It is compared in constant time against every token, without stopping at the first, and the answer is the same whether it exists or not. The token travels in the URL, so it ends up in the proxy's access log if that is enabled.
 
-## Licencia
+## License
 
-MIT (`LICENSE`). Lo de terceros que va embebido, con sus licencias, en `THIRD_PARTY.md`.
+MIT (`LICENSE`). Embedded third-party material, with its licenses, is listed in `THIRD_PARTY.md`.

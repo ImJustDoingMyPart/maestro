@@ -1,81 +1,80 @@
-# Ejemplo de despliegue: hub y agent en el mismo host.
+# Deployment example: hub and agent on the same host.
 #
-# Al lado de este archivo van:
-#   maestro.yaml  hosts y servicios (ver maestro.example.yaml); el host local
-#                 apunta a la IP LAN del agent, por ejemplo
+# Next to this file go:
+#   maestro.yaml  hosts and services (see maestro.example.yaml); the local
+#                 host points to the agent's LAN IP, for instance
 #                 agent: http://192.168.0.11:9101
-#   .env          MAESTRO_AGENT_TOKEN, MAESTRO_TOKEN_VM (el mismo valor),
-#                 AGENT_LISTEN, DOCKER_GID, STACKS_DIR y STACKS_UID
+#   .env          MAESTRO_AGENT_TOKEN, MAESTRO_TOKEN_VM (same value),
+#                 AGENT_LISTEN, DOCKER_GID, STACKS_DIR and STACKS_UID
 #
-# Primer usuario:
-#   docker compose run --rm hub passwd --db /data/maestro.db --user <usuario>
+# First user:
+#   docker compose run --rm hub passwd --db /data/maestro.db --user <user>
 
 services:
   hub:
     build: ..
     image: maestro:dev
     restart: unless-stopped
-    # Sin socket de Docker: el hub solo le pide datos al agent.
-    # --trusted-proxy: el límite de logins cree el X-Forwarded-For solo si
-    # el pedido viene de Caddy (el contenedor "caddy" de caddy_net).
+    # No Docker socket: the hub only asks the agent for data.
+    # --trusted-proxy: the login limit trusts X-Forwarded-For only if the
+    # request comes from Caddy (the "caddy" container on caddy_net).
     command: ["serve", "--listen", "0.0.0.0:8090", "--config", "/config/maestro.yaml", "--db", "/data/maestro.db", "--trusted-proxy", "caddy"]
     environment:
-      MAESTRO_TOKEN_VM: ${MAESTRO_TOKEN_VM:?falta en .env}
-      # Avisos a Telegram (telegram: en maestro.yaml), opcionales.
+      MAESTRO_TOKEN_VM: ${MAESTRO_TOKEN_VM:?missing in .env}
+      # Telegram alerts (telegram: in maestro.yaml), optional.
       MAESTRO_TELEGRAM_TOKEN: ${MAESTRO_TELEGRAM_TOKEN:-}
       MAESTRO_TELEGRAM_CHAT: ${MAESTRO_TELEGRAM_CHAT:-}
-      # La hora de los avisos: sin TZ, el contenedor está en UTC.
+      # The time shown in alerts: without TZ, the container is on UTC.
       TZ: America/Argentina/Buenos_Aires
     volumes:
       - ./maestro.yaml:/config/maestro.yaml:ro
       - maestro-data:/data
     networks:
-      - caddy_net        # Caddy publica el puerto 8090; no se expone nada más
+      - caddy_net        # Caddy publishes port 8090; nothing else is exposed
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
   agent:
-    # Imagen aparte: lleva el CLI de Docker, compose y git.
+    # Separate image: it carries the Docker CLI, compose and git.
     build:
       context: ..
       target: agent
     image: maestro-agent:dev
     restart: unless-stopped
-    # Red del host: hace falta para leer las métricas de red del host y para que el hub, desde caddy_net, llegue por la IP LAN.
+    # Host network: needed to read the host network metrics and for the hub, on caddy_net, to reach it through the LAN IP.
     network_mode: host
     command:
       - agent
-      - --listen=${AGENT_LISTEN:?falta en .env, p. ej. 192.168.0.11:9101}
-      - --stacks-dir=${STACKS_DIR:?falta en .env, p. ej. /home/anon/docker}
+      - --listen=${AGENT_LISTEN:?missing in .env, e.g. 192.168.0.11:9101}
+      - --stacks-dir=${STACKS_DIR:?missing in .env, e.g. /home/anon/docker}
       - --hostfs=/hostfs
     environment:
-      MAESTRO_AGENT_TOKEN: ${MAESTRO_AGENT_TOKEN:?falta en .env}
-    # Corre con el uid y el grupo del dueño de los stacks, para que los
-    # archivos que escribe y los commits queden como suyos (en debian-vm,
-    # 1000:1000), y lee el socket por el grupo docker del host (989:
-    # getent group docker).
-    user: ${STACKS_UID:?falta en .env, p. ej. 1000:1000}
+      MAESTRO_AGENT_TOKEN: ${MAESTRO_AGENT_TOKEN:?missing in .env}
+    # Runs with the uid and group of the stacks owner, so the files it writes
+    # and the commits are theirs (e.g. 1000:1000), and reads the socket
+    # through the host's docker group (getent group docker).
+    user: ${STACKS_UID:?missing in .env, e.g. 1000:1000}
     group_add:
-      - ${DOCKER_GID:?falta en .env}
+      - ${DOCKER_GID:?missing in .env}
     volumes:
-      # Ojo: ":ro" impide reemplazar el archivo del socket, no limita la API.
-      # Quien habla con el socket puede hacer todo, y el agent levanta y baja
-      # stacks: equivale a root en el host.
+      # Note: ":ro" prevents replacing the socket file, it does not limit the
+      # API. Whoever talks to the socket can do anything, and the agent brings
+      # stacks up and down: it is root on the host.
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      # En la misma ruta que en el host: los labels de compose dicen dónde
-      # está cada compose.yml con la ruta del host, y docker compose le pasa
-      # al daemon las rutas de los bind mounts tal cual.
+      # At the same path as on the host: compose labels say where each
+      # compose.yml is using the host path, and docker compose hands bind
+      # mount paths to the daemon as they are.
       - ${STACKS_DIR}:${STACKS_DIR}
-      # Unidades y timers de systemd: el bus del sistema deja leerlos sin
-      # ser root.
+      # systemd units and timers: the system bus lets you read them without
+      # being root.
       - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket:ro
-      # La raíz del host, de solo lectura, para el espacio de los discos.
-      # /proc, la red y los discos ya son los del host (network_mode: host
-      # y /proc no está aislado para esos archivos).
+      # The host root, read-only, for disk space. /proc, network and disks
+      # are already the host's (network_mode: host, and /proc is not isolated
+      # for those files).
       - /:/hostfs:ro
     tmpfs:
-      - /tmp    # HOME y DOCKER_CONFIG de la imagen
+      - /tmp    # HOME and DOCKER_CONFIG of the image
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

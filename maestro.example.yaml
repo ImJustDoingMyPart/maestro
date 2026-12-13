@@ -1,26 +1,30 @@
-# maestro.example.yaml: copiar a maestro.yaml y ajustar.
+# maestro.example.yaml: copy to maestro.yaml and adjust.
 #
-# Los servicios de Docker se descubren solos; acá van solo los hosts con
-# agent, lo que no es Docker y lo que se quiera pisar de un servicio
-# descubierto. Los secretos van en variables de entorno (${NOMBRE}), nunca
-# escritos en este archivo: una variable que falta es un error al arrancar.
-# Una clave desconocida también es un error. Dentro de un mapa entre llaves
-# ({ ... }) la variable va entre comillas: token: "${MAESTRO_TOKEN_VM}".
+# Docker services are discovered on their own; only the hosts with an agent
+# go here, plus whatever is not Docker and whatever you want to override on
+# a discovered service. Secrets go in environment variables (${NAME}), never
+# written in this file: a missing variable is a startup error, and so is an
+# unknown key. Inside a brace map ({ ... }) the variable goes in quotes:
+# token: "${MAESTRO_TOKEN_VM}".
 
-# Token para pedir la API sin sesión, por ejemplo el informe para IA con
+# Language of the interface, alerts and report: en (default) or es. Leave it
+# out to choose it from the interface.
+# language: es
+
+# Token to call the API without a session, for instance for the AI report:
 #   curl -H "Authorization: Bearer $MAESTRO_API_TOKEN" https://<maestro>/api/services/<id>/report
-# Opcional; mínimo 32 caracteres (openssl rand -hex 32).
+# Optional; at least 32 characters (openssl rand -hex 32).
 api_token: ${MAESTRO_API_TOKEN}
 
-# Avisos a Telegram cuando un servicio se cae y cuando vuelve. Opcional.
-# token es el de BotFather; chat, uno o más chat_id separados por espacios
-# o comas (negativos en grupos y canales). Los dos son secretos.
+# Telegram alerts when a service goes down and when it comes back. Optional.
+# token is the one from BotFather; chat, one or more chat_id separated by
+# spaces or commas (negative in groups and channels). Both are secrets.
 telegram:
   token: ${MAESTRO_TELEGRAM_TOKEN}
   chat: ${MAESTRO_TELEGRAM_CHAT}
 
-# Dirección del hub desde afuera, para el link "Ver en Maestro" de los
-# avisos. Opcional.
+# Address of the hub from outside, for the "Open in Maestro" link in alerts.
+# Optional.
 public_url: https://maestro.example.org
 
 hosts:
@@ -32,63 +36,63 @@ hosts:
     token: ${MAESTRO_TOKEN_ADGUARD}
 
 services:
-  # Clave sin "/": un servicio propio. Con unit es una unidad systemd leída
-  # por el agent de host; sin unit, un servicio externo (solo checks).
+  # A key without "/": a service of your own. With unit it is a systemd unit
+  # read by the agent on host; without it, an external service (checks only).
   adguard:
     name: AdGuard Home
-    group: Red
-    icon: adguard-home # logo de dashboard-icons; sin icon, el hub lo adivina
+    group: Network
+    icon: adguard-home # dashboard-icons logo; without icon, the hub guesses it
     url: https://adguard.example.org
     host: adguard
     unit: AdGuardHome.service
     check:
       http: http://192.168.0.12/
-      expect: 200      # sin expect vale cualquier 2xx
+      expect: 200      # without expect any 2xx will do
       tcp: 192.168.0.12:53
-      dns: adguard.example.org # se le pregunta a resolver: pasa si responde
-      resolver: 192.168.0.12   # host o host:puerto (53 por defecto)
-      interval: 60s    # por defecto 60s
-      timeout: 10s     # por defecto 10s
+      dns: adguard.example.org # asked to resolver: passes if it answers
+      resolver: 192.168.0.12   # host or host:port (53 by default)
+      interval: 60s    # 60s by default
+      timeout: 10s     # 10s by default
 
   router:
     name: Router
-    group: Red
+    group: Network
     check: { http: https://192.168.0.1/, redirects: false }
 
-  # Check push: el script llama a https://<maestro>/push/<token> (GET o
-  # POST) cada vez que termina bien. Si la llamada no llega en interval
-  # (más una gracia de un 10 %), el servicio cae. Como en Uptime Kuma,
-  # ?status=down&msg=<motivo> avisa que corrió pero falló. El token es un
-  # secreto: openssl rand -hex 16.
+  # Push check: the script calls https://<maestro>/push/<token> (GET or
+  # POST) every time it finishes fine. If the call does not arrive within
+  # interval (plus 10 % grace), the service goes down. As in Uptime Kuma,
+  # ?status=down&msg=<reason> says it ran and failed. The token is a secret:
+  # openssl rand -hex 16.
   restic:
     name: Backups
-    group: Sistema
+    group: System
     check:
       push: ${MAESTRO_PUSH_RESTIC}
       interval: 96h
 
-  # Clave "<proyecto>/<servicio>" de compose: pisa valores del servicio
-  # descubierto, por encima de sus labels maestro.* y homepage.*.
+  # A compose "<project>/<service>" key: overrides values of the discovered
+  # service, on top of its maestro.* and homepage.* labels.
   frigate/frigate:
-    alert: false # se apaga solo cuando no está la cámara
+    alert: false # it shuts itself down when the camera is not there
 
   beszel/beszel-agent:
     ignore: true
 
   immich/redis:
-    hidden: true # no se muestra en la portada, pero se sigue vigilando
+    hidden: true # not shown on the home page, but still watched
 
-# Lo que sigue también se hace desde la interfaz (modo edición de la
-# portada) y se exporta con "Exportar a maestro.yaml". Lo que se declara
-# acá ya no se cambia desde la interfaz.
+# What follows can also be done from the interface (edit mode on the home
+# page) and is exported with "Export maestro.yaml". Whatever is declared
+# here can no longer be changed from the interface.
 
-# Tarjeta de un stack de compose: clave "<host>/<proyecto>".
+# Card of a compose stack: "<host>/<project>" key.
 stacks:
   vm/immich:
-    name: Fotos
-    group: Archivos
-  # vm/juguete: { hidden: true }
+    name: Photos
+    group: Files
+  # vm/toy: { hidden: true }
 
-# Orden de los grupos de la portada. Los que no están van después, por
-# nombre, y "Otros" (las tarjetas sin grupo) siempre al final.
-groups: [Archivos, Media, Red, Sistema]
+# Order of the groups on the home page. The ones not listed go after them, by
+# name, and "Other" (cards without a group) is always last.
+groups: [Files, Media, Network, System]
