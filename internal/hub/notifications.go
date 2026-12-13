@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/http"
 	"slices"
 	"strconv"
@@ -120,12 +121,12 @@ func (s *server) notifications(ctx context.Context, now time.Time) apiNotificati
 	if s.notif != nil {
 		var err error
 		if seen, err = s.notif.NotificationsSeen(ctx); err != nil {
-			s.logger.Error("leer notificaciones vistas", "err", err)
+			s.logger.Error("reading seen notifications", "err", err)
 			seen = now
 		} else if seen.IsZero() {
 			seen = now
 			if err := s.notif.SetNotificationsSeen(ctx, now); err != nil {
-				s.logger.Error("marcar notificaciones vistas", "err", err)
+				s.logger.Error("marking notifications as seen", "err", err)
 			}
 		}
 	}
@@ -160,14 +161,14 @@ func (s *server) notifHistory(ctx context.Context, now time.Time) []apiNotificat
 	items := []apiNotification{}
 	alarms, err := s.notif.ClosedAlarms(ctx, since, notifLimit)
 	if err != nil {
-		s.logger.Error("leer alarmas cerradas", "err", err)
+		s.logger.Error("reading closed alarms", "err", err)
 	}
 	for _, a := range alarms {
 		items = append(items, alarmNotification(a))
 	}
 	events, err := s.notif.StateChanges(ctx, since, notifScan)
 	if err != nil {
-		s.logger.Error("leer cambios de estado", "err", err)
+		s.logger.Error("reading state changes", "err", err)
 	}
 	if len(events) > 0 {
 		p := s.loadPrefs(ctx)
@@ -201,7 +202,7 @@ func (s *server) notificationsSeen(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	at, err := strconv.ParseInt(r.PostFormValue("at"), 10, 64)
 	if err != nil || at <= 0 {
-		http.Error(w, fmt.Sprintf("at inválido: %q", r.PostFormValue("at")), http.StatusBadRequest)
+		http.Error(w, fmt.Sprintf(i18n.T("invalid at: %q", "at inválido: %q"), r.PostFormValue("at")), http.StatusBadRequest)
 		return
 	}
 	if s.notif != nil {
@@ -210,8 +211,8 @@ func (s *server) notificationsSeen(w http.ResponseWriter, r *http.Request) {
 			t = now
 		}
 		if err := s.notif.SetNotificationsSeen(r.Context(), t); err != nil {
-			s.logger.Error("marcar notificaciones vistas", "err", err)
-			http.Error(w, "no se pudo guardar", http.StatusInternalServerError)
+			s.logger.Error("marking notifications as seen", "err", err)
+			http.Error(w, i18n.T("could not save", "no se pudo guardar"), http.StatusInternalServerError)
 			return
 		}
 	}

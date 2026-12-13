@@ -43,7 +43,7 @@ func New(token, base string) *Client {
 }
 
 // String no muestra el token.
-func (c *Client) String() string { return "telegram.Client{token: [censurado]}" }
+func (c *Client) String() string { return "telegram.Client{token: [redacted]}" }
 
 // Error es un rechazo de Telegram: ok false en la respuesta.
 type Error struct {
@@ -108,7 +108,7 @@ func (c *Client) send(ctx context.Context, chat, text, mode string) error {
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/bot"+c.token+"/sendMessage", bytes.NewReader(data))
 	if err != nil {
-		return errors.New("telegram: no se pudo armar el pedido") // el error trae la URL
+		return errors.New("telegram: could not build the request") // el error trae la URL
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.http.Do(req)
@@ -122,7 +122,7 @@ func (c *Client) send(ctx context.Context, chat, text, mode string) error {
 	}
 	var r apiResponse
 	if err := json.Unmarshal(raw, &r); err != nil {
-		return &Error{Code: resp.StatusCode, Description: "respuesta que no es JSON"}
+		return &Error{Code: resp.StatusCode, Description: "response is not JSON"}
 	}
 	if !r.OK {
 		return &Error{
@@ -141,7 +141,7 @@ func redact(err error) error {
 	if errors.As(err, &ue) {
 		err = ue.Err
 	}
-	return &redacted{msg: tokenInURL.ReplaceAllString(err.Error(), "/bot[censurado]/"), err: err}
+	return &redacted{msg: tokenInURL.ReplaceAllString(err.Error(), "/bot[redacted]/"), err: err}
 }
 
 type redacted struct {

@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/http"
 	"time"
 
@@ -28,7 +29,7 @@ var journalPoll = 3 * time.Second
 func (s *server) streamJournal(w http.ResponseWriter, r *http.Request, svc catalog.Service) {
 	jr, ok := s.logs.(journalReader)
 	if !ok || svc.Host == "" {
-		http.Error(w, "el servicio no tiene journal", http.StatusNotFound)
+		http.Error(w, i18n.T("the service has no journal", "el servicio no tiene journal"), http.StatusNotFound)
 		return
 	}
 	units := journal.UnitsFor(svc.Unit)
@@ -55,7 +56,7 @@ func (s *server) streamJournal(w http.ResponseWriter, r *http.Request, svc catal
 	if cursor == "" {
 		p, err := jr.Journal(ctx, svc.Host, units, initialTail, "")
 		if err != nil {
-			sse.notice("notice", "No se pudo leer el journal: "+err.Error())
+			sse.notice("notice", i18n.T("Could not read the journal: ", "No se pudo leer el journal: ")+err.Error())
 			failing = true
 		}
 		from := time.Now().Add(-historySpan)
@@ -98,7 +99,7 @@ func (s *server) streamJournal(w http.ResponseWriter, r *http.Request, svc catal
 				return
 			case err != nil:
 				if !failing {
-					sse.notice("notice", "No se pudo leer el journal: "+err.Error()+". Se sigue intentando.")
+					sse.notice("notice", i18n.T("Could not read the journal: ", "No se pudo leer el journal: ")+err.Error()+i18n.T(". Still trying.", ". Se sigue intentando."))
 					failing = true
 					break
 				}
@@ -113,7 +114,7 @@ func (s *server) streamJournal(w http.ResponseWriter, r *http.Request, svc catal
 				sse.comment("keepalive")
 			default:
 				if failing {
-					sse.notice("notice", "El journal se lee de nuevo.")
+					sse.notice("notice", i18n.T("The journal is readable again.", "El journal se lee de nuevo."))
 					failing = false
 				}
 				for _, e := range p.Entries {

@@ -3,6 +3,8 @@ package hub
 import (
 	"context"
 	"errors"
+	"github.com/ImJustDoingMyPart/maestro/internal/config"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/http"
 	"strings"
 	"time"
@@ -18,28 +20,28 @@ func (s *server) loadPrefs(ctx context.Context) uiPrefs {
 	p := uiPrefs{FileStacks: s.layout.Stacks, FileGroups: s.layout.Groups}
 	var err error
 	if p.Hidden, err = s.prefs.Hidden(ctx); err != nil {
-		s.logger.Error("leer ocultos", "err", err)
+		s.logger.Error("reading hidden items", "err", err)
 	}
 	if p.Names, err = s.prefs.Names(ctx); err != nil {
-		s.logger.Error("leer nombres", "err", err)
+		s.logger.Error("reading names", "err", err)
 	}
 	if p.Groups, err = s.prefs.CardGroups(ctx); err != nil {
-		s.logger.Error("leer grupos de tarjetas", "err", err)
+		s.logger.Error("reading card groups", "err", err)
 	}
 	if p.GroupOrder, err = s.prefs.Groups(ctx); err != nil {
-		s.logger.Error("leer grupos", "err", err)
+		s.logger.Error("reading groups", "err", err)
 	}
 	if p.CardOrder, err = s.prefs.CardOrder(ctx); err != nil {
-		s.logger.Error("leer orden", "err", err)
+		s.logger.Error("reading order", "err", err)
 	}
 	if p.Separate, err = s.prefs.Separated(ctx); err != nil {
-		s.logger.Error("leer separados", "err", err)
+		s.logger.Error("reading separated services", "err", err)
 	}
 	if p.Alerts, err = s.prefs.Alerts(ctx); err != nil {
-		s.logger.Error("leer avisos", "err", err)
+		s.logger.Error("reading alerts", "err", err)
 	}
 	if p.Shown, err = s.prefs.Shown(ctx); err != nil {
-		s.logger.Error("leer mostrados", "err", err)
+		s.logger.Error("reading shown items", "err", err)
 	}
 	return p
 }
@@ -57,13 +59,13 @@ func groupName(w http.ResponseWriter, r *http.Request, field string) (string, bo
 	name := strings.TrimSpace(r.PostFormValue(field))
 	switch {
 	case name == "":
-		http.Error(w, "falta el nombre del grupo", http.StatusBadRequest)
+		http.Error(w, i18n.T("the group name is missing", "falta el nombre del grupo"), http.StatusBadRequest)
 		return "", false
 	case utf8.RuneCountInString(name) > 40:
-		http.Error(w, "el nombre del grupo puede tener hasta 40 caracteres", http.StatusBadRequest)
+		http.Error(w, i18n.T("the group name can be up to 40 characters", "el nombre del grupo puede tener hasta 40 caracteres"), http.StatusBadRequest)
 		return "", false
-	case strings.EqualFold(name, otros):
-		http.Error(w, `"Otros" es el grupo de las tarjetas sin grupo`, http.StatusBadRequest)
+	case config.IsOtherGroup(name):
+		http.Error(w, i18n.T(`"Other" is the group for cards without a group`, `"Otros" es el grupo de las tarjetas sin grupo`), http.StatusBadRequest)
 		return "", false
 	}
 	return name, true
@@ -73,7 +75,7 @@ func groupName(w http.ResponseWriter, r *http.Request, field string) (string, bo
 func parseSmallForm(w http.ResponseWriter, r *http.Request) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid form", "formulario inválido"), http.StatusBadRequest)
 		return false
 	}
 	return true
@@ -100,7 +102,7 @@ func (s *server) addGroup(w http.ResponseWriter, r *http.Request) {
 	var current []string
 	for _, g := range s.currentGroups(r.Context()) {
 		if g.Name == name {
-			http.Error(w, "ya hay un grupo con ese nombre", http.StatusConflict)
+			http.Error(w, i18n.T("there is already a group with that name", "ya hay un grupo con ese nombre"), http.StatusConflict)
 			return
 		}
 		if !g.Otros {
@@ -109,17 +111,17 @@ func (s *server) addGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(current) > 0 {
 		if err := s.prefs.SetGroupOrder(r.Context(), current); err != nil {
-			s.logger.Error("crear grupo", "name", name, "err", err)
-			http.Error(w, "no se pudo crear el grupo", http.StatusInternalServerError)
+			s.logger.Error("creating group", "name", name, "err", err)
+			http.Error(w, i18n.T("could not create the group", "no se pudo crear el grupo"), http.StatusInternalServerError)
 			return
 		}
 	}
 	if err := s.prefs.AddGroup(r.Context(), name); errors.Is(err, store.ErrExists) {
-		http.Error(w, "ya hay un grupo con ese nombre", http.StatusConflict)
+		http.Error(w, i18n.T("there is already a group with that name", "ya hay un grupo con ese nombre"), http.StatusConflict)
 		return
 	} else if err != nil {
-		s.logger.Error("crear grupo", "name", name, "err", err)
-		http.Error(w, "no se pudo crear el grupo", http.StatusInternalServerError)
+		s.logger.Error("creating group", "name", name, "err", err)
+		http.Error(w, i18n.T("could not create the group", "no se pudo crear el grupo"), http.StatusInternalServerError)
 		return
 	}
 	s.gridOrHome(w, r)
@@ -142,13 +144,13 @@ func (s *server) editableGroup(w http.ResponseWriter, r *http.Request) (name str
 	g, found := findGroup(s.currentGroups(r.Context()), name)
 	switch {
 	case !found:
-		http.Error(w, "no existe ese grupo", http.StatusNotFound)
+		http.Error(w, i18n.T("that group does not exist", "no existe ese grupo"), http.StatusNotFound)
 		return "", nil, false
 	case g.Otros:
-		http.Error(w, `"Otros" no se renombra ni se borra`, http.StatusConflict)
+		http.Error(w, i18n.T(`"Other" cannot be renamed or deleted`, `"Otros" no se renombra ni se borra`), http.StatusConflict)
 		return "", nil, false
 	case g.Locked:
-		http.Error(w, "el grupo viene de maestro.yaml", http.StatusConflict)
+		http.Error(w, i18n.T("the group is set in maestro.yaml", "el grupo viene de maestro.yaml"), http.StatusConflict)
 		return "", nil, false
 	}
 	for _, c := range g.Services {
@@ -173,8 +175,8 @@ func (s *server) renameGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	if from != to {
 		if err := s.prefs.RenameGroup(r.Context(), from, to, keys, time.Now()); err != nil {
-			s.logger.Error("renombrar grupo", "from", from, "to", to, "err", err)
-			http.Error(w, "no se pudo renombrar el grupo", http.StatusInternalServerError)
+			s.logger.Error("renaming group", "from", from, "to", to, "err", err)
+			http.Error(w, i18n.T("could not rename the group", "no se pudo renombrar el grupo"), http.StatusInternalServerError)
 			return
 		}
 	}
@@ -191,8 +193,8 @@ func (s *server) deleteGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.prefs.DeleteGroup(r.Context(), name, keys, time.Now()); err != nil {
-		s.logger.Error("borrar grupo", "name", name, "err", err)
-		http.Error(w, "no se pudo borrar el grupo", http.StatusInternalServerError)
+		s.logger.Error("deleting group", "name", name, "err", err)
+		http.Error(w, i18n.T("could not delete the group", "no se pudo borrar el grupo"), http.StatusInternalServerError)
 		return
 	}
 	s.gridOrHome(w, r)
@@ -218,7 +220,7 @@ func (s *server) moveCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c, found := findCard(s.currentGroups(r.Context()), key); found && c.GroupLocked {
-		http.Error(w, "el grupo viene de maestro.yaml", http.StatusConflict)
+		http.Error(w, i18n.T("the group is set in maestro.yaml", "el grupo viene de maestro.yaml"), http.StatusConflict)
 		return
 	}
 	var err error
@@ -226,7 +228,7 @@ func (s *server) moveCard(w http.ResponseWriter, r *http.Request) {
 		err = s.prefs.ResetCardGroup(r.Context(), key)
 	} else {
 		grp := strings.TrimSpace(r.PostFormValue("group"))
-		if grp != "" && !strings.EqualFold(grp, otros) {
+		if grp != "" && !config.IsOtherGroup(grp) {
 			var ok bool
 			if grp, ok = groupName(w, r, "group"); !ok {
 				return
@@ -237,8 +239,8 @@ func (s *server) moveCard(w http.ResponseWriter, r *http.Request) {
 		err = s.prefs.SetCardGroup(r.Context(), key, grp, time.Now())
 	}
 	if err != nil {
-		s.logger.Error("mover tarjeta", "key", key, "err", err)
-		http.Error(w, "no se pudo mover la tarjeta", http.StatusInternalServerError)
+		s.logger.Error("moving card", "key", key, "err", err)
+		http.Error(w, i18n.T("could not move the card", "no se pudo mover la tarjeta"), http.StatusInternalServerError)
 		return
 	}
 	s.gridOrHome(w, r)
@@ -255,16 +257,16 @@ const maxLayoutKeys = 500
 func (s *server) orderCards(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid form", "formulario inválido"), http.StatusBadRequest)
 		return
 	}
 	keys := r.PostForm["key"]
 	if len(keys) == 0 || len(keys) > maxLayoutKeys {
-		http.Error(w, "faltan tarjetas", http.StatusBadRequest)
+		http.Error(w, i18n.T("cards are missing", "faltan tarjetas"), http.StatusBadRequest)
 		return
 	}
 	target := strings.TrimSpace(r.PostFormValue("group"))
-	if strings.EqualFold(target, otros) {
+	if config.IsOtherGroup(target) {
 		target = ""
 	}
 	groups := s.currentGroups(r.Context())
@@ -278,7 +280,7 @@ func (s *server) orderCards(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if c.GroupLocked {
-			http.Error(w, c.Name+": el grupo viene de maestro.yaml", http.StatusConflict)
+			http.Error(w, c.Name+i18n.T(": the group is set in maestro.yaml", ": el grupo viene de maestro.yaml"), http.StatusConflict)
 			return
 		}
 		moved = append(moved, key)
@@ -286,14 +288,14 @@ func (s *server) orderCards(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	for _, key := range moved {
 		if err := s.prefs.SetCardGroup(r.Context(), key, target, now); err != nil {
-			s.logger.Error("mover tarjeta", "key", key, "err", err)
-			http.Error(w, "no se pudo mover la tarjeta", http.StatusInternalServerError)
+			s.logger.Error("moving card", "key", key, "err", err)
+			http.Error(w, i18n.T("could not move the card", "no se pudo mover la tarjeta"), http.StatusInternalServerError)
 			return
 		}
 	}
 	if err := s.prefs.SetCardOrder(r.Context(), keys); err != nil {
-		s.logger.Error("ordenar tarjetas", "err", err)
-		http.Error(w, "no se pudo guardar el orden", http.StatusInternalServerError)
+		s.logger.Error("ordering cards", "err", err)
+		http.Error(w, i18n.T("could not save the order", "no se pudo guardar el orden"), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -303,27 +305,27 @@ func (s *server) orderCards(w http.ResponseWriter, r *http.Request) {
 // orden. "Otros" va siempre al final y no se guarda. Responde 204.
 func (s *server) orderGroups(w http.ResponseWriter, r *http.Request) {
 	if len(s.layout.Groups) > 0 {
-		http.Error(w, "el orden de los grupos viene de maestro.yaml", http.StatusConflict)
+		http.Error(w, i18n.T("the group order is set in maestro.yaml", "el orden de los grupos viene de maestro.yaml"), http.StatusConflict)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid form", "formulario inválido"), http.StatusBadRequest)
 		return
 	}
 	var names []string
 	for _, n := range r.PostForm["name"] {
-		if n = strings.TrimSpace(n); n != "" && !strings.EqualFold(n, otros) && utf8.RuneCountInString(n) <= 80 {
+		if n = strings.TrimSpace(n); n != "" && !config.IsOtherGroup(n) && utf8.RuneCountInString(n) <= 80 {
 			names = append(names, n)
 		}
 	}
 	if len(names) == 0 || len(names) > maxLayoutKeys {
-		http.Error(w, "faltan grupos", http.StatusBadRequest)
+		http.Error(w, i18n.T("groups are missing", "faltan grupos"), http.StatusBadRequest)
 		return
 	}
 	if err := s.prefs.SetGroupOrder(r.Context(), names); err != nil {
-		s.logger.Error("ordenar grupos", "err", err)
-		http.Error(w, "no se pudo guardar el orden", http.StatusInternalServerError)
+		s.logger.Error("ordering groups", "err", err)
+		http.Error(w, i18n.T("could not save the order", "no se pudo guardar el orden"), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -339,26 +341,26 @@ func (s *server) separate(w http.ResponseWriter, r *http.Request) {
 	}
 	id, isService := strings.CutPrefix(key, "service:")
 	if !isService {
-		http.Error(w, "solo un servicio sale de su stack", http.StatusBadRequest)
+		http.Error(w, i18n.T("only a service can be taken out of its stack", "solo un servicio sale de su stack"), http.StatusBadRequest)
 		return
 	}
 	svc, found := findService(s.poller.Snapshot(), id)
 	if !found {
-		http.Error(w, "no existe ese servicio", http.StatusNotFound)
+		http.Error(w, i18n.T("that service does not exist", "no existe ese servicio"), http.StatusNotFound)
 		return
 	}
 	if svc.Source != catalog.SourceCompose {
-		http.Error(w, "no es un servicio de compose", http.StatusBadRequest)
+		http.Error(w, i18n.T("it is not a compose service", "no es un servicio de compose"), http.StatusBadRequest)
 		return
 	}
 	if svc.SeparateFromFile {
-		http.Error(w, "separate viene de maestro.yaml", http.StatusConflict)
+		http.Error(w, i18n.T("separate is set in maestro.yaml", "separate viene de maestro.yaml"), http.StatusConflict)
 		return
 	}
 	v := r.PostFormValue("separate") == "1"
 	if err := s.prefs.SetSeparate(r.Context(), key, &v, time.Now()); err != nil {
-		s.logger.Error("sacar del stack", "key", key, "err", err)
-		http.Error(w, "no se pudo guardar", http.StatusInternalServerError)
+		s.logger.Error("taking a service out of its stack", "key", key, "err", err)
+		http.Error(w, i18n.T("could not save", "no se pudo guardar"), http.StatusInternalServerError)
 		return
 	}
 	s.gridOrHome(w, r)

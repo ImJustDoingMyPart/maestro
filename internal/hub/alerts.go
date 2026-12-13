@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"io"
 	"log/slog"
 	"net/http"
@@ -96,20 +97,20 @@ func alertVerb(to status.State, reason string) string {
 	switch to {
 	case status.Down:
 		switch {
-		case strings.HasPrefix(reason, "push: avisó una falla"):
-			return "falló" // el script corrió y dijo que salió mal
+		case strings.HasPrefix(reason, "push: avisó una falla"), strings.HasPrefix(reason, "push: reported a failure"):
+			return i18n.T("failed", "falló") // el script corrió y dijo que salió mal
 		case strings.HasPrefix(reason, "check "), strings.HasPrefix(reason, "push:"):
-			return "dejó de responder"
+			return i18n.T("stopped responding", "dejó de responder")
 		}
-		return "se cayó"
+		return i18n.T("went down", "se cayó")
 	case status.Up:
-		return "volvió a funcionar"
+		return i18n.T("is working again", "volvió a funcionar")
 	case status.Degraded:
-		return "volvió, con problemas"
+		return i18n.T("is back, with problems", "volvió, con problemas")
 	case status.Stopped:
-		return "quedó detenido"
+		return i18n.T("was stopped", "quedó detenido")
 	}
-	return "cambió de estado"
+	return i18n.T("changed state", "cambió de estado")
 }
 
 // clipReason corta un motivo a maxReason caracteres.
@@ -127,7 +128,7 @@ func alertFooter(b *strings.Builder, at time.Time, reason, link string) {
 		fmt.Fprintf(b, " · 💬 %s", telegram.Escape(clipReason(reason)))
 	}
 	if link != "" {
-		fmt.Fprintf(b, "\n🔗 <a href=\"%s\">Ver en Maestro</a>", telegram.Escape(link))
+		fmt.Fprintf(b, i18n.T("\n🔗 <a href=\"%s\">Open in Maestro</a>", "\n🔗 <a href=\"%s\">Ver en Maestro</a>"), telegram.Escape(link))
 	} else {
 		b.WriteString("\n<i>Maestro</i>")
 	}
@@ -149,7 +150,10 @@ func alarmText(a store.Alarm, resolved bool, loc *time.Location, link string) st
 }
 
 // testText es el mensaje de "maestro telegram-test".
-const testText = "⚠️ <b>Prueba</b> desde Maestro. Si esto se ve en negrita, el formato quedó bien."
+func testText() string {
+	return i18n.T("⚠️ <b>Test</b> from Maestro. If this shows in bold, the formatting works.",
+		"⚠️ <b>Prueba</b> desde Maestro. Si esto se ve en negrita, el formato quedó bien.")
+}
 
 // sender manda un mensaje a un chat. Lo cumple *telegram.Client.
 type sender interface {
@@ -224,7 +228,7 @@ func (a *alerter) Notify(svc catalog.Service, ev store.StateEvent) {
 	select {
 	case a.queue <- alertNote{svc: svc, ev: ev}:
 	default:
-		a.logger.Error("aviso perdido: la cola está llena", "service", svc.ID, "to", ev.To)
+		a.logger.Error("alert lost: the queue is full", "service", svc.ID, "to", ev.To)
 	}
 }
 
@@ -240,7 +244,7 @@ func (a *alerter) NotifyAlarm(al store.Alarm, resolved bool) {
 	select {
 	case a.queue <- note:
 	default:
-		a.logger.Error("aviso perdido: la cola está llena", "alarm", al.Key)
+		a.logger.Error("alert lost: the queue is full", "alarm", al.Key)
 	}
 }
 
@@ -288,7 +292,7 @@ func (a *alerter) Run(ctx context.Context) {
 			for i := range a.chats {
 				if _, err := ob.AddOutbox(ctx, store.OutboxItem{Created: time.Now(), Chat: i, Service: n.svc.ID, Text: text}); err != nil {
 					// Sin la base, se manda igual desde acá.
-					a.logger.Error("guardar el aviso", "service", n.svc.ID, "err", err)
+					a.logger.Error("saving the alert", "service", n.svc.ID, "err", err)
 					a.sendOne(ctx, a.chats[i], n.svc.ID, n.ev.To, text)
 				}
 			}
@@ -306,7 +310,7 @@ func (a *alerter) sendOutbox(ctx context.Context, ob outboxStore, wake <-chan st
 	for {
 		items, err := ob.Outbox(ctx)
 		if err != nil && ctx.Err() == nil {
-			a.logger.Error("leer los avisos guardados", "err", err)
+			a.logger.Error("reading saved alerts", "err", err)
 		}
 		for _, it := range items {
 			if ctx.Err() != nil {
@@ -314,9 +318,9 @@ func (a *alerter) sendOutbox(ctx context.Context, ob outboxStore, wake <-chan st
 			}
 			switch {
 			case time.Since(it.Created) > outboxMaxAge:
-				a.logger.Warn("aviso guardado demasiado viejo: no se manda", "service", it.Service, "de", it.Created)
+				a.logger.Warn("saved alert is too old: not sending it", "service", it.Service, "de", it.Created)
 			case it.Chat < 0 || it.Chat >= len(a.chats):
-				a.logger.Warn("aviso guardado para un chat que ya no está en maestro.yaml", "service", it.Service)
+				a.logger.Warn("saved alert for a chat that is no longer in maestro.yaml", "service", it.Service)
 			default:
 				a.sendOne(ctx, a.chats[it.Chat], it.Service, "", it.Text)
 				if ctx.Err() != nil {
@@ -324,7 +328,7 @@ func (a *alerter) sendOutbox(ctx context.Context, ob outboxStore, wake <-chan st
 				}
 			}
 			if err := ob.DeleteOutbox(ctx, it.ID); err != nil {
-				a.logger.Error("borrar un aviso mandado", "err", err)
+				a.logger.Error("deleting a sent alert", "err", err)
 			}
 		}
 		select {
@@ -344,14 +348,14 @@ func (a *alerter) compose(ctx context.Context, n alertNote) (string, bool) {
 	key := serviceKey(n.svc.ID)
 	ui, err := a.prefs.Alerts(ctx)
 	if err != nil {
-		a.logger.Error("leer avisos de la interfaz", "err", err)
+		a.logger.Error("reading alerts set from the interface", "err", err)
 	}
 	if !alertOn(n.svc, ui) {
 		return "", false
 	}
 	if !n.svc.NameFromFile {
 		if names, err := a.prefs.Names(ctx); err != nil {
-			a.logger.Error("leer nombres", "err", err)
+			a.logger.Error("reading names", "err", err)
 		} else if name := names[key]; name != "" {
 			n.svc.Name = name
 		}
@@ -378,10 +382,10 @@ func (a *alerter) deliver(ctx context.Context, n alertNote) {
 // el log (sin el chat: es parte de la configuración secreta).
 func (a *alerter) sendOne(ctx context.Context, chat, service, to, text string) {
 	if err := a.sendRetrying(ctx, chat, text); err != nil {
-		a.logger.Error("aviso a Telegram perdido", "service", service, "to", to, "err", err)
+		a.logger.Error("Telegram alert lost", "service", service, "to", to, "err", err)
 		return
 	}
-	a.logger.Info("aviso a Telegram", "service", service, "to", to)
+	a.logger.Info("Telegram alert", "service", service, "to", to)
 }
 
 // sendRetrying manda text a chat y reintenta lo que puede pasar solo (la
@@ -397,7 +401,7 @@ func (a *alerter) sendRetrying(ctx context.Context, chat, text string) error {
 			return err
 		}
 		d := max(retryWaits[i], after)
-		a.logger.Warn("Telegram no tomó el aviso; se reintenta", "en", d, "err", err)
+		a.logger.Warn("Telegram did not take the alert; retrying", "en", d, "err", err)
 		if !a.wait(ctx, d) {
 			return ctx.Err()
 		}
@@ -412,17 +416,18 @@ func TelegramTest(ctx context.Context, configPath string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	i18n.Set(i18n.Lang(cfg.Language))
 	if cfg.Telegram == nil {
-		return errors.New("maestro.yaml no tiene telegram:")
+		return errors.New(i18n.T("maestro.yaml has no telegram: section", "maestro.yaml no tiene telegram:"))
 	}
 	c := telegram.New(cfg.Telegram.Token, cfg.Telegram.API)
 	var errs []error
 	for i, chat := range cfg.Telegram.Chats() {
-		if err := c.Send(ctx, chat, testText); err != nil {
+		if err := c.Send(ctx, chat, testText()); err != nil {
 			errs = append(errs, fmt.Errorf("chat %d: %w", i+1, err))
 			continue
 		}
-		fmt.Fprintf(out, "chat %d: mandado\n", i+1)
+		fmt.Fprintf(out, i18n.T("chat %d: sent\n", "chat %d: mandado\n"), i+1)
 	}
 	return errors.Join(errs...)
 }
@@ -461,7 +466,7 @@ func (s *server) setAlert(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(targets) == 0 {
-		http.Error(w, "no existe ese servicio", http.StatusNotFound)
+		http.Error(w, i18n.T("that service does not exist", "no existe ese servicio"), http.StatusNotFound)
 		return
 	}
 	changed := 0
@@ -472,13 +477,13 @@ func (s *server) setAlert(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := s.prefs.SetAlert(r.Context(), serviceKey(svc.ID), &v, now); err != nil {
 			s.logger.Error("avisos", "key", key, "err", err)
-			http.Error(w, "no se pudo guardar", http.StatusInternalServerError)
+			http.Error(w, i18n.T("could not save", "no se pudo guardar"), http.StatusInternalServerError)
 			return
 		}
 		changed++
 	}
 	if changed == 0 {
-		http.Error(w, "alert viene de maestro.yaml", http.StatusConflict)
+		http.Error(w, i18n.T("alert is set in maestro.yaml", "alert viene de maestro.yaml"), http.StatusConflict)
 		return
 	}
 	s.gridOrHome(w, r)

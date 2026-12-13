@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"math"
 	"net/http"
 	"slices"
@@ -104,20 +105,20 @@ func itemID(kind, name string) string {
 
 func (f fsRow) card() hwCard {
 	return hwCard{ID: itemID("fs", f.Mount), Icon: "folder_open", Title: f.Mount, Value: strings.TrimSuffix(f.PctText, " %"), Unit: "%",
-		HasBar: true, Pct: f.Pct, Warn: f.Warn, Sub: f.Used + " de " + f.Total + " · " + f.Device + " · " + f.FSType}
+		HasBar: true, Pct: f.Pct, Warn: f.Warn, Sub: f.Used + i18n.T(" of ", " de ") + f.Total + " · " + f.Device + " · " + f.FSType}
 }
 
 func (d smartRow) card() hwCard {
-	c := hwCard{ID: itemID("disk", d.Device), Icon: "hard_drive", Title: d.Device, Value: "–", State: d.State, StateTitle: "Autoevaluación SMART: " + d.Verdict}
+	c := hwCard{ID: itemID("disk", d.Device), Icon: "hard_drive", Title: d.Device, Value: "–", State: d.State, StateTitle: i18n.T("SMART self-assessment: ", "Autoevaluación SMART: ") + d.Verdict}
 	switch d.State {
 	case StateUp:
-		c.StateLabel = "Sano"
+		c.StateLabel = i18n.T("Healthy", "Sano")
 	case StateDegraded:
-		c.StateLabel = "Sectores malos"
+		c.StateLabel = i18n.T("Bad sectors", "Sectores malos")
 	case StateDown:
-		c.StateLabel = "Falla"
+		c.StateLabel = i18n.T("Failing", "Falla")
 	default:
-		c.StateLabel = "Sin datos"
+		c.StateLabel = i18n.T("No data", "Sin datos")
 	}
 	if d.TempC != nil {
 		c.Value, c.Unit = fmt.Sprintf("%.0f", *d.TempC), "°C"
@@ -137,12 +138,12 @@ func (g guestRow) card() hwCard {
 	c := hwCard{ID: itemID("guest", fmt.Sprint(g.VMID)), Icon: g.Icon, Title: g.Name, Aside: fmt.Sprintf("%s %d", g.Kind, g.VMID), Value: "–",
 		State: g.State, StateLabel: g.Status, Href: g.Href, Key: g.Key, Logo: g.Logo, IconSet: g.IconSet}
 	if g.Mem != "" {
-		used, total, _ := strings.Cut(g.Mem, " de ")
+		used, total, _ := strings.Cut(g.Mem, i18n.T(" of ", " de "))
 		c.Value, c.Unit = splitUnit(used)
 		c.HasBar, c.Pct, c.Warn = true, g.MemPct, g.MemPct >= 90
-		c.Sub = "RAM de " + total + " · CPU " + g.CPU
+		c.Sub = i18n.T("RAM of ", "RAM de ") + total + " · CPU " + g.CPU
 	} else {
-		c.Sub = "sin datos de uso"
+		c.Sub = i18n.T("no usage data", "sin datos de uso")
 	}
 	return c
 }
@@ -252,11 +253,11 @@ func (h *hostHardware) sections() {
 			h.Sections = append(h.Sections, hwSection{ID: "section:" + id, Title: title})
 		}
 	}
-	add("storage", "Almacenamiento", len(h.Storage) > 0)
-	add("tiles", "Ahora", len(h.Tiles) > 0)
-	add("charts", "En el tiempo", len(h.Charts) > 0)
-	add("guests", "LXC y VMs", len(h.GuestCards) > 0)
-	add("containers", "Lo que más memoria usa", len(h.Containers) > 0)
+	add("storage", i18n.T("Storage", "Almacenamiento"), len(h.Storage) > 0)
+	add("tiles", i18n.T("Now", "Ahora"), len(h.Tiles) > 0)
+	add("charts", i18n.T("Over time", "En el tiempo"), len(h.Charts) > 0)
+	add("guests", i18n.T("LXCs and VMs", "LXC y VMs"), len(h.GuestCards) > 0)
+	add("containers", i18n.T("Top memory users", "Lo que más memoria usa"), len(h.Containers) > 0)
 }
 
 // maxLines es cuántas líneas tiene como mucho un gráfico: los colores de
@@ -387,23 +388,23 @@ func pct(a, b float64) float64 {
 	return math.Min(100, a*100/b)
 }
 
-func fmtPct(v float64) string { return strings.Replace(fmt.Sprintf("%.0f %%", v), ".", ",", 1) }
+func fmtPct(v float64) string { return i18n.Decimal(fmt.Sprintf("%.0f %%", v)) }
 
 func fmtRate(v float64) string { return humanBytes(v) + "/s" }
 
 func hostTiles(sys agent.System, m *agent.HostMetrics) []tile {
 	cores := ""
 	if sys.Host.Threads > 0 {
-		cores = plural(sys.Host.Threads, "hilo", "hilos")
+		cores = plural(sys.Host.Threads, i18n.T("thread", "hilo"), i18n.T("threads", "hilos"))
 	}
 	memPct := pct(float64(m.MemUsed), float64(m.MemTotal))
 	ts := []tile{
 		newTile("cpu", "CPU", "speed", fmtPct(m.CPU), cores, m.CPU, m.CPU >= 90),
-		newTile("ram", "RAM", "memory_alt", humanBytes(float64(m.MemUsed)), "de "+humanBytes(float64(m.MemTotal)), memPct, memPct >= 90),
+		newTile("ram", "RAM", "memory_alt", humanBytes(float64(m.MemUsed)), i18n.T("of ", "de ")+humanBytes(float64(m.MemTotal)), memPct, memPct >= 90),
 	}
 	if m.SwapTotal > 0 {
 		p := pct(float64(m.SwapUsed), float64(m.SwapTotal))
-		ts = append(ts, newTile("swap", "Swap", "swap_horiz", humanBytes(float64(m.SwapUsed)), "de "+humanBytes(float64(m.SwapTotal)), p, p >= 90))
+		ts = append(ts, newTile("swap", "Swap", "swap_horiz", humanBytes(float64(m.SwapUsed)), i18n.T("of ", "de ")+humanBytes(float64(m.SwapTotal)), p, p >= 90))
 	}
 	// La barra de la carga es la carga de 1 minuto sobre los hilos: 100 %
 	// es tener todos ocupados. Una LXC no la manda (sería la del host).
@@ -413,11 +414,11 @@ func hostTiles(sys agent.System, m *agent.HostMetrics) []tile {
 		if sys.Host.Threads > 0 {
 			loadPct = pct(l[0], float64(sys.Host.Threads))
 		}
-		ts = append(ts, newTile("load", "Carga", "monitor_heart", strings.Replace(fmt.Sprintf("%.2f", l[0]), ".", ",", 1), load+" en 1, 5 y 15 min", loadPct, loadPct >= 90))
+		ts = append(ts, newTile("load", i18n.T("Load", "Carga"), "monitor_heart", strings.Replace(fmt.Sprintf("%.2f", l[0]), ".", ",", 1), load+i18n.T(" over 1, 5 and 15 min", " en 1, 5 y 15 min"), loadPct, loadPct >= 90))
 	}
 	if len(m.Temps) > 0 {
 		hot := slices.MaxFunc(m.Temps, func(a, b agent.TempValue) int { return cmp.Compare(a.Celsius, b.Celsius) })
-		ts = append(ts, newTile("temp", "Temperatura", "thermostat", fmt.Sprintf("%.0f °C", hot.Celsius), "la más alta: "+hot.Chip+" · "+hot.Label, math.Min(100, math.Max(0, hot.Celsius)), hot.Celsius >= 80))
+		ts = append(ts, newTile("temp", i18n.T("Temperature", "Temperatura"), "thermostat", fmt.Sprintf("%.0f °C", hot.Celsius), i18n.T("highest: ", "la más alta: ")+hot.Chip+" · "+hot.Label, math.Min(100, math.Max(0, hot.Celsius)), hot.Celsius >= 80))
 	}
 	return ts
 }
@@ -430,20 +431,20 @@ func hostCharts(host string, m *agent.HostMetrics) []chartSpec {
 	if m.SwapTotal > 0 {
 		mem = append(mem, chartLine{hostKey(host, "swap"), "Swap"})
 	}
-	charts = append(charts, newChart("Memoria", "bytes", mem...).withID("mem"))
+	charts = append(charts, newChart(i18n.T("Memory", "Memoria"), "bytes", mem...).withID("mem"))
 	var net []chartLine
 	for _, n := range m.Net[:min(len(m.Net), maxLines/2)] {
-		net = append(net, chartLine{hostKey(host, "net/"+n.Name+"/rx"), n.Name + " recibe"}, chartLine{hostKey(host, "net/"+n.Name+"/tx"), n.Name + " envía"})
+		net = append(net, chartLine{hostKey(host, "net/"+n.Name+"/rx"), n.Name + i18n.T(" receives", " recibe")}, chartLine{hostKey(host, "net/"+n.Name+"/tx"), n.Name + i18n.T(" sends", " envía")})
 	}
 	if len(net) > 0 {
-		charts = append(charts, newChart("Red", "rate", net...).withID("net"))
+		charts = append(charts, newChart(i18n.T("Network", "Red"), "rate", net...).withID("net"))
 	}
 	var disk []chartLine
 	for _, d := range m.Disks[:min(len(m.Disks), maxLines/2)] {
-		disk = append(disk, chartLine{hostKey(host, "disk/"+d.Name+"/r"), d.Name + " lee"}, chartLine{hostKey(host, "disk/"+d.Name+"/w"), d.Name + " escribe"})
+		disk = append(disk, chartLine{hostKey(host, "disk/"+d.Name+"/r"), d.Name + i18n.T(" reads", " lee")}, chartLine{hostKey(host, "disk/"+d.Name+"/w"), d.Name + i18n.T(" writes", " escribe")})
 	}
 	if len(disk) > 0 {
-		charts = append(charts, newChart("Discos", "rate", disk...).withID("disk"))
+		charts = append(charts, newChart(i18n.T("Disks", "Discos"), "rate", disk...).withID("disk"))
 	}
 	return append(charts, tempCharts(host, m.Temps)...)
 }
@@ -451,14 +452,14 @@ func hostCharts(host string, m *agent.HostMetrics) []chartSpec {
 // tempGroups son los grupos de sensores de temperatura, cada uno con su
 // gráfico, en este orden. Un chip que no está en ninguno va a la placa.
 var tempGroups = []struct {
-	id, title string
-	chips     []string
+	id, en, es string
+	chips      []string
 }{
-	{"temp-cpu", "Procesador", []string{"coretemp", "k10temp", "zenpower", "cpu_thermal", "cpu-thermal"}},
-	{"temp-gpu", "Placa de video", []string{"amdgpu", "nouveau", "radeon", "i915", "xe"}},
-	{"temp-mem", "Memoria", []string{"spd5118", "jc42"}},
-	{"temp-disk", "Discos", []string{"nvme", "drivetemp"}},
-	{"temp-board", "Placa madre", nil},
+	{"temp-cpu", "Processor", "Procesador", []string{"coretemp", "k10temp", "zenpower", "cpu_thermal", "cpu-thermal"}},
+	{"temp-gpu", "Graphics card", "Placa de video", []string{"amdgpu", "nouveau", "radeon", "i915", "xe"}},
+	{"temp-mem", "Memory", "Memoria", []string{"spd5118", "jc42"}},
+	{"temp-disk", "Disks", "Discos", []string{"nvme", "drivetemp"}},
+	{"temp-board", "Motherboard", "Placa madre", nil},
 }
 
 // tempCharts arma un gráfico de temperaturas por grupo de sensores
@@ -485,11 +486,11 @@ func tempCharts(host string, temps []agent.TempValue) []chartSpec {
 		if len(ts) == 0 {
 			continue
 		}
-		title := "Temperaturas · " + tempGroups[i].title
+		title := i18n.T("Temperatures · ", "Temperaturas · ") + i18n.T(tempGroups[i].en, tempGroups[i].es)
 		if len(ts) > maxLines {
 			hot := slices.Clone(ts)
 			slices.SortStableFunc(hot, func(a, b agent.TempValue) int { return cmp.Compare(b.Celsius, a.Celsius) })
-			title += fmt.Sprintf(" (las %d más altas de %d)", maxLines, len(ts))
+			title += fmt.Sprintf(i18n.T(" (the %d highest of %d)", " (las %d más altas de %d)"), maxLines, len(ts))
 			ts = hot[:maxLines]
 		}
 		slices.SortStableFunc(ts, func(a, b agent.TempValue) int {
@@ -521,19 +522,19 @@ func fsRows(host string, fs []agent.FSUsage) ([]fsRow, *chartSpec) {
 	if len(lines) == 0 {
 		return rows, nil
 	}
-	c := newChart("Espacio usado", "bytes", lines...).withID("fs")
+	c := newChart(i18n.T("Used space", "Espacio usado"), "bytes", lines...).withID("fs")
 	return rows, &c
 }
 
 func smartRows(disks []agent.SMARTDisk) []smartRow {
 	var out []smartRow
 	for _, d := range disks {
-		r := smartRow{Device: d.Device, Model: d.Model, Serial: d.Serial, Note: d.Note, State: StateUnknown, Verdict: "sin dato"}
+		r := smartRow{Device: d.Device, Model: d.Model, Serial: d.Serial, Note: d.Note, State: StateUnknown, Verdict: i18n.T("no data", "sin dato")}
 		if d.Passed != nil {
 			if *d.Passed {
-				r.State, r.Verdict = StateUp, "pasó"
+				r.State, r.Verdict = StateUp, i18n.T("passed", "pasó")
 			} else {
-				r.State, r.Verdict = StateDown, "falló"
+				r.State, r.Verdict = StateDown, i18n.T("failed", "falló")
 			}
 		}
 		r.TempC = d.TempC
@@ -541,7 +542,7 @@ func smartRows(disks []agent.SMARTDisk) []smartRow {
 			r.Temp = fmt.Sprintf("%.0f °C", *d.TempC)
 		}
 		if d.PowerOnHours != nil {
-			r.Hours = ago(time.Duration(*d.PowerOnHours)*time.Hour) + " encendido"
+			r.Hours = ago(time.Duration(*d.PowerOnHours)*time.Hour) + i18n.T(" powered on", " encendido")
 		}
 		var bad []string
 		add := func(label string, v *int64) {
@@ -549,17 +550,17 @@ func smartRows(disks []agent.SMARTDisk) []smartRow {
 				bad = append(bad, fmt.Sprintf("%d %s", *v, label))
 			}
 		}
-		add("reasignados", d.Reallocated)
-		add("pendientes", d.Pending)
-		add("incorregibles", d.Uncorrectable)
+		add(i18n.T("reallocated", "reasignados"), d.Reallocated)
+		add(i18n.T("pending", "pendientes"), d.Pending)
+		add(i18n.T("uncorrectable", "incorregibles"), d.Uncorrectable)
 		if len(bad) > 0 {
 			r.Sectors = strings.Join(bad, " · ")
 			if r.State == StateUp {
 				r.State = StateDegraded
 			}
-			r.Sectors = "sectores " + r.Sectors
+			r.Sectors = i18n.T("sectors: ", "sectores ") + r.Sectors
 		} else if d.Reallocated != nil || d.Uncorrectable != nil {
-			r.Sectors = "sin sectores malos"
+			r.Sectors = i18n.T("no bad sectors", "sin sectores malos")
 		}
 		out = append(out, r)
 	}
@@ -574,12 +575,12 @@ func guestRows(host string, guests []agent.Guest, shown map[string]bool) ([]gues
 		r := guestRow{Kind: foundKindLabel(g.Kind), Name: g.Name, VMID: g.VMID, Status: g.Status, Icon: kindIcon(g.Kind), Href: servicePath(d.Key()), Key: d.Key()}
 		switch g.Status {
 		case "running":
-			r.State, r.Status = StateUp, "Encendida"
+			r.State, r.Status = StateUp, i18n.T("Running", "Encendida")
 			r.CPU = fmtPct(g.CPU)
-			r.Mem = humanBytes(float64(g.Mem)) + " de " + humanBytes(float64(g.MaxMem))
+			r.Mem = humanBytes(float64(g.Mem)) + i18n.T(" of ", " de ") + humanBytes(float64(g.MaxMem))
 			r.MemPct = pct(float64(g.Mem), float64(g.MaxMem))
 		case "stopped":
-			r.State, r.Status = StateDown, "Apagada"
+			r.State, r.Status = StateDown, i18n.T("Off", "Apagada")
 		default:
 			r.State = StateDegraded
 		}
@@ -591,8 +592,8 @@ func guestRows(host string, guests []agent.Guest, shown map[string]bool) ([]gues
 	if len(rows) == 0 {
 		return nil, nil
 	}
-	c := newChart("CPU de LXC y VMs (de sus núcleos)", "pct", cpu...).withID("guests-cpu")
-	m := newChart("RAM de LXC y VMs", "bytes", mem...).withID("guests-mem")
+	c := newChart(i18n.T("LXC and VM CPU (of their cores)", "CPU de LXC y VMs (de sus núcleos)"), "pct", cpu...).withID("guests-cpu")
+	m := newChart(i18n.T("LXC and VM RAM", "RAM de LXC y VMs"), "bytes", mem...).withID("guests-mem")
 	m.Stack = true
 	return rows, []chartSpec{c, m}
 }
@@ -671,13 +672,13 @@ func serviceCharts(svc catalog.Service) []chartSpec {
 		}
 		return ls
 	}
-	net := append(lines("rx", " recibe"), lines("tx", " envía")...)
-	disk := append(lines("r", " lee"), lines("w", " escribe")...)
+	net := append(lines("rx", i18n.T(" receives", " recibe")), lines("tx", i18n.T(" sends", " envía"))...)
+	disk := append(lines("r", i18n.T(" reads", " lee")), lines("w", i18n.T(" writes", " escribe"))...)
 	return []chartSpec{
-		newChart("CPU (100 % es un núcleo)", "cores", lines("cpu", "")...),
-		newChart("Memoria", "bytes", lines("mem", "")...),
-		newChart("Red", "rate", net...),
-		newChart("Disco", "rate", disk...),
+		newChart(i18n.T("CPU (100 % is one core)", "CPU (100 % es un núcleo)"), "cores", lines("cpu", "")...),
+		newChart(i18n.T("Memory", "Memoria"), "bytes", lines("mem", "")...),
+		newChart(i18n.T("Network", "Red"), "rate", net...),
+		newChart(i18n.T("Disk", "Disco"), "rate", disk...),
 	}
 }
 

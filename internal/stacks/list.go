@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -118,7 +119,7 @@ func (m *Manager) describe(ctx context.Context, dir, file string) agent.StackInf
 		out = out[i:]
 	}
 	if err := json.Unmarshal(out, &cfg); err != nil {
-		info.Err = "docker compose config: salida inválida"
+		info.Err = i18n.T("docker compose config: invalid output", "docker compose config: salida inválida")
 		return info
 	}
 	if cfg.Name != "" && agent.ValidProject(cfg.Name) {

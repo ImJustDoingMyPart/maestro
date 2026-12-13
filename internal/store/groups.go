@@ -9,7 +9,7 @@ import (
 )
 
 // ErrExists sale de las operaciones que crearían algo que ya existe.
-var ErrExists = errors.New("ya existe")
+var ErrExists = errors.New("already exists")
 
 // Groups da los grupos de la interfaz en orden.
 func (s *Store) Groups(ctx context.Context) ([]string, error) {

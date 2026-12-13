@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"log/slog"
 	"math"
 	"net/http"
@@ -105,7 +106,7 @@ func newRecorder(st metricsStore, logger *slog.Logger) *recorder {
 func (r *recorder) Record(snap Snapshot) {
 	defer func() {
 		if p := recover(); p != nil {
-			r.logger.Error("pánico al guardar métricas", "panic", p, "stack", string(debug.Stack()))
+			r.logger.Error("panic while saving metrics", "panic", p, "stack", string(debug.Stack()))
 		}
 	}()
 	r.mu.Lock()
@@ -119,7 +120,7 @@ func (r *recorder) Record(snap Snapshot) {
 		err := r.store.AddMetrics(ctx, sys.At, systemValues(host, sys))
 		cancel()
 		if err != nil {
-			r.logger.Error("guardar métricas", "host", host, "err", err)
+			r.logger.Error("saving metrics", "host", host, "err", err)
 		}
 	}
 }
@@ -131,9 +132,9 @@ func (r *recorder) Run(ctx context.Context) {
 	for {
 		n, err := r.store.CompactMetrics(ctx, time.Now(), store.DefaultRetention)
 		if err != nil && ctx.Err() == nil {
-			r.logger.Error("compactar métricas", "err", err)
+			r.logger.Error("compacting metrics", "err", err)
 		} else if n > 0 {
-			r.logger.Info("métricas compactadas", "points", n)
+			r.logger.Info("metrics compacted", "points", n)
 		}
 		select {
 		case <-ctx.Done():
@@ -223,7 +224,7 @@ const maxMetricKeys = 64
 // metricsHandler atiende GET /data/metrics?range=24h&key=…&key=…
 func (s *server) metricsHandler(w http.ResponseWriter, r *http.Request) {
 	if s.metrics == nil {
-		http.Error(w, "sin métricas", http.StatusNotImplemented)
+		http.Error(w, i18n.T("no metrics", "sin métricas"), http.StatusNotImplemented)
 		return
 	}
 	q := r.URL.Query()
@@ -233,7 +234,7 @@ func (s *server) metricsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	spec, ok := metricRanges[rng]
 	if !ok {
-		http.Error(w, "rango inválido", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid range", "rango inválido"), http.StatusBadRequest)
 		return
 	}
 	keys := q["key"]
@@ -243,14 +244,14 @@ func (s *server) metricsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, k := range keys {
 		if len(k) > 512 || !(strings.HasPrefix(k, "h/") || strings.HasPrefix(k, "c/") || strings.HasPrefix(k, "g/")) {
-			http.Error(w, "serie inválida", http.StatusBadRequest)
+			http.Error(w, i18n.T("invalid series", "serie inválida"), http.StatusBadRequest)
 			return
 		}
 	}
 	pts, err := s.metrics.Metrics(r.Context(), keys, spec.res, time.Now().Add(-spec.span))
 	if err != nil {
-		s.logger.Error("leer métricas", "err", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		s.logger.Error("reading metrics", "err", err)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
 	data := alignMetrics(keys, pts, spec.res)

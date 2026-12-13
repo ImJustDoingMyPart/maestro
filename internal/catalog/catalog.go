@@ -397,7 +397,7 @@ func (c *Catalog) labelChecks(labels map[string]string) []Check {
 			if n, err := strconv.Atoi(e); err == nil && n >= 100 && n <= 599 {
 				chk.Expect = n
 			} else {
-				c.warnOnce("maestro.check.http.expect", "valor inválido en label", "value", e)
+				c.warnOnce("maestro.check.http.expect", "invalid value in label", "value", e)
 			}
 		}
 		if r := c.boolLabel(labels, "maestro.check.http.redirects"); r != nil {
@@ -409,7 +409,7 @@ func (c *Catalog) labelChecks(labels map[string]string) []Check {
 		if _, port, err := net.SplitHostPort(target); err == nil && port != "" {
 			checks = append(checks, Check{Kind: CheckTCP, Target: target, Interval: interval, Timeout: timeout})
 		} else {
-			c.warnOnce("maestro.check.tcp", "valor inválido en label (va host:puerto)", "value", target)
+			c.warnOnce("maestro.check.tcp", "invalid value in label (expected host:port)", "value", target)
 		}
 	}
 	return checks
@@ -420,7 +420,7 @@ func (c *Catalog) labelChecks(labels map[string]string) []Check {
 func (c *Catalog) durationLabel(key, v string) time.Duration {
 	d, err := time.ParseDuration(v)
 	if err != nil || d <= 0 {
-		c.warnOnce(key, "valor inválido en label (va una duración: 30s, 5m)", "value", v)
+		c.warnOnce(key, "invalid value in label (expected a duration: 30s, 5m)", "value", v)
 		return 0
 	}
 	return d
@@ -434,7 +434,7 @@ func (c *Catalog) boolLabel(labels map[string]string, key string) *bool {
 	}
 	b, err := strconv.ParseBool(v)
 	if err != nil {
-		c.warnOnce(key, "valor inválido en label", "value", v)
+		c.warnOnce(key, "invalid value in label", "value", v)
 		return nil
 	}
 	return &b
@@ -445,9 +445,9 @@ func (c *Catalog) warnUnknown(labels map[string]string) {
 	for k := range labels {
 		switch {
 		case k == "maestro.check.push":
-			c.warnOnce(k, "el check push va en maestro.yaml, no en labels: su token es un secreto")
+			c.warnOnce(k, "push checks go in maestro.yaml, not in labels: their token is a secret")
 		case strings.HasPrefix(k, "maestro.") && !etiquetasMaestro[k]:
-			c.warnOnce(k, "label maestro.* desconocido, se ignora")
+			c.warnOnce(k, "unknown maestro.* label, ignored")
 		}
 	}
 }

@@ -1,7 +1,7 @@
 {{/* El shell de la aplicación (web/src/app): el mismo en cada URL; la
      aplicación elige la pantalla por la ruta. */}}
 {{define "layout"}}<!doctype html>
-<html lang="es">
+<html lang="{{.Lang}}"{{if .LangLocked}} data-lang-locked{{end}}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,7 +12,7 @@
 </head>
 <body>
   <div id="app"{{if .Demo}} data-demo{{end}}></div>
-  <noscript><p>Maestro necesita JavaScript.</p></noscript>
+  <noscript><p>{{if eq .Lang "es"}}Maestro necesita JavaScript.{{else}}Maestro needs JavaScript.{{end}}</p></noscript>
 </body>
 </html>
 {{end}}

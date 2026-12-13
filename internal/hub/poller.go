@@ -2,8 +2,8 @@ package hub
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"iter"
 	"log/slog"
 	"maps"
@@ -164,7 +164,7 @@ func newPoller(agents map[string]agentClient, file map[string]catalog.FileServic
 func (p *Poller) Logs(ctx context.Context, host, containerID string, opts agent.LogOptions) (iter.Seq2[agent.LogLine, error], error) {
 	a, ok := p.agents[host] // el mapa no cambia después de newPoller: se lee sin lock
 	if !ok {
-		return nil, fmt.Errorf("el host %q no tiene agent", host)
+		return nil, fmt.Errorf(i18n.T("host %q has no agent", "el host %q no tiene agent"), host)
 	}
 	return a.Logs(ctx, containerID, opts)
 }
@@ -179,7 +179,7 @@ func (p *Poller) Journal(ctx context.Context, host string, units []string, n int
 }
 
 // errNoAgent es un host que no está en la config.
-var errNoAgent = errors.New("el host no tiene agent")
+var errNoAgent = i18n.NewError("the host has no agent", "el host no tiene agent")
 
 func (p *Poller) agent(host string) (agentClient, error) {
 	a, ok := p.agents[host]
@@ -277,7 +277,7 @@ func (p *Poller) esperandoArranque() bool {
 func (p *Poller) safePoll(ctx context.Context) {
 	defer func() {
 		if r := recover(); r != nil {
-			p.logger.Error("pánico en el poller", "panic", r, "stack", string(debug.Stack()))
+			p.logger.Error("panic in the poller", "panic", r, "stack", string(debug.Stack()))
 		}
 	}()
 	p.poll(ctx)
@@ -311,8 +311,8 @@ func (p *Poller) poll(ctx context.Context) {
 			res.host = name
 			defer func() {
 				if r := recover(); r != nil {
-					p.logger.Error("pánico al consultar un agent", "host", name, "panic", r, "stack", string(debug.Stack()))
-					res.err = fmt.Errorf("pánico: %v", r)
+					p.logger.Error("panic while querying an agent", "host", name, "panic", r, "stack", string(debug.Stack()))
+					res.err = fmt.Errorf("panic: %v", r)
 				}
 				results <- res
 			}()
@@ -346,13 +346,13 @@ func (p *Poller) poll(ctx context.Context) {
 			}
 			// Se avisa al cambiar de estado, no en cada vuelta.
 			if !wasFailing {
-				p.logger.Warn("agent sin respuesta", "host", r.host, "err", r.err)
+				p.logger.Warn("agent not responding", "host", r.host, "err", r.err)
 			}
 			h.status.OK, h.status.Err = false, r.err.Error()
 			continue // se quedan los contenedores de la vuelta anterior
 		}
 		if wasFailing {
-			p.logger.Info("agent responde de nuevo", "host", r.host)
+			p.logger.Info("agent responding again", "host", r.host)
 		}
 		h.status = HostStatus{Name: r.host, OK: true, LastOK: now}
 		h.containers = r.cs
@@ -362,7 +362,7 @@ func (p *Poller) poll(ctx context.Context) {
 		case isNotImplemented(r.sysErr):
 			h.system = nil // un agent viejo, sin /v1/system
 		default:
-			p.logger.Debug("muestra del host", "host", r.host, "err", r.sysErr)
+			p.logger.Debug("host sample", "host", r.host, "err", r.sysErr)
 		}
 		switch {
 		case r.stErr == nil:
@@ -370,7 +370,7 @@ func (p *Poller) poll(ctx context.Context) {
 		case isNotImplemented(r.stErr):
 			h.stacks = nil // sin --stacks-dir, o un agent viejo
 		default:
-			p.logger.Debug("stacks del host", "host", r.host, "err", r.stErr)
+			p.logger.Debug("host stacks", "host", r.host, "err", r.stErr)
 		}
 	}
 
@@ -512,7 +512,7 @@ func describe(svc catalog.Service) string {
 	switch svc.Source {
 	case catalog.SourceCompose, catalog.SourceContainer:
 		if len(svc.Containers) > 1 {
-			return fmt.Sprintf("%s · %d réplicas", shortImage(svc.Containers[0].Image), len(svc.Containers))
+			return fmt.Sprintf(i18n.T("%s · %d replicas", "%s · %d réplicas"), shortImage(svc.Containers[0].Image), len(svc.Containers))
 		}
 		if len(svc.Containers) == 1 {
 			return shortImage(svc.Containers[0].Image)

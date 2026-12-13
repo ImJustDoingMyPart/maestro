@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"io"
 	"iter"
 	"net/http"
@@ -71,7 +72,7 @@ func (c *Client) Logs(ctx context.Context, id string, opts LogOptions) (iter.Seq
 				return
 			}
 			if err != nil {
-				yield(LogLine{}, fmt.Errorf("agent %s: logs de %s: %w", c.baseURL, id, err))
+				yield(LogLine{}, fmt.Errorf("agent %s: logs of %s: %w", c.baseURL, id, err))
 				return
 			}
 			if !yield(l, nil) {
@@ -117,7 +118,7 @@ func (c *Client) call(ctx context.Context, method, path string, in, out any) err
 	}
 	defer res.Body.Close()
 	if err := json.NewDecoder(res.Body).Decode(out); err != nil {
-		return fmt.Errorf("agent %s%s: respuesta inválida: %w", c.baseURL, path, err)
+		return fmt.Errorf("agent %s%s: invalid response: %w", c.baseURL, path, err)
 	}
 	return nil
 }
@@ -134,6 +135,8 @@ func (c *Client) doMethod(ctx context.Context, hc *http.Client, method, path str
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
+	// El agent escribe sus mensajes en el idioma del hub que le pide.
+	req.Header.Set("Accept-Language", string(i18n.Get()))
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -251,11 +254,11 @@ func (c *Client) StackAction(ctx context.Context, project, action string) (iter.
 			var ev ActionEvent
 			err := dec.Decode(&ev)
 			if errors.Is(err, io.EOF) {
-				yield(ActionEvent{}, fmt.Errorf("agent %s: %s de %s: el stream terminó sin el código de salida", c.baseURL, action, project))
+				yield(ActionEvent{}, fmt.Errorf("agent %s: %s of %s: the stream ended without an exit code", c.baseURL, action, project))
 				return
 			}
 			if err != nil {
-				yield(ActionEvent{}, fmt.Errorf("agent %s: %s de %s: %w", c.baseURL, action, project, err))
+				yield(ActionEvent{}, fmt.Errorf("agent %s: %s of %s: %w", c.baseURL, action, project, err))
 				return
 			}
 			if !yield(ev, nil) || ev.Exit != nil {

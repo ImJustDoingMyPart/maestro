@@ -22,7 +22,7 @@ import (
 )
 
 // ErrFormat es un archivo que no tiene el formato esperado.
-var ErrFormat = errors.New("procfs: formato inesperado")
+var ErrFormat = errors.New("procfs: unexpected format")
 
 // CPUTimes es la línea "cpu" (la suma de todos los núcleos) de /proc/stat,
 // en ticks de USER_HZ. Los campos guest y guest_nice ya están sumados en
@@ -64,7 +64,7 @@ func ParseStat(r io.Reader) (CPUTimes, int, error) {
 			continue
 		}
 		if len(f) < 5 {
-			return CPUTimes{}, 0, fmt.Errorf("línea cpu con menos de cuatro números: %w", ErrFormat)
+			return CPUTimes{}, 0, fmt.Errorf("cpu line with fewer than four numbers: %w", ErrFormat)
 		}
 		// Los campos que faltan quedan en cero.
 		dst := [8]*uint64{&t.User, &t.Nice, &t.System, &t.Idle, &t.IOWait, &t.IRQ, &t.SoftIRQ, &t.Steal}
@@ -74,7 +74,7 @@ func ParseStat(r io.Reader) (CPUTimes, int, error) {
 			}
 			n, err := strconv.ParseUint(f[i+1], 10, 64)
 			if err != nil {
-				return CPUTimes{}, 0, fmt.Errorf("línea cpu: %w", ErrFormat)
+				return CPUTimes{}, 0, fmt.Errorf("cpu line: %w", ErrFormat)
 			}
 			*p = n
 		}
@@ -84,7 +84,7 @@ func ParseStat(r io.Reader) (CPUTimes, int, error) {
 		return CPUTimes{}, 0, err
 	}
 	if !found {
-		return CPUTimes{}, 0, fmt.Errorf("sin línea cpu: %w", ErrFormat)
+		return CPUTimes{}, 0, fmt.Errorf("no cpu line: %w", ErrFormat)
 	}
 	return t, threads, nil
 }
@@ -139,7 +139,7 @@ func ParseMeminfo(r io.Reader) (Memory, error) {
 		}
 		f := strings.Fields(rest)
 		if len(f) == 0 {
-			return Memory{}, fmt.Errorf("%s sin valor: %w", key, ErrFormat)
+			return Memory{}, fmt.Errorf("%s without a value: %w", key, ErrFormat)
 		}
 		n, err := strconv.ParseUint(f[0], 10, 64)
 		if err != nil {
@@ -152,7 +152,7 @@ func ParseMeminfo(r io.Reader) (Memory, error) {
 		return Memory{}, err
 	}
 	if !seen["MemTotal"] {
-		return Memory{}, fmt.Errorf("sin MemTotal: %w", ErrFormat)
+		return Memory{}, fmt.Errorf("no MemTotal: %w", ErrFormat)
 	}
 	if !seen["MemAvailable"] {
 		m.Available = m.Free + m.Buffers + m.Cached
@@ -185,7 +185,7 @@ func ParseNetDev(r io.Reader) ([]NetDev, error) {
 		name, rest, ok := strings.Cut(line, ":")
 		f := strings.Fields(rest)
 		if !ok || len(f) < 16 {
-			return nil, fmt.Errorf("línea de interfaz corta: %w", ErrFormat)
+			return nil, fmt.Errorf("short interface line: %w", ErrFormat)
 		}
 		rx, err1 := strconv.ParseUint(f[0], 10, 64)
 		tx, err2 := strconv.ParseUint(f[8], 10, 64)
@@ -216,7 +216,7 @@ func ParseDiskstats(r io.Reader) ([]DiskStat, error) {
 			continue
 		}
 		if len(f) < 14 {
-			return nil, fmt.Errorf("línea de diskstats con menos de 14 columnas: %w", ErrFormat)
+			return nil, fmt.Errorf("diskstats line with fewer than 14 columns: %w", ErrFormat)
 		}
 		rd, err1 := strconv.ParseUint(f[5], 10, 64)
 		wr, err2 := strconv.ParseUint(f[9], 10, 64)
@@ -267,7 +267,7 @@ func ParseMounts(r io.Reader) ([]Mount, error) {
 			continue
 		}
 		if len(f) < 3 {
-			return nil, fmt.Errorf("línea de mounts con menos de tres campos: %w", ErrFormat)
+			return nil, fmt.Errorf("mounts line with fewer than three fields: %w", ErrFormat)
 		}
 		mounts = append(mounts, Mount{Device: unescapeOctal(f[0]), Point: unescapeOctal(f[1]), FSType: f[2]})
 	}
@@ -374,7 +374,7 @@ func ReadHwmon(fsys fs.FS) ([]Temp, error) {
 func ParseLoadavg(s string) (l1, l5, l15 float64, err error) {
 	f := strings.Fields(s)
 	if len(f) < 3 {
-		return 0, 0, 0, fmt.Errorf("loadavg con menos de tres campos: %w", ErrFormat)
+		return 0, 0, 0, fmt.Errorf("loadavg with fewer than three fields: %w", ErrFormat)
 	}
 	var v [3]float64
 	for i := range v {
@@ -390,7 +390,7 @@ func ParseLoadavg(s string) (l1, l5, l15 float64, err error) {
 func ParseUptime(s string) (time.Duration, error) {
 	f := strings.Fields(s)
 	if len(f) == 0 {
-		return 0, fmt.Errorf("uptime vacío: %w", ErrFormat)
+		return 0, fmt.Errorf("empty uptime: %w", ErrFormat)
 	}
 	sec, err := strconv.ParseFloat(f[0], 64)
 	if err != nil || sec < 0 {

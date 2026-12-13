@@ -19,10 +19,14 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/ImJustDoingMyPart/maestro/internal/catalog"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 )
 
 // Config es maestro.yaml ya leído, con las variables expandidas y validado.
 type Config struct {
+	// Language es el idioma de la interfaz, los avisos y el informe: "en" o
+	// "es". Vacío: el que se elija en la interfaz (por defecto, inglés).
+	Language string `yaml:"language"`
 	// Hosts son los hosts con agent, por nombre.
 	Hosts map[string]Host `yaml:"hosts"`
 	// Services pisan servicios de compose (clave "<proyecto>/<servicio>") o
@@ -68,12 +72,12 @@ func (t Telegram) Chats() []string {
 
 // String no muestra el token ni los chats.
 func (t Telegram) String() string {
-	return fmt.Sprintf("{token: [censurado], chats: %d}", len(t.Chats()))
+	return fmt.Sprintf("{token: [redacted], chats: %d}", len(t.Chats()))
 }
 
 // LogValue hace lo mismo para slog.
 func (t Telegram) LogValue() slog.Value {
-	return slog.GroupValue(slog.String("token", "[censurado]"), slog.Int("chats", len(t.Chats())))
+	return slog.GroupValue(slog.String("token", "[redacted]"), slog.Int("chats", len(t.Chats())))
 }
 
 var (
@@ -97,12 +101,12 @@ type Host struct {
 // String no muestra el token, para que un fmt.Println o un %v en un error
 // no lo saque del proceso.
 func (h Host) String() string {
-	return fmt.Sprintf("{agent: %s, token: [censurado]}", h.Agent)
+	return fmt.Sprintf("{agent: %s, token: [redacted]}", h.Agent)
 }
 
 // LogValue hace lo mismo para slog.
 func (h Host) LogValue() slog.Value {
-	return slog.GroupValue(slog.String("agent", h.Agent), slog.String("token", "[censurado]"))
+	return slog.GroupValue(slog.String("agent", h.Agent), slog.String("token", "[redacted]"))
 }
 
 // Stack es una entrada de "stacks:": nombre, grupo y si se oculta la
@@ -163,7 +167,7 @@ const MinPushTokenLen = 16
 func (c Check) String() string {
 	push := ""
 	if c.Push != "" {
-		push = "[censurado]"
+		push = "[redacted]"
 	}
 	return fmt.Sprintf("{http: %s, expect: %d, tcp: %s, dns: %s, resolver: %s, push: %s, interval: %s, timeout: %s}",
 		c.HTTP, c.Expect, c.TCP, c.DNS, c.Resolver, push, c.Interval, c.Timeout)
@@ -238,7 +242,7 @@ func expandNode(n *yaml.Node, lookup LookupFunc) error {
 			return v
 		})
 		if len(missing) > 0 {
-			return fmt.Errorf("línea %d: variable de entorno sin definir: %s", n.Line, strings.Join(missing, ", "))
+			return fmt.Errorf(i18n.T("line %d: undefined environment variable: %s", "línea %d: variable de entorno sin definir: %s"), n.Line, strings.Join(missing, ", "))
 		}
 	case yaml.MappingNode:
 		// Content alterna clave, valor, clave, valor…
@@ -262,27 +266,31 @@ func (c *Config) validate() error {
 	add := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 
 	// Recorrido en orden de clave para que los mensajes salgan siempre igual.
+	if c.Language != "" && !i18n.Valid(c.Language) {
+		add("language: has to be en or es, not %q", c.Language)
+	}
+
 	for _, name := range sortedKeys(c.Hosts) {
 		h := c.Hosts[name]
 		if err := checkURL(h.Agent); err != nil {
 			add("hosts.%s.agent: %v", name, err)
 		}
 		if h.Token == "" {
-			add("hosts.%s.token: falta (va en una variable de entorno, ${...})", name)
+			add(i18n.T("hosts.%s.token: missing (it goes in an environment variable, ${...})", "hosts.%s.token: falta (va en una variable de entorno, ${...})"), name)
 		}
 	}
 
 	if c.APIToken != "" && len(c.APIToken) < MinAPITokenLen {
-		add("api_token: tiene que tener al menos %d caracteres (openssl rand -hex 32)", MinAPITokenLen)
+		add(i18n.T("api_token: has to be at least %d characters (openssl rand -hex 32)", "api_token: tiene que tener al menos %d caracteres (openssl rand -hex 32)"), MinAPITokenLen)
 	}
 
 	if t := c.Telegram; t != nil {
 		// Los valores no van en el mensaje: son secretos.
 		if !botToken.MatchString(t.Token) {
-			add("telegram.token: no tiene la forma de un token de BotFather (<número>:<secreto>)")
+			add(i18n.T("telegram.token: does not look like a BotFather token (<number>:<secret>)", "telegram.token: no tiene la forma de un token de BotFather (<número>:<secreto>)"))
 		}
 		if len(t.Chats()) == 0 {
-			add("telegram.chat: falta (uno o más chat_id separados por espacios o comas)")
+			add(i18n.T("telegram.chat: missing (one or more chat_id separated by spaces or commas)", "telegram.chat: falta (uno o más chat_id separados por espacios o comas)"))
 		}
 		if t.API != "" {
 			if err := checkURL(t.API); err != nil {
@@ -291,7 +299,7 @@ func (c *Config) validate() error {
 		}
 		for i, chat := range t.Chats() {
 			if !chatID.MatchString(chat) {
-				add("telegram.chat: el destino %d no es un chat_id (número o @canal)", i+1)
+				add(i18n.T("telegram.chat: destination %d is not a chat_id (number or @channel)", "telegram.chat: el destino %d no es un chat_id (número o @canal)"), i+1)
 			}
 		}
 	}
@@ -304,22 +312,22 @@ func (c *Config) validate() error {
 	for _, key := range sortedKeys(c.Stacks) {
 		host, project, ok := strings.Cut(key, "/")
 		if !ok || host == "" || project == "" || strings.Contains(project, "/") {
-			add("stacks.%s: la clave va como <host>/<proyecto>", key)
+			add(i18n.T("stacks.%s: the key has to be <host>/<project>", "stacks.%s: la clave va como <host>/<proyecto>"), key)
 			continue
 		}
 		if _, ok := c.Hosts[host]; !ok {
-			add("stacks.%s: el host %q no está en hosts", key, host)
+			add(i18n.T("stacks.%s: host %q is not in hosts", "stacks.%s: el host %q no está en hosts"), key, host)
 		}
 	}
 	seenGroups := map[string]bool{}
 	for i, g := range c.Groups {
 		switch {
 		case strings.TrimSpace(g) == "":
-			add("groups[%d]: nombre vacío", i)
+			add(i18n.T("groups[%d]: empty name", "groups[%d]: nombre vacío"), i)
 		case seenGroups[g]:
-			add("groups: %q está repetido", g)
-		case strings.EqualFold(g, "Otros"):
-			add("groups: \"Otros\" es el grupo de las tarjetas sin grupo y va siempre al final")
+			add(i18n.T("groups: %q is repeated", "groups: %q está repetido"), g)
+		case IsOtherGroup(g):
+			add(i18n.T("groups: \"Other\" is the group for cards without a group and always goes last", "groups: \"Otros\" es el grupo de las tarjetas sin grupo y va siempre al final"))
 		}
 		seenGroups[g] = true
 	}
@@ -329,7 +337,7 @@ func (c *Config) validate() error {
 		s := c.Services[key]
 		if s.Check != nil && s.Check.Push != "" {
 			if other, dup := pushTokens[s.Check.Push]; dup {
-				add("services.%s.check.push: el mismo token que %s; cada servicio lleva el suyo", key, other)
+				add(i18n.T("services.%s.check.push: same token as %s; each service needs its own", "services.%s.check.push: el mismo token que %s; cada servicio lleva el suyo"), key, other)
 			}
 			pushTokens[s.Check.Push] = key
 		}
@@ -342,19 +350,19 @@ func (c *Config) validate() error {
 			// Pisa a un servicio de compose: host y unit no aplican, y
 			// catalog los ignoraría en silencio.
 			if s.Host != "" {
-				add("services.%s.host: solo vale en servicios propios (clave sin /)", key)
+				add(i18n.T("services.%s.host: only valid for custom services (key without /)", "services.%s.host: solo vale en servicios propios (clave sin /)"), key)
 			}
 			if s.Unit != "" {
-				add("services.%s.unit: solo vale en servicios propios (clave sin /)", key)
+				add(i18n.T("services.%s.unit: only valid for custom services (key without /)", "services.%s.unit: solo vale en servicios propios (clave sin /)"), key)
 			}
 		} else {
 			if s.Unit != "" && s.Host == "" {
-				add("services.%s: unit necesita host (el agent que lee la unidad)", key)
+				add(i18n.T("services.%s: unit needs host (the agent that reads the unit)", "services.%s: unit necesita host (el agent que lee la unidad)"), key)
 			}
 		}
 		if s.Host != "" {
 			if _, ok := c.Hosts[s.Host]; !ok {
-				add("services.%s.host: %q no está en hosts", key, s.Host)
+				add(i18n.T("services.%s.host: %q is not in hosts", "services.%s.host: %q no está en hosts"), key, s.Host)
 			}
 		}
 		if s.Check != nil {
@@ -366,42 +374,42 @@ func (c *Config) validate() error {
 
 func validateCheck(key string, c *Check, add func(string, ...any)) {
 	if c.HTTP == "" && c.TCP == "" && c.DNS == "" && c.Push == "" {
-		add("services.%s.check: falta http, tcp, dns o push", key)
+		add(i18n.T("services.%s.check: http, tcp, dns or push is missing", "services.%s.check: falta http, tcp, dns o push"), key)
 	}
 	if c.HTTP != "" {
 		if err := checkURL(c.HTTP); err != nil {
 			add("services.%s.check.http: %v", key, err)
 		}
 	} else if c.Expect != 0 || c.Redirects != nil {
-		add("services.%s.check: expect y redirects son de http", key)
+		add(i18n.T("services.%s.check: expect and redirects belong to http", "services.%s.check: expect y redirects son de http"), key)
 	}
 	if c.Expect != 0 && (c.Expect < 100 || c.Expect > 599) {
-		add("services.%s.check.expect: %d no es un código HTTP", key, c.Expect)
+		add(i18n.T("services.%s.check.expect: %d is not an HTTP code", "services.%s.check.expect: %d no es un código HTTP"), key, c.Expect)
 	}
 	if c.TCP != "" {
 		if _, port, err := net.SplitHostPort(c.TCP); err != nil || port == "" {
-			add("services.%s.check.tcp: %q no es host:puerto", key, c.TCP)
+			add(i18n.T("services.%s.check.tcp: %q is not host:port", "services.%s.check.tcp: %q no es host:puerto"), key, c.TCP)
 		}
 	}
 	if c.DNS != "" && !validDNSName(c.DNS) {
-		add("services.%s.check.dns: %q no es un nombre de dominio", key, c.DNS)
+		add(i18n.T("services.%s.check.dns: %q is not a domain name", "services.%s.check.dns: %q no es un nombre de dominio"), key, c.DNS)
 	}
 	if c.Resolver != "" {
 		if c.DNS == "" {
-			add("services.%s.check: resolver es de dns", key)
+			add(i18n.T("services.%s.check: resolver belongs to dns", "services.%s.check: resolver es de dns"), key)
 		} else if _, err := resolverAddr(c.Resolver); err != nil {
-			add("services.%s.check.resolver: %q no es host o host:puerto", key, c.Resolver)
+			add(i18n.T("services.%s.check.resolver: %q is not host or host:port", "services.%s.check.resolver: %q no es host o host:puerto"), key, c.Resolver)
 		}
 	}
 	if c.Push != "" && len(c.Push) < MinPushTokenLen {
-		add("services.%s.check.push: el token tiene que tener al menos %d caracteres (openssl rand -hex 16)", key, MinPushTokenLen)
+		add(i18n.T("services.%s.check.push: the token has to be at least %d characters (openssl rand -hex 16)", "services.%s.check.push: el token tiene que tener al menos %d caracteres (openssl rand -hex 16)"), key, MinPushTokenLen)
 	}
 	for _, d := range []struct{ name, v string }{{"interval", c.Interval}, {"timeout", c.Timeout}} {
 		if d.v == "" {
 			continue
 		}
 		if v, err := time.ParseDuration(d.v); err != nil || v <= 0 {
-			add("services.%s.check.%s: %q no es una duración (30s, 5m, 96h)", key, d.name, d.v)
+			add(i18n.T("services.%s.check.%s: %q is not a duration (30s, 5m, 96h)", "services.%s.check.%s: %q no es una duración (30s, 5m, 96h)"), key, d.name, d.v)
 		}
 	}
 }
@@ -432,13 +440,13 @@ func validDNSName(name string) bool {
 func resolverAddr(raw string) (string, error) {
 	if host, port, err := net.SplitHostPort(raw); err == nil {
 		if host == "" || port == "" {
-			return "", errors.New("falta el host o el puerto")
+			return "", errors.New(i18n.T("host or port is missing", "falta el host o el puerto"))
 		}
 		return raw, nil
 	}
 	host := strings.TrimSuffix(strings.TrimPrefix(raw, "["), "]")
 	if host == "" || strings.ContainsAny(host, "[]/ ") {
-		return "", errors.New("no es un host")
+		return "", errors.New(i18n.T("not a host", "no es un host"))
 	}
 	return net.JoinHostPort(host, "53"), nil
 }
@@ -446,14 +454,14 @@ func resolverAddr(raw string) (string, error) {
 // checkURL exige una URL absoluta http o https.
 func checkURL(raw string) error {
 	if raw == "" {
-		return errors.New("falta la URL")
+		return errors.New(i18n.T("the URL is missing", "falta la URL"))
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
 		return err
 	}
 	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return fmt.Errorf("%q no es una URL http(s) absoluta", raw)
+		return fmt.Errorf(i18n.T("%q is not an absolute http(s) URL", "%q no es una URL http(s) absoluta"), raw)
 	}
 	return nil
 }
@@ -537,3 +545,9 @@ func ValidURL(raw string) error { return checkURL(raw) }
 
 // Checks pasa un check ya validado a los de catalog (ver FileServices).
 func (c *Check) Checks() []catalog.Check { return c.checks() }
+
+// IsOtherGroup dice si name es el nombre del grupo de las tarjetas sin grupo, en
+// cualquiera de los dos idiomas: valen los dos, cualquiera sea el elegido.
+func IsOtherGroup(name string) bool {
+	return strings.EqualFold(name, "Other") || strings.EqualFold(name, "Otros")
+}

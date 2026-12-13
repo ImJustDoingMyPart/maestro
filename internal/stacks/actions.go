@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"io"
 	"iter"
 	"os/exec"
@@ -85,12 +86,12 @@ func (m *Manager) runAction(s stack, action string, args []string, events chan<-
 			}
 		}
 		if ev.Line != "" {
-			log.Info("salida sin cliente", "stream", ev.Stream, "line", ev.Line)
+			log.Info("output with no client", "stream", ev.Stream, "line", ev.Line)
 		}
 	}
 	finish := func(code int, errMsg string) {
 		send(agent.ActionEvent{TS: time.Now(), Exit: &code, Error: errMsg})
-		log.Info("acción terminada", "exit", code, "err", errMsg, "took", time.Since(start).Round(time.Millisecond))
+		log.Info("action finished", "exit", code, "err", errMsg, "took", time.Since(start).Round(time.Millisecond))
 	}
 
 	// Sin el contexto del pedido, a propósito; solo el tope de tiempo.
@@ -113,7 +114,7 @@ func (m *Manager) runAction(s stack, action string, args []string, events chan<-
 		finish(-1, err.Error())
 		return
 	}
-	log.Info("acción", "cmd", args)
+	log.Info("action", "cmd", args)
 
 	// Una goroutine por pipe junta las líneas en lines; send no es seguro
 	// para dos goroutines (gone), así que las manda esta sola.
@@ -134,7 +135,7 @@ func (m *Manager) runAction(s stack, action string, args []string, events chan<-
 	case err == nil:
 		finish(0, "")
 	case ctx.Err() != nil:
-		finish(-1, "se pasó de "+actionTimeout.String()+" y se cortó")
+		finish(-1, i18n.T("exceeded ", "se pasó de ")+actionTimeout.String()+i18n.T(" and was stopped", " y se cortó"))
 	case errors.As(err, &ee):
 		finish(ee.ExitCode(), "")
 	default:

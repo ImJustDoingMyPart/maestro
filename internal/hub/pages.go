@@ -3,6 +3,7 @@ package hub
 import (
 	"bytes"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"html/template"
 	"io/fs"
 	"log/slog"
@@ -30,15 +31,15 @@ const (
 func (s State) Label() string {
 	switch s {
 	case StateUp:
-		return "Arriba"
+		return i18n.T("Up", "Arriba")
 	case StateDegraded:
-		return "Degradado"
+		return i18n.T("Degraded", "Degradado")
 	case StateDown:
-		return "Caído"
+		return i18n.T("Down", "Caído")
 	case StateStopped:
-		return "Detenido"
+		return i18n.T("Stopped", "Detenido")
 	default:
-		return "Sin datos"
+		return i18n.T("No data", "Sin datos")
 	}
 }
 
@@ -170,6 +171,10 @@ type pageData struct {
 	HostProblems []HostStatus   `json:"hostProblems"`
 	Updated      time.Time      `json:"updated"` // hora de la última vuelta del poller; cero si no hubo
 
+	// Para las plantillas: el idioma y si lo fija maestro.yaml.
+	Lang       string `json:"-"`
+	LangLocked bool   `json:"-"`
+
 	// Login
 	Error    string `json:"error"`
 	Username string `json:"username"`
@@ -185,7 +190,7 @@ func parsePages(tfs fs.FS, names ...string) (pages, error) {
 	for _, name := range names {
 		t, err := template.New(name).ParseFS(tfs, name+".html")
 		if err != nil {
-			return nil, fmt.Errorf("plantilla %s: %w", name, err)
+			return nil, fmt.Errorf("template %s: %w", name, err)
 		}
 		p[name] = t
 	}
@@ -203,7 +208,7 @@ func (s *server) page(w http.ResponseWriter, r *http.Request, code int, data pag
 		writeJSON(w, code, data)
 		return
 	}
-	s.pages.renderCode(w, s.logger, code, "app", pageData{Title: data.Title, Demo: data.Demo})
+	s.pages.renderCode(w, s.logger, code, "app", pageData{Title: data.Title, Demo: data.Demo, Lang: string(i18n.Get()), LangLocked: s.langFile != ""})
 }
 
 // wantsJSON dice si el pedido es del router de la aplicación.
@@ -221,14 +226,14 @@ func (p pages) render(w http.ResponseWriter, logger *slog.Logger, name string, d
 func (p pages) renderCode(w http.ResponseWriter, logger *slog.Logger, code int, name string, data pageData) {
 	t, ok := p[name]
 	if !ok {
-		logger.Error("página inexistente", "page", name)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		logger.Error("no such page", "page", name)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "layout", data); err != nil {
 		logger.Error("render", "page", name, "err", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

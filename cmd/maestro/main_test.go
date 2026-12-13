@@ -17,7 +17,7 @@ func TestRun(t *testing.T) {
 		{name: "sin comando", args: nil, wantErr: true},
 		{name: "comando desconocido", args: []string{"bailar"}, wantErr: true},
 		{name: "version", args: []string{"version"}, wantStdout: "dev"},
-		{name: "ayuda", args: []string{"help"}, wantStdout: "uso: maestro"},
+		{name: "ayuda", args: []string{"help"}, wantStdout: "usage: maestro"},
 		{name: "flag desconocido", args: []string{"serve", "--nada"}, wantErr: true},
 	}
 	for _, tt := range tests {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -21,36 +22,39 @@ import (
 )
 
 // demoGroups son servicios inventados para mirar la estética sin agents.
-var demoGroups = []group{
-	{Name: "Archivos", Services: []serviceCard{
-		{Name: "Immich", Description: "Fotos · 5 servicios", Icon: "deployed_code", URL: "https://fotos.example.org",
-			State: StateDegraded, Reason: "redis: redis reiniciado (exit 137)", Members: []memberRow{
-				{Name: "database", State: StateUp},
-				{Name: "immich-folder-album-creator", State: StateUp},
-				{Name: "immich-machine-learning", State: StateUp},
-				{Name: "immich-server", State: StateUp},
-				{Name: "redis", State: StateDegraded, Reason: "redis reiniciado (exit 137)"},
-			}},
-		{Name: "Syncthing", Description: "Sincronización de carpetas", Icon: "sync", URL: "https://sync.example.org", State: StateUp},
-	}},
-	{Name: "Media", Services: []serviceCard{
-		{Name: "Jellyfin", Description: "Películas y series", Icon: "movie", URL: "https://jellyfin.example.org", State: StateUp},
-		{Name: "Sonarr", Description: "Series", Icon: "live_tv", URL: "https://sonarr.example.org", State: StateUp},
-		{Name: "Radarr", Description: "Películas", Icon: "theaters", URL: "https://radarr.example.org", State: StateDown},
-		{Name: "qBittorrent", Description: "Descargas", Icon: "download", URL: "https://qbit.example.org", State: StateUp},
-		{Name: "Frigate", Description: "Cámara de seguridad, se apaga sin la cámara", Icon: "videocam", State: StateUnknown},
-	}},
-	{Name: "Red", Services: []serviceCard{
-		{Name: "AdGuard Home", Description: "DNS y bloqueo de publicidad", Icon: "shield", URL: "https://adguard.example.org", State: StateUp},
-		{Name: "Caddy", Description: "Proxy inverso y certificados", Icon: "swap_horiz", State: StateUp},
-		{Name: "NetBird", Description: "VPN", Icon: "vpn_lock", State: StateUp},
-		{Name: "Router", Description: "Externo, solo check HTTP", Icon: "router", URL: "http://192.168.0.1", State: StateDown},
-	}},
-	{Name: "Sistema", Services: []serviceCard{
-		{Name: "Forgejo", Description: "Repos de stacks y notas", Icon: "code", URL: "https://git.example.org", State: StateUp},
-		{Name: "Restic", Description: "Backups, check push", Icon: "backup", State: StateUp},
-		{Name: "Homepage", Description: "Portada actual", Icon: "home", URL: "https://home.example.org", State: StateUp},
-	}},
+// Es una función para que salgan en el idioma elegido.
+func demoGroups() []group {
+	return []group{
+		{Name: i18n.T("Files", "Archivos"), Services: []serviceCard{
+			{Name: "Immich", Description: i18n.T("Photos · 5 services", "Fotos · 5 servicios"), Icon: "deployed_code", URL: "https://fotos.example.org",
+				State: StateDegraded, Reason: i18n.T("redis: redis restarted (exit 137)", "redis: redis reiniciado (exit 137)"), Members: []memberRow{
+					{Name: "database", State: StateUp},
+					{Name: "immich-folder-album-creator", State: StateUp},
+					{Name: "immich-machine-learning", State: StateUp},
+					{Name: "immich-server", State: StateUp},
+					{Name: "redis", State: StateDegraded, Reason: i18n.T("redis restarted (exit 137)", "redis reiniciado (exit 137)")},
+				}},
+			{Name: "Syncthing", Description: i18n.T("Folder sync", "Sincronización de carpetas"), Icon: "sync", URL: "https://sync.example.org", State: StateUp},
+		}},
+		{Name: "Media", Services: []serviceCard{
+			{Name: "Jellyfin", Description: i18n.T("Movies and shows", "Películas y series"), Icon: "movie", URL: "https://jellyfin.example.org", State: StateUp},
+			{Name: "Sonarr", Description: i18n.T("Shows", "Series"), Icon: "live_tv", URL: "https://sonarr.example.org", State: StateUp},
+			{Name: "Radarr", Description: i18n.T("Movies", "Películas"), Icon: "theaters", URL: "https://radarr.example.org", State: StateDown},
+			{Name: "qBittorrent", Description: i18n.T("Downloads", "Descargas"), Icon: "download", URL: "https://qbit.example.org", State: StateUp},
+			{Name: "Frigate", Description: i18n.T("Security camera, shuts down without the camera", "Cámara de seguridad, se apaga sin la cámara"), Icon: "videocam", State: StateUnknown},
+		}},
+		{Name: i18n.T("Network", "Red"), Services: []serviceCard{
+			{Name: "AdGuard Home", Description: i18n.T("DNS and ad blocking", "DNS y bloqueo de publicidad"), Icon: "shield", URL: "https://adguard.example.org", State: StateUp},
+			{Name: "Caddy", Description: i18n.T("Reverse proxy and certificates", "Proxy inverso y certificados"), Icon: "swap_horiz", State: StateUp},
+			{Name: "NetBird", Description: "VPN", Icon: "vpn_lock", State: StateUp},
+			{Name: "Router", Description: i18n.T("External, HTTP check only", "Externo, solo check HTTP"), Icon: "router", URL: "http://192.168.0.1", State: StateDown},
+		}},
+		{Name: i18n.T("System", "Sistema"), Services: []serviceCard{
+			{Name: "Forgejo", Description: i18n.T("Repos for stacks and notes", "Repos de stacks y notas"), Icon: "code", URL: "https://git.example.org", State: StateUp},
+			{Name: "Restic", Description: i18n.T("Backups, push check", "Backups, check push"), Icon: "backup", State: StateUp},
+			{Name: "Homepage", Description: i18n.T("Current home page", "Portada actual"), Icon: "home", URL: "https://home.example.org", State: StateUp},
+		}},
+	}
 }
 
 // demoLive es demoGroups con claves (la portada las usa para
@@ -60,7 +64,7 @@ var demoGroups = []group{
 // cambio de estado sin agents.
 func demoLive(now time.Time) []group {
 	n := int(now.Unix() / 15)
-	groups := slices.Clone(demoGroups)
+	groups := demoGroups()
 	var all []*serviceCard
 	for i := range groups {
 		groups[i].Services = slices.Clone(groups[i].Services)
@@ -73,7 +77,7 @@ func demoLive(now time.Time) []group {
 				m.Key = c.Key + "/" + m.Name
 				m.State, m.Reason = StateUp, ""
 				if k == n%len(c.Members) {
-					m.State, m.Reason = StateDegraded, m.Name+" reiniciado (exit 137)"
+					m.State, m.Reason = StateDegraded, m.Name+i18n.T(" restarted (exit 137)", " reiniciado (exit 137)")
 					c.State, c.Reason = StateDegraded, m.Name+": "+m.Reason
 				}
 			}
@@ -82,7 +86,7 @@ func demoLive(now time.Time) []group {
 	}
 	c := all[n%len(all)]
 	if c.State == StateUp {
-		c.State, c.Reason = StateDown, "no responde (simulado)"
+		c.State, c.Reason = StateDown, i18n.T("not responding (simulated)", "no responde (simulado)")
 	} else if len(c.Members) == 0 {
 		c.State, c.Reason = StateUp, ""
 	}
@@ -121,13 +125,15 @@ func demoUso(c *serviceCard) {
 }
 
 // demoFound son descubiertos inventados para mirar la bandeja.
-var demoFound = []Discovered{
-	{Host: "adguard", Kind: "unit", Name: "AdGuardHome.service", Label: "AdGuardHome.service", State: StateUp, Detail: "AdGuard Home: Network-level blocker", InFile: "adguard"},
-	{Host: "adguard", Kind: "unit", Name: "systemd-resolved.service", Label: "systemd-resolved.service", State: StateUp, Detail: "Network Name Resolution"},
-	{Host: "pve", Kind: "lxc", Name: "102", Label: "dns", State: StateUp, Detail: "LXC 102 · 1,0 GB de RAM · 1 núcleo"},
-	{Host: "pve", Kind: "vm", Name: "100", Label: "Debian-Server", State: StateUp, Detail: "VM 100 · 12 GB de RAM · 8 núcleos"},
-	{Host: "vm", Kind: "timer", Name: "restic-backup.timer", Label: "restic-backup.timer", State: StateDown, Reason: "última corrida falló (exit 1)", Detail: "corrió hace 3 horas · próxima en 2 días"},
-	{Host: "vm", Kind: "unit", Name: "netbird.service", Label: "netbird.service", State: StateUp, Detail: "NetBird"},
+func demoFound() []Discovered {
+	return []Discovered{
+		{Host: "adguard", Kind: "unit", Name: "AdGuardHome.service", Label: "AdGuardHome.service", State: StateUp, Detail: "AdGuard Home: Network-level blocker", InFile: "adguard"},
+		{Host: "adguard", Kind: "unit", Name: "systemd-resolved.service", Label: "systemd-resolved.service", State: StateUp, Detail: "Network Name Resolution"},
+		{Host: "pve", Kind: "lxc", Name: "102", Label: "dns", State: StateUp, Detail: i18n.T("LXC 102 · 1.0 GB of RAM · 1 core", "LXC 102 · 1,0 GB de RAM · 1 núcleo")},
+		{Host: "pve", Kind: "vm", Name: "100", Label: "Debian-Server", State: StateUp, Detail: i18n.T("VM 100 · 12 GB of RAM · 8 cores", "VM 100 · 12 GB de RAM · 8 núcleos")},
+		{Host: "vm", Kind: "timer", Name: "restic-backup.timer", Label: "restic-backup.timer", State: StateDown, Reason: i18n.T("last run failed (exit 1)", "última corrida falló (exit 1)"), Detail: i18n.T("ran 3 hours ago · next run in 2 days", "corrió hace 3 horas · próxima en 2 días")},
+		{Host: "vm", Kind: "unit", Name: "netbird.service", Label: "netbird.service", State: StateUp, Detail: "NetBird"},
+	}
 }
 
 // newDemoHandler arma las rutas del modo --demo: la aplicación con
@@ -146,36 +152,39 @@ func newDemoHandler(logger *slog.Logger, ic *icons.Resolver) (http.Handler, erro
 			writeJSON(w, http.StatusOK, data)
 			return
 		}
-		p.renderCode(w, logger, http.StatusOK, "app", pageData{Title: data.Title, Demo: true})
+		p.renderCode(w, logger, http.StatusOK, "app", pageData{Title: data.Title, Demo: true, Lang: string(i18n.Get())})
 	}
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.StripPrefix("/static/", staticHandler()))
 	mux.Handle("GET /icons/", http.StripPrefix("/icons", ic))
 	mux.HandleFunc("GET /favicon.ico", noFavicon)
+	// Sin base: el idioma elegido dura lo que dure el demo.
+	mux.HandleFunc("POST /language", (&server{logger: logger}).setLanguage)
 
 	// "GET /{$}" solo coincide con "/" exacto; sin {$}, "/" atrapa todo.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		page(w, r, pageData{Title: "Servicios"})
+		page(w, r, pageData{Title: i18n.T("Services", "Servicios")})
 	})
 	mux.HandleFunc("GET /api/portada", func(w http.ResponseWriter, r *http.Request) {
 		groups := demoLive(time.Now())
 		decorateGroups(ic, groups, nil)
 		writeJSON(w, http.StatusOK, portadaJSON(pageData{
 			Demo: true, Live: true, Groups: groups, Summary: summarize(groups),
-			FoundPending: len(demoFound) - 1, Updated: time.Now(),
+			FoundPending: len(demoFound()) - 1, Updated: time.Now(),
 		}))
 	})
 	mux.HandleFunc("GET /api/notifications", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, muestraNotifs())
 	})
 	mux.HandleFunc("GET /discovered", func(w http.ResponseWriter, r *http.Request) {
-		found := foundRows(demoFound, map[string]bool{demoFound[4].Key(): true})
+		demo := demoFound()
+		found := foundRows(demo, map[string]bool{demo[4].Key(): true})
 		decorateFound(ic, found, nil)
-		page(w, r, pageData{Title: "Descubiertos", Found: found})
+		page(w, r, pageData{Title: i18n.T("Discovered", "Descubiertos"), Found: found})
 	})
 	mux.HandleFunc("GET /muestrario", func(w http.ResponseWriter, r *http.Request) {
-		page(w, r, pageData{Title: "Muestrario"})
+		page(w, r, pageData{Title: i18n.T("Gallery", "Muestrario")})
 	})
 	mux.HandleFunc("GET /hardware", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r, pageData{Title: "Hardware"})

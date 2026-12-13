@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,7 +48,7 @@ type Page struct {
 const MaxLines = 2000
 
 // ErrUnavailable sale si no hay journalctl con qué leer.
-var ErrUnavailable = errors.New("no hay journalctl en este host")
+var ErrUnavailable = i18n.NewError("there is no journalctl on this host", "no hay journalctl en este host")
 
 // Reader corre journalctl.
 type Reader struct {
@@ -115,19 +116,19 @@ func (r *Reader) Read(ctx context.Context, units []string, n int, after string) 
 		return Page{}, ErrUnavailable
 	}
 	if len(units) == 0 {
-		return Page{}, errors.New("falta la unidad")
+		return Page{}, errors.New(i18n.T("missing unit", "falta la unidad"))
 	}
 	args := append([]string(nil), r.cmd[1:]...)
 	args = append(args, "-o", "json", "--no-pager", "--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_SYSTEMD_UNIT,UNIT")
 	for _, u := range units {
 		if !ValidUnit(u) {
-			return Page{}, fmt.Errorf("unidad inválida: %q", u)
+			return Page{}, fmt.Errorf(i18n.T("invalid unit: %q", "unidad inválida: %q"), u)
 		}
 		args = append(args, "-u", u)
 	}
 	if after != "" {
 		if strings.ContainsAny(after, "\n\x00") || len(after) > 512 {
-			return Page{}, errors.New("cursor inválido")
+			return Page{}, errors.New(i18n.T("invalid cursor", "cursor inválido"))
 		}
 		args = append(args, "--after-cursor="+after)
 	} else {
@@ -163,7 +164,7 @@ func (r *Reader) Read(ctx context.Context, units []string, n int, after string) 
 	return page, nil
 }
 
-var errFull = errors.New("tope de líneas")
+var errFull = errors.New("line limit reached")
 
 // parse lee la salida de journalctl -o json: un objeto por línea.
 func parse(r interface{ Read([]byte) (int, error) }) (Page, error) {

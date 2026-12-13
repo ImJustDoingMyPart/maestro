@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"errors"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -86,7 +87,7 @@ func (s *server) reloadExternals(ctx context.Context) {
 	}
 	ui, err := externalServices(ctx, s.prefs)
 	if err != nil {
-		s.logger.Error("leer externos", "err", err)
+		s.logger.Error("reading external services", "err", err)
 		return
 	}
 	s.ui.SetUIServices(ui)
@@ -104,7 +105,7 @@ func (s *server) groupNames(ctx context.Context) []string {
 
 func (s *server) renderExternal(w http.ResponseWriter, r *http.Request, code int, f externalForm) {
 	f.Groups = s.groupNames(r.Context())
-	title := "Nuevo servicio externo"
+	title := i18n.T("New external service", "Nuevo servicio externo")
 	if f.ID != "" {
 		title = f.Name
 	}
@@ -121,11 +122,11 @@ func (s *server) editExternalPage(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	e, err := s.prefs.External(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {
-		s.page(w, r, http.StatusNotFound, pageData{Title: "No existe"})
+		s.page(w, r, http.StatusNotFound, pageData{Title: i18n.T("Not found", "No existe")})
 		return
 	} else if err != nil {
-		s.logger.Error("leer externo", "id", id, "err", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		s.logger.Error("reading external service", "id", id, "err", err)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
 	p := s.loadPrefs(r.Context())
@@ -164,24 +165,24 @@ func parseExternal(r *http.Request) (externalForm, store.External) {
 	bad := func(msg string) { f.Errors = append(f.Errors, msg) }
 	switch {
 	case f.Name == "":
-		bad("Falta el nombre.")
+		bad(i18n.T("The name is missing.", "Falta el nombre."))
 	case utf8.RuneCountInString(f.Name) > 80:
-		bad("El nombre puede tener hasta 80 caracteres.")
+		bad(i18n.T("The name can be up to 80 characters.", "El nombre puede tener hasta 80 caracteres."))
 	}
-	if strings.EqualFold(f.Group, otros) {
+	if config.IsOtherGroup(f.Group) {
 		f.Group = ""
 	}
 	if utf8.RuneCountInString(f.Group) > 40 {
-		bad("El grupo puede tener hasta 40 caracteres.")
+		bad(i18n.T("The group can be up to 40 characters.", "El grupo puede tener hasta 40 caracteres."))
 	}
 	if utf8.RuneCountInString(f.Description) > 200 {
-		bad("La descripción puede tener hasta 200 caracteres.")
+		bad(i18n.T("The description can be up to 200 characters.", "La descripción puede tener hasta 200 caracteres."))
 	}
 	if f.URL != "" {
 		if err := config.ValidURL(f.URL); err != nil {
 			bad("Link: " + err.Error() + ".")
 		} else if hasUserinfo(f.URL) {
-			bad("Link: sin usuario ni contraseña en la URL (quedarían en la base y en el export).")
+			bad(i18n.T("Link: no username or password in the URL (they would end up in the database and in the export).", "Link: sin usuario ni contraseña en la URL (quedarían en la base y en el export)."))
 		}
 	}
 
@@ -197,18 +198,18 @@ func parseExternal(r *http.Request) (externalForm, store.External) {
 		if f.Expect != "" {
 			n, err := strconv.Atoi(f.Expect)
 			if err != nil {
-				bad("Código esperado: tiene que ser un número (200, 204, 301…).")
+				bad(i18n.T("Expected code: it has to be a number (200, 204, 301…).", "Código esperado: tiene que ser un número (200, 204, 301…)."))
 			}
 			c.Expect, e.Expect = n, n
 		}
 		if hasUserinfo(f.Target) {
-			bad("Check HTTP: sin usuario ni contraseña en la URL (quedarían en la base y en el export).")
+			bad(i18n.T("HTTP check: no username or password in the URL (they would end up in the database and in the export).", "Check HTTP: sin usuario ni contraseña en la URL (quedarían en la base y en el export)."))
 		}
 	case "tcp":
 		c.TCP = f.Target
 		e.NoRedirects, f.Expect = false, ""
 	default:
-		bad("Elegí un check HTTP o TCP.")
+		bad(i18n.T("Pick an HTTP or TCP check.", "Elegí un check HTTP o TCP."))
 		return f, e
 	}
 	if err := config.ValidateCheck("x", c); err != nil {
@@ -226,8 +227,8 @@ func parseExternal(r *http.Request) (externalForm, store.External) {
 func checkMessage(msg string) string {
 	msg = strings.TrimPrefix(msg, "services.x.")
 	for _, r := range []struct{ from, to string }{
-		{"check.http:", "Check HTTP:"}, {"check.tcp:", "Check TCP:"}, {"check.expect:", "Código esperado:"},
-		{"check.interval:", "Intervalo:"}, {"check.timeout:", "Timeout:"}, {"check:", "Check:"},
+		{"check.http:", "Check HTTP:"}, {"check.tcp:", "Check TCP:"}, {"check.expect:", i18n.T("Expected code:", "Código esperado:")},
+		{"check.interval:", i18n.T("Interval:", "Intervalo:")}, {"check.timeout:", "Timeout:"}, {"check:", "Check:"},
 	} {
 		if rest, ok := strings.CutPrefix(msg, r.from); ok {
 			return r.to + rest + "."
@@ -309,8 +310,8 @@ func (s *server) createExternal(w http.ResponseWriter, r *http.Request) {
 		err = s.prefs.CreateExternal(r.Context(), e, f.Name, f.Group, time.Now())
 	}
 	if err != nil {
-		s.logger.Error("crear externo", "err", err)
-		http.Error(w, "no se pudo crear el servicio", http.StatusInternalServerError)
+		s.logger.Error("creating external service", "err", err)
+		http.Error(w, i18n.T("could not create the service", "no se pudo crear el servicio"), http.StatusInternalServerError)
 		return
 	}
 	s.reloadExternals(r.Context())
@@ -333,8 +334,8 @@ func (s *server) updateExternal(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	} else if err != nil {
-		s.logger.Error("editar externo", "id", e.ID, "err", err)
-		http.Error(w, "no se pudo guardar", http.StatusInternalServerError)
+		s.logger.Error("editing external service", "id", e.ID, "err", err)
+		http.Error(w, i18n.T("could not save", "no se pudo guardar"), http.StatusInternalServerError)
 		return
 	}
 	s.reloadExternals(r.Context())
@@ -346,8 +347,8 @@ func (s *server) updateExternal(w http.ResponseWriter, r *http.Request) {
 func (s *server) deleteExternal(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if err := s.prefs.DeleteExternal(r.Context(), id); err != nil {
-		s.logger.Error("borrar externo", "id", id, "err", err)
-		http.Error(w, "no se pudo borrar", http.StatusInternalServerError)
+		s.logger.Error("deleting external service", "id", id, "err", err)
+		http.Error(w, i18n.T("could not delete", "no se pudo borrar"), http.StatusInternalServerError)
 		return
 	}
 	s.reloadExternals(r.Context())
@@ -358,7 +359,7 @@ func (s *server) deleteExternal(w http.ResponseWriter, r *http.Request) {
 func parseFormLimit(w http.ResponseWriter, r *http.Request, limit int64) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid form", "formulario inválido"), http.StatusBadRequest)
 		return false
 	}
 	return true

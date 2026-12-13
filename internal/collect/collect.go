@@ -112,7 +112,7 @@ func New(opts Options) *Collector {
 	}
 	c := &Collector{opts: opts, log: opts.Logger, lxc: InLXC(opts.Proc, "/run/systemd/container")}
 	if c.lxc {
-		c.log.Info("corriendo en una LXC: sin carga, temperaturas ni contadores de disco (son los del host)")
+		c.log.Info("running in an LXC: no load, temperatures or disk counters (they belong to the host)")
 	}
 	c.cur.Docker = opts.Docker != nil
 	return c
@@ -169,7 +169,7 @@ func (c *Collector) Run(ctx context.Context) {
 func (c *Collector) safeSample(ctx context.Context) {
 	defer func() {
 		if r := recover(); r != nil {
-			c.log.Error("pánico en el colector", "panic", r, "stack", string(debug.Stack()))
+			c.log.Error("panic in the collector", "panic", r, "stack", string(debug.Stack()))
 		}
 	}()
 	ctx, cancel := context.WithTimeout(ctx, c.opts.Interval)
@@ -271,7 +271,7 @@ func (c *Collector) sample(ctx context.Context, now time.Time) {
 
 func (c *Collector) publish(s agent.System) {
 	if len(s.Errors) > 0 {
-		c.log.Debug("muestra con errores", "errors", s.Errors)
+		c.log.Debug("sample with errors", "errors", s.Errors)
 	}
 	c.mu.Lock()
 	c.cur = s

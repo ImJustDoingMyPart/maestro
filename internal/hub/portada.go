@@ -3,6 +3,7 @@ package hub
 import (
 	"cmp"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"slices"
 	"strings"
 	"time"
@@ -101,8 +102,8 @@ func (p uiPrefs) groupOrder() []string {
 	return out
 }
 
-// otros es el grupo de las tarjetas sin grupo.
-const otros = "Otros"
+// otros es el nombre del grupo de las tarjetas sin grupo.
+func otros() string { return i18n.T("Other", "Otros") }
 
 // buildGroups arma la portada: las tarjetas por grupo, sin las ocultas, y
 // cuántas cosas que existen están ocultas.
@@ -198,10 +199,13 @@ func buildGroups(services []catalog.Service, statusOf func(id string) status.Sta
 		if g, ok := p.Groups[c.Key]; ok && !c.GroupLocked {
 			c.Group = g
 		}
-		name := cmp.Or(c.Group, otros)
+		name := c.Group
+		if name == "" || config.IsOtherGroup(name) {
+			name = otros()
+		}
 		g := byGroup[name]
 		if g == nil {
-			g = &group{Name: name, Otros: name == otros}
+			g = &group{Name: name, Otros: name == otros()}
 			byGroup[name] = g
 		}
 		g.Locked = g.Locked || c.GroupLocked
@@ -209,7 +213,7 @@ func buildGroups(services []catalog.Service, statusOf func(id string) status.Sta
 	}
 	order := p.groupOrder()
 	for _, name := range order {
-		if byGroup[name] == nil && name != otros {
+		if byGroup[name] == nil && !config.IsOtherGroup(name) {
 			byGroup[name] = &group{Name: name, Empty: true}
 		}
 	}
@@ -341,7 +345,7 @@ func stackGroup(project string, members []catalog.Service) (group string, locked
 func stackCard(host, project string, members []catalog.Service, statusOf func(string) status.Status) serviceCard {
 	c := serviceCard{
 		Name:        project,
-		Description: fmt.Sprintf("%d servicios", len(members)),
+		Description: fmt.Sprintf(i18n.T("%d services", "%d servicios"), len(members)),
 		Icon:        sourceIcon(catalog.SourceCompose),
 		Key:         stackKey(host, project),
 		StackHref:   stackPath(host, project),
@@ -370,7 +374,7 @@ func stackCard(host, project string, members []catalog.Service, statusOf func(st
 			c.MetricsHref = metricsPath(main.ID)
 		}
 		if main.Description != "" {
-			c.Description = fmt.Sprintf("%s · %d servicios", main.Description, len(members))
+			c.Description = fmt.Sprintf(i18n.T("%s · %d services", "%s · %d servicios"), main.Description, len(members))
 		}
 	}
 
@@ -404,7 +408,7 @@ func stackCard(host, project string, members []catalog.Service, statusOf func(st
 		// servicios.
 		c.UpHref = stackPath(host, project) + "/actions/up"
 		if c.State == StateStopped {
-			c.Reason = "stack bajado"
+			c.Reason = i18n.T("stack is down", "stack bajado")
 		}
 	}
 	return c
@@ -414,9 +418,9 @@ func stackCard(host, project string, members []catalog.Service, statusOf func(st
 func foundKindLabel(kind string) string {
 	switch kind {
 	case "unit":
-		return "unidad de systemd"
+		return i18n.T("systemd unit", "unidad de systemd")
 	case "timer":
-		return "timer de systemd"
+		return i18n.T("systemd timer", "timer de systemd")
 	case "lxc":
 		return "LXC"
 	case "vm":

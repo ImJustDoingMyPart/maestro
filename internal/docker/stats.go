@@ -24,7 +24,7 @@ const statsWorkers = 8
 func (c *Client) Stats(ctx context.Context) ([]collector.ContainerCounters, error) {
 	list, err := c.api.ContainerList(ctx, client.ContainerListOptions{})
 	if err != nil {
-		return nil, fmt.Errorf("listar contenedores: %w", err)
+		return nil, fmt.Errorf("listing containers: %w", err)
 	}
 
 	var (
@@ -71,7 +71,7 @@ func (c *Client) oneStats(ctx context.Context, id string) (collector.ContainerCo
 	defer res.Body.Close()
 	var st container.StatsResponse
 	if err := json.NewDecoder(res.Body).Decode(&st); err != nil {
-		return collector.ContainerCounters{}, fmt.Errorf("stats de %s: %w", id, err)
+		return collector.ContainerCounters{}, fmt.Errorf("stats of %s: %w", id, err)
 	}
 	return countersFrom(st), nil
 }

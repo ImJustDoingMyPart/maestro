@@ -24,7 +24,7 @@ import (
 const maxLineLen = 64 << 10
 
 // errStop avisa, desde un Write, que quien recorre el iterador cortó.
-var errStop = errors.New("corte del consumidor")
+var errStop = errors.New("stopped by the consumer")
 
 // Logs abre los logs de un contenedor con las marcas de tiempo de Docker.
 func (c *Client) Logs(ctx context.Context, id string, opts agent.LogOptions) (iter.Seq2[agent.LogLine, error], error) {
@@ -35,7 +35,7 @@ func (c *Client) Logs(ctx context.Context, id string, opts agent.LogOptions) (it
 		return nil, agent.ErrContainerNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("inspeccionar %s: %w", id, err)
+		return nil, fmt.Errorf("inspecting %s: %w", id, err)
 	}
 	tty := ins.Container.Config != nil && ins.Container.Config.Tty
 
@@ -54,7 +54,7 @@ func (c *Client) Logs(ctx context.Context, id string, opts agent.LogOptions) (it
 		return nil, agent.ErrContainerNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("logs de %s: %w", id, err)
+		return nil, fmt.Errorf("logs of %s: %w", id, err)
 	}
 
 	return func(yield func(agent.LogLine, error) bool) {

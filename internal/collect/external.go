@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"os/exec"
 	"slices"
 	"time"
@@ -49,7 +50,7 @@ func ParseGuests(b []byte) ([]agent.Guest, error) {
 		Template int     `json:"template"`
 	}
 	if err := json.Unmarshal(b, &raw); err != nil {
-		return nil, fmt.Errorf("pvesh: salida inválida: %w", err)
+		return nil, fmt.Errorf("pvesh: invalid output: %w", err)
 	}
 	out := make([]agent.Guest, 0, len(raw))
 	for _, r := range raw {
@@ -85,7 +86,7 @@ func readSMART(ctx context.Context, sys string, now time.Time) []agent.SMARTDisk
 		d, perr := ParseSMART(b)
 		d.Device, d.At = dev, now
 		if perr != nil {
-			d.Note = "no se pudo leer"
+			d.Note = i18n.T("could not be read", "no se pudo leer")
 			if err != nil {
 				d.Note += ": " + err.Error()
 			}
@@ -166,7 +167,7 @@ func ParseSMART(b []byte) (agent.SMARTDisk, error) {
 	// Con -n standby, un disco dormido sale con el bit 1 (0x2) y un
 	// mensaje; no hay veredicto ni atributos.
 	if d.Passed == nil && r.Smartctl.ExitStatus&2 != 0 {
-		d.Note = "en reposo: no se despierta para leerlo"
+		d.Note = i18n.T("in standby: not woken up to read it", "en reposo: no se despierta para leerlo")
 		for _, m := range r.Smartctl.Messages {
 			if m.String != "" && !bytes.Contains([]byte(m.String), []byte("STANDBY")) {
 				d.Note = m.String

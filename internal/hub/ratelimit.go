@@ -120,7 +120,7 @@ func parseProxies(list []string) (proxies, error) {
 		} else if hostnameRe.MatchString(v) {
 			p.hosts = append(p.hosts, v)
 		} else {
-			return proxies{}, fmt.Errorf("--trusted-proxy: %q no es una IP, un rango CIDR ni un nombre de host", v)
+			return proxies{}, fmt.Errorf("--trusted-proxy: %q is not an IP, a CIDR range or a host name", v)
 		}
 	}
 	return p, nil

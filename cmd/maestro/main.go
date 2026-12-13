@@ -38,16 +38,16 @@ import (
 //	go build -ldflags "-X main.version=v0.1.0" ./cmd/maestro
 var version = ""
 
-const usage = `uso: maestro <comando> [opciones]
+const usage = `usage: maestro <command> [options]
 
-comandos:
-  serve          hub web (portada, login, checks, avisos)
-  agent          agent de un host (Docker, /proc, systemd)
-  passwd         crea el usuario del panel o le cambia la contraseña
-  telegram-test  manda un aviso de prueba a los chats de telegram: en maestro.yaml
-  version        imprime la versión
+commands:
+  serve          web hub (home page, login, checks, alerts)
+  agent          agent for a host (Docker, /proc, systemd)
+  passwd         creates the panel user or changes its password
+  telegram-test  sends a test alert to the telegram: chats in maestro.yaml
+  version        prints the version
 
-"maestro <comando> -h" muestra las opciones de cada comando.
+"maestro <command> -h" shows the options of each command.
 `
 
 func main() {
@@ -69,7 +69,7 @@ func main() {
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, usage)
-		return errors.New("falta el comando")
+		return errors.New("missing command")
 	}
 
 	switch cmd, rest := args[0], args[1:]; cmd {
@@ -82,7 +82,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	case "telegram-test":
 		fs := flag.NewFlagSet("telegram-test", flag.ContinueOnError)
 		fs.SetOutput(stderr)
-		cfgPath := fs.String("config", "maestro.yaml", "archivo de configuración")
+		cfgPath := fs.String("config", "maestro.yaml", "configuration file")
 		if err := fs.Parse(rest); err != nil {
 			return err
 		}
@@ -95,19 +95,19 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return nil
 	default:
 		fmt.Fprint(stderr, usage)
-		return fmt.Errorf("comando desconocido: %q", cmd)
+		return fmt.Errorf("unknown command: %q", cmd)
 	}
 }
 
 func runServe(ctx context.Context, args []string, stderr io.Writer) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	listen := fs.String("listen", "127.0.0.1:8090", "dirección donde escucha la web")
-	cfgPath := fs.String("config", "maestro.yaml", "archivo de configuración")
-	dbPath := fs.String("db", "maestro.db", "base SQLite")
-	dev := fs.Bool("dev", false, "cookie sin Secure, para probar por HTTP en local")
-	demo := fs.Bool("demo", false, "portada con servicios falsos, sin login ni agents")
-	trusted := fs.String("trusted-proxy", "", "proxies de los que se cree X-Forwarded-For, separados por comas: IPs, rangos CIDR o nombres de host (detrás de Caddy en Docker: caddy)")
+	listen := fs.String("listen", "127.0.0.1:8090", "address the web listens on")
+	cfgPath := fs.String("config", "maestro.yaml", "configuration file")
+	dbPath := fs.String("db", "maestro.db", "SQLite database")
+	dev := fs.Bool("dev", false, "cookie without Secure, to try it over HTTP locally")
+	demo := fs.Bool("demo", false, "home page with fake services, no login and no agents")
+	trusted := fs.String("trusted-proxy", "", "proxies whose X-Forwarded-For is trusted, comma separated: IPs, CIDR ranges or host names (behind Caddy in Docker: caddy)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -125,8 +125,8 @@ func runServe(ctx context.Context, args []string, stderr io.Writer) error {
 func runPasswd(ctx context.Context, args []string, stdin *os.File, stderr io.Writer) error {
 	fs := flag.NewFlagSet("passwd", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	dbPath := fs.String("db", "maestro.db", "base SQLite")
-	user := fs.String("user", "admin", "usuario")
+	dbPath := fs.String("db", "maestro.db", "SQLite database")
+	user := fs.String("user", "admin", "user")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -151,7 +151,7 @@ func runPasswd(ctx context.Context, args []string, stdin *os.File, stderr io.Wri
 	if err := st.SetPassword(ctx, *user, hash, time.Now()); err != nil {
 		return err
 	}
-	fmt.Fprintf(stderr, "contraseña de %q guardada en %s; sus sesiones abiertas se cerraron\n", *user, *dbPath)
+	fmt.Fprintf(stderr, "password for %q saved in %s; its open sessions were closed\n", *user, *dbPath)
 	return nil
 }
 
@@ -160,25 +160,25 @@ func readPassword(stdin *os.File, stderr io.Writer) (string, error) {
 	if !term.IsTerminal(fd) {
 		line, err := bufio.NewReader(stdin).ReadString('\n')
 		if err != nil && line == "" {
-			return "", fmt.Errorf("passwd: leer la contraseña de stdin: %w", err)
+			return "", fmt.Errorf("passwd: reading the password from stdin: %w", err)
 		}
 		return strings.TrimRight(line, "\r\n"), nil
 	}
 
-	fmt.Fprint(stderr, "Contraseña: ")
+	fmt.Fprint(stderr, "Password: ")
 	first, err := term.ReadPassword(fd)
 	fmt.Fprintln(stderr)
 	if err != nil {
 		return "", err
 	}
-	fmt.Fprint(stderr, "Repetila: ")
+	fmt.Fprint(stderr, "Repeat it: ")
 	second, err := term.ReadPassword(fd)
 	fmt.Fprintln(stderr)
 	if err != nil {
 		return "", err
 	}
 	if string(first) != string(second) {
-		return "", errors.New("passwd: las contraseñas no coinciden")
+		return "", errors.New("passwd: the passwords do not match")
 	}
 	return string(first), nil
 }
@@ -186,18 +186,18 @@ func readPassword(stdin *os.File, stderr io.Writer) (string, error) {
 func runAgent(ctx context.Context, args []string, stderr io.Writer) error {
 	fs := flag.NewFlagSet("agent", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	listen := fs.String("listen", "127.0.0.1:9101", "dirección donde escucha el agent")
-	stacksDir := fs.String("stacks-dir", "", "carpeta de los stacks de compose; sin ella, el agent no edita ni levanta stacks")
-	gitAuthor := fs.String("git-author", stacks.DefaultAuthor, "autor de los commits al guardar un archivo de un stack")
-	useDocker := fs.Bool("docker", true, "lee Docker (contenedores, logs, stacks); false en un host sin Docker")
-	useSystemd := fs.Bool("systemd", true, "lee las unidades y timers de systemd por el bus del sistema")
-	proxmox := fs.Bool("proxmox", false, "lee las LXC y VMs con pvesh (en el host de Proxmox, como root)")
-	smart := fs.Bool("smart", false, "lee el SMART de los discos con smartctl (como root)")
-	procDir := fs.String("proc", "/proc", "carpeta de /proc")
-	sysDir := fs.String("sys", "/sys", "carpeta de /sys")
-	hostFS := fs.String("hostfs", "", "dónde está montada la raíz del host si el agent corre en un contenedor (p. ej. /hostfs)")
-	vigilar := fs.String("vigilar", "", "URL del hub a vigilar desde esta máquina (p. ej. https://maestro.ejemplo/login): avisa por Telegram si deja de responder; pide MAESTRO_TELEGRAM_TOKEN y MAESTRO_TELEGRAM_CHAT")
-	vigilarIP := fs.String("vigilar-ip", "", "ip:puerto al que conectar para --vigilar en vez de lo que da el DNS (si el dominio resuelve a otra cosa en esta máquina)")
+	listen := fs.String("listen", "127.0.0.1:9101", "address the agent listens on")
+	stacksDir := fs.String("stacks-dir", "", "folder with the compose stacks; without it the agent does not edit or start stacks")
+	gitAuthor := fs.String("git-author", stacks.DefaultAuthor, "author of the commits made when saving a stack file")
+	useDocker := fs.Bool("docker", true, "read Docker (containers, logs, stacks); false on a host without Docker")
+	useSystemd := fs.Bool("systemd", true, "read systemd units and timers over the system bus")
+	proxmox := fs.Bool("proxmox", false, "read LXCs and VMs with pvesh (on the Proxmox host, as root)")
+	smart := fs.Bool("smart", false, "read disk SMART data with smartctl (as root)")
+	procDir := fs.String("proc", "/proc", "/proc folder")
+	sysDir := fs.String("sys", "/sys", "/sys folder")
+	hostFS := fs.String("hostfs", "", "where the host root is mounted when the agent runs in a container (e.g. /hostfs)")
+	vigilar := fs.String("vigilar", "", "URL of a hub to watch from this machine (e.g. https://maestro.example/login): alerts over Telegram if it stops answering; needs MAESTRO_TELEGRAM_TOKEN and MAESTRO_TELEGRAM_CHAT")
+	vigilarIP := fs.String("vigilar-ip", "", "ip:port to connect to for --vigilar instead of what DNS returns (if the domain resolves to something else on this machine)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -205,20 +205,20 @@ func runAgent(ctx context.Context, args []string, stderr io.Writer) error {
 	// El token va por entorno y no por flag: los flags se ven en ps.
 	token := os.Getenv("MAESTRO_AGENT_TOKEN")
 	if token == "" {
-		return errors.New("agent: falta MAESTRO_AGENT_TOKEN (generalo con: openssl rand -hex 32)")
+		return errors.New("agent: MAESTRO_AGENT_TOKEN is missing (generate it with: openssl rand -hex 32)")
 	}
 
 	logger := slog.New(slog.NewTextHandler(stderr, nil))
 	if *vigilar != "" {
 		tgToken, chat := os.Getenv("MAESTRO_TELEGRAM_TOKEN"), os.Getenv("MAESTRO_TELEGRAM_CHAT")
 		if tgToken == "" || chat == "" {
-			return errors.New("agent: --vigilar necesita MAESTRO_TELEGRAM_TOKEN y MAESTRO_TELEGRAM_CHAT")
+			return errors.New("agent: --vigilar needs MAESTRO_TELEGRAM_TOKEN and MAESTRO_TELEGRAM_CHAT")
 		}
 		tg := telegram.New(tgToken, "")
 		send := func(ctx context.Context, text string) error { return tg.Send(ctx, chat, telegram.Escape(text)) }
 		go vigia.New(*vigilar, *vigilarIP, send, logger).Run(ctx)
 	} else if *vigilarIP != "" {
-		return errors.New("agent: --vigilar-ip va con --vigilar")
+		return errors.New("agent: --vigilar-ip requires --vigilar")
 	}
 	opts := collect.Options{Proc: *procDir, Sys: *sysDir, HostFS: *hostFS, Proxmox: *proxmox, SMART: *smart, Logger: logger}
 
@@ -232,7 +232,7 @@ func runAgent(ctx context.Context, args []string, stderr io.Writer) error {
 	if *useDocker {
 		dc, err := docker.New()
 		if err != nil {
-			return fmt.Errorf("agent: cliente de Docker: %w", err)
+			return fmt.Errorf("agent: Docker client: %w", err)
 		}
 		defer dc.Close()
 		// Los eventos "die" dan el exit code de un reinicio, que el
@@ -247,7 +247,7 @@ func runAgent(ctx context.Context, args []string, stderr io.Writer) error {
 			stacksSrc = m
 		}
 	} else if *stacksDir != "" {
-		return errors.New("agent: --stacks-dir necesita Docker (sacá --docker=false)")
+		return errors.New("agent: --stacks-dir needs Docker (remove --docker=false)")
 	}
 	if *useSystemd {
 		r := systemd.New()
@@ -263,7 +263,7 @@ func runAgent(ctx context.Context, args []string, stderr io.Writer) error {
 		// contenedor, el del host en --hostfs.
 		j := journal.New(*hostFS)
 		if !j.Available() {
-			logger.Warn("sin journalctl: el journal de las unidades no se va a ver")
+			logger.Warn("no journalctl: the unit journal will not be shown")
 		}
 		hopts = append(hopts, agent.WithJournal(j))
 	}
@@ -282,7 +282,7 @@ func currentVersion() string {
 	}
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
-		return "desconocida"
+		return "unknown"
 	}
 	var rev, dirty string
 	for _, s := range info.Settings {

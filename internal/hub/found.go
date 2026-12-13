@@ -2,6 +2,7 @@ package hub
 
 import (
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"slices"
 	"strconv"
 	"strings"
@@ -72,12 +73,12 @@ func unitDetail(u agent.Unit, now time.Time) string {
 	}
 	var parts []string
 	if !u.LastRun.IsZero() {
-		parts = append(parts, "corrió hace "+ago(now.Sub(u.LastRun)))
+		parts = append(parts, fmt.Sprintf(i18n.T("ran %s ago", "corrió hace %s"), ago(now.Sub(u.LastRun))))
 	} else {
-		parts = append(parts, "todavía no corrió")
+		parts = append(parts, i18n.T("has not run yet", "todavía no corrió"))
 	}
 	if !u.NextRun.IsZero() && u.NextRun.After(now) {
-		parts = append(parts, "próxima en "+ago(u.NextRun.Sub(now)))
+		parts = append(parts, fmt.Sprintf(i18n.T("next run in %s", "próxima en %s"), ago(u.NextRun.Sub(now))))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -89,10 +90,10 @@ func guestDetail(g agent.Guest) string {
 	}
 	s := fmt.Sprintf("%s %d", kind, g.VMID)
 	if g.MaxMem > 0 {
-		s += " · " + humanBytes(float64(g.MaxMem)) + " de RAM"
+		s += " · " + humanBytes(float64(g.MaxMem)) + i18n.T(" of RAM", " de RAM")
 	}
 	if g.CPUs > 0 {
-		s += " · " + plural(g.CPUs, "núcleo", "núcleos")
+		s += " · " + plural(g.CPUs, i18n.T("core", "núcleo"), i18n.T("cores", "núcleos"))
 	}
 	return s
 }
@@ -101,13 +102,13 @@ func guestDetail(g agent.Guest) string {
 func ago(d time.Duration) string {
 	switch {
 	case d < time.Minute:
-		return "menos de un minuto"
+		return i18n.T("less than a minute", "menos de un minuto")
 	case d < time.Hour:
 		return plural(int(d/time.Minute), "minuto", "minutos")
 	case d < 48*time.Hour:
 		return plural(int(d/time.Hour), "hora", "horas")
 	}
-	return plural(int(d/(24*time.Hour)), "día", "días")
+	return plural(int(d/(24*time.Hour)), i18n.T("day", "día"), i18n.T("days", "días"))
 }
 
 // humanBytes escribe bytes en múltiplos de 1024 con los nombres de
@@ -122,7 +123,7 @@ func humanBytes(b float64) string {
 	if i == 0 || b >= 100 {
 		return fmt.Sprintf("%.0f %s", b, units[i])
 	}
-	return strings.Replace(fmt.Sprintf("%.1f %s", b, units[i]), ".", ",", 1)
+	return i18n.Decimal(fmt.Sprintf("%.1f %s", b, units[i]))
 }
 
 // foundService es el servicio del catálogo de algo descubierto que se

@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"log/slog"
 	"runtime/debug"
 	"sync"
@@ -141,7 +142,7 @@ func NewMonitor(ctx context.Context, st *store.Store, logger *slog.Logger) (*Mon
 			defer cancel()
 			at, err := st.LastOK(ctx, k.Service, string(k.Kind))
 			if err != nil {
-				logger.Warn("leer el último push", "service", k.Service, "err", err)
+				logger.Warn("reading the last push", "service", k.Service, "err", err)
 			}
 			return at
 		},
@@ -190,11 +191,11 @@ func (m *Monitor) compact(ctx context.Context) {
 	now := m.now()
 	n, err := m.store.Compact(ctx, now.Add(-keepRaw), now.Add(-keepHourly))
 	if err != nil {
-		m.logger.Error("compactar resultados", "err", err)
+		m.logger.Error("compacting results", "err", err)
 		return
 	}
 	if n > 0 {
-		m.logger.Info("resultados compactados", "rows", n)
+		m.logger.Info("results compacted", "rows", n)
 	}
 }
 
@@ -208,7 +209,7 @@ func (m *Monitor) Push(token string, down bool, msg string) bool {
 // Update recibe una foto nueva del poller: actualiza los servicios, los
 // checks que corren y el estado de todos.
 func (m *Monitor) Update(snap Snapshot) {
-	defer m.recoverLog("actualizar estado")
+	defer m.recoverLog("updating state")
 	var specs []checks.Spec
 
 	m.mu.Lock()
@@ -311,7 +312,7 @@ func (m *Monitor) onResult(r checks.Result) {
 		Service: r.Service, Kind: string(r.Kind), At: r.At, OK: r.OK,
 		Latency: r.Latency, Detail: r.Detail, CertExpiry: r.CertExpiry,
 	}); err != nil {
-		m.logger.Error("guardar resultado de un check", "service", r.Service, "kind", r.Kind, "err", err)
+		m.logger.Error("saving a check result", "service", r.Service, "kind", r.Kind, "err", err)
 	}
 
 	m.mu.Lock()
@@ -356,10 +357,10 @@ func (m *Monitor) evaluate(id string) {
 	defer cancel()
 	evID, err := m.store.AddStateEvent(ctx, e)
 	if err != nil {
-		m.logger.Error("guardar cambio de estado", "service", id, "err", err)
+		m.logger.Error("saving a state change", "service", id, "err", err)
 	}
 	e.ID = evID
-	m.logger.Info("cambio de estado", "service", id, "from", ev.From, "to", ev.To, "reason", ev.Reason)
+	m.logger.Info("state change", "service", id, "from", ev.From, "to", ev.To, "reason", ev.Reason)
 	if m.notify != nil {
 		m.notify(svc, e)
 	}
@@ -411,7 +412,7 @@ func (m *Monitor) Status(id string) status.Status {
 	if s, ok := m.current[id]; ok {
 		return s
 	}
-	return status.Status{State: status.Unknown, Reasons: []string{"sin datos todavía"}}
+	return status.Status{State: status.Unknown, Reasons: []string{i18n.T("no data yet", "sin datos todavía")}}
 }
 
 // CheckView es el último resultado de un check, para mostrar.
@@ -494,6 +495,6 @@ const maxEvents = 500
 
 func (m *Monitor) recoverLog(what string) {
 	if r := recover(); r != nil {
-		m.logger.Error("pánico al "+what, "panic", r, "stack", string(debug.Stack()))
+		m.logger.Error("panic in "+what, "panic", r, "stack", string(debug.Stack()))
 	}
 }

@@ -75,7 +75,7 @@ func (c *Client) Close() error { return c.api.Close() }
 func (c *Client) Containers(ctx context.Context) ([]agent.Container, error) {
 	list, err := c.api.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
-		return nil, fmt.Errorf("listar contenedores: %w", err)
+		return nil, fmt.Errorf("listing containers: %w", err)
 	}
 
 	out := make([]agent.Container, 0, len(list.Items))
@@ -85,7 +85,7 @@ func (c *Client) Containers(ctx context.Context) ([]agent.Container, error) {
 			continue // se borró entre el list y el inspect
 		}
 		if err != nil {
-			return nil, fmt.Errorf("inspeccionar %s: %w", s.ID, err)
+			return nil, fmt.Errorf("inspecting %s: %w", s.ID, err)
 		}
 		out = append(out, fromSummary(s, ins.Container.State, ins.Container.RestartCount))
 	}
@@ -142,7 +142,7 @@ func (c *Client) WatchExits(ctx context.Context, logger *slog.Logger) {
 		if time.Since(opened) > time.Minute {
 			wait = time.Second // anduvo un rato: no era un error que se repite
 		}
-		logger.Warn("eventos de Docker cortados; se reabren", "err", err, "en", wait)
+		logger.Warn("Docker events interrupted; reopening", "err", err, "in", wait)
 		select {
 		case <-ctx.Done():
 			return

@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/http"
 	"regexp"
 	"strings"
@@ -100,7 +101,7 @@ func (s *server) chosenIcons(ctx context.Context) map[string]string {
 	}
 	m, err := st.Icons(ctx)
 	if err != nil {
-		s.logger.Error("leer íconos", "err", err)
+		s.logger.Error("reading icons", "err", err)
 	}
 	return m
 }
@@ -114,7 +115,7 @@ var iconSpec = regexp.MustCompile(`^(?:[a-z0-9][a-z0-9._-]{0,99}|https?://\S{1,4
 func (s *server) setIcon(w http.ResponseWriter, r *http.Request) {
 	st, ok := s.prefs.(iconStore)
 	if !ok {
-		http.Error(w, "sin base", http.StatusNotImplemented)
+		http.Error(w, i18n.T("no database", "sin base"), http.StatusNotImplemented)
 		return
 	}
 	key, ok := s.prefKey(w, r)
@@ -123,16 +124,16 @@ func (s *server) setIcon(w http.ResponseWriter, r *http.Request) {
 	}
 	icon := strings.TrimSpace(r.PostFormValue("icon"))
 	if icon != "" && (!iconSpec.MatchString(strings.ToLower(icon)) || !utf8.ValidString(icon)) {
-		http.Error(w, "ícono inválido: un nombre (adguard-home, sh-aiostreams, mdi-…) o una URL", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid icon: use a name (adguard-home, sh-aiostreams, mdi-…) or a URL", "ícono inválido: un nombre (adguard-home, sh-aiostreams, mdi-…) o una URL"), http.StatusBadRequest)
 		return
 	}
 	if s.iconFromFile(key) {
-		http.Error(w, "el ícono viene de maestro.yaml", http.StatusConflict)
+		http.Error(w, i18n.T("the icon is set in maestro.yaml", "el ícono viene de maestro.yaml"), http.StatusConflict)
 		return
 	}
 	if err := st.SetIcon(r.Context(), key, icon, time.Now()); err != nil {
-		s.logger.Error("cambiar ícono", "key", key, "err", err)
-		http.Error(w, "no se pudo cambiar el ícono", http.StatusInternalServerError)
+		s.logger.Error("changing icon", "key", key, "err", err)
+		http.Error(w, i18n.T("could not change the icon", "no se pudo cambiar el ícono"), http.StatusInternalServerError)
 		return
 	}
 	http.Redirect(w, r, backTo(r.PostFormValue("back")), http.StatusSeeOther)

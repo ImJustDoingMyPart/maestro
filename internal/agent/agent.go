@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"iter"
 	"log/slog"
 	"net/http"
@@ -66,7 +67,7 @@ type ContainerSource interface {
 const MinTokenLen = 32
 
 // ErrWeakToken sale de NewHandler si el token es más corto que MinTokenLen.
-var ErrWeakToken = errors.New("el token del agent tiene que tener al menos 32 caracteres (openssl rand -hex 32)")
+var ErrWeakToken = errors.New("the agent token needs at least 32 characters (openssl rand -hex 32)")
 
 // requestTimeout acota cuánto puede tardar Docker en contestar una petición.
 const requestTimeout = 15 * time.Second
@@ -96,8 +97,8 @@ func NewHandler(src ContainerSource, stacks StackSource, sys SystemSource, token
 
 		cs, err := src.Containers(ctx)
 		if err != nil {
-			logger.Error("listar contenedores", "err", err)
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "no se pudo leer Docker"})
+			logger.Error("listing containers", "err", err)
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": i18n.T("could not read Docker", "no se pudo leer Docker")})
 			return
 		}
 		if cs == nil {
@@ -109,25 +110,25 @@ func NewHandler(src ContainerSource, stacks StackSource, sys SystemSource, token
 		mux.HandleFunc("GET /v1/containers/{id}/logs", handleLogs(src, logger.Error))
 	} else {
 		mux.HandleFunc("GET /v1/containers/{id}/logs", func(w http.ResponseWriter, r *http.Request) {
-			writeJSON(w, http.StatusNotImplemented, ErrorBody{Error: "el agent corre sin Docker"})
+			writeJSON(w, http.StatusNotImplemented, ErrorBody{Error: i18n.T("the agent runs without Docker", "el agent corre sin Docker")})
 		})
 	}
 	if sys != nil {
 		mux.HandleFunc("GET /v1/system", handleSystem(sys))
 	} else {
 		mux.HandleFunc("GET /v1/system", func(w http.ResponseWriter, r *http.Request) {
-			writeJSON(w, http.StatusNotImplemented, ErrorBody{Error: "el agent no tiene colector"})
+			writeJSON(w, http.StatusNotImplemented, ErrorBody{Error: i18n.T("the agent has no collector", "el agent no tiene colector")})
 		})
 	}
 	if stacks != nil {
 		stackRoutes(mux, stacks, logger.Error)
 	} else {
 		mux.HandleFunc("/v1/stacks/", func(w http.ResponseWriter, r *http.Request) {
-			writeJSON(w, http.StatusNotImplemented, ErrorBody{Error: "el agent corre sin --stacks-dir: no edita stacks"})
+			writeJSON(w, http.StatusNotImplemented, ErrorBody{Error: i18n.T("the agent runs without --stacks-dir: it does not edit stacks", "el agent corre sin --stacks-dir: no edita stacks")})
 		})
 	}
 
-	return requireToken(token, mux), nil
+	return requireToken(token, followLanguage(mux)), nil
 }
 
 // JournalSource lee el journal de systemd. Lo cumple *journal.Reader.
@@ -154,19 +155,19 @@ func WithJournal(j JournalSource) HandlerOption {
 func handleJournal(j JournalSource, logErr func(string, ...any)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if j == nil || !j.Available() {
-			writeJSON(w, http.StatusNotImplemented, ErrorBody{Error: "este agent no puede leer el journal (no encontró journalctl)"})
+			writeJSON(w, http.StatusNotImplemented, ErrorBody{Error: i18n.T("this agent cannot read the journal (journalctl was not found)", "este agent no puede leer el journal (no encontró journalctl)")})
 			return
 		}
 		q := r.URL.Query()
 		units := q["unit"]
 		for _, u := range units {
 			if !journal.ValidUnit(u) {
-				writeJSON(w, http.StatusBadRequest, ErrorBody{Error: "unidad inválida"})
+				writeJSON(w, http.StatusBadRequest, ErrorBody{Error: i18n.T("invalid unit", "unidad inválida")})
 				return
 			}
 		}
 		if len(units) == 0 || len(units) > 4 {
-			writeJSON(w, http.StatusBadRequest, ErrorBody{Error: "hacen falta entre 1 y 4 unidades"})
+			writeJSON(w, http.StatusBadRequest, ErrorBody{Error: i18n.T("between 1 and 4 units are required", "hacen falta entre 1 y 4 unidades")})
 			return
 		}
 		n, _ := strconv.Atoi(q.Get("n"))
@@ -174,7 +175,7 @@ func handleJournal(j JournalSource, logErr func(string, ...any)) http.HandlerFun
 		defer cancel()
 		p, err := j.Read(ctx, units, n, q.Get("after"))
 		if err != nil {
-			logErr("leer el journal", "units", units, "err", err)
+			logErr("reading the journal", "units", units, "err", err)
 			writeJSON(w, http.StatusBadGateway, ErrorBody{Error: err.Error()})
 			return
 		}
@@ -183,6 +184,16 @@ func handleJournal(j JournalSource, logErr func(string, ...any)) http.HandlerFun
 		}
 		writeJSON(w, http.StatusOK, p)
 	}
+}
+
+// followLanguage pone el idioma del hub que pide: los errores que llegan a
+// la pantalla y los avisos del vigía salen en el mismo que la interfaz. Va
+// después del token, así solo el hub lo cambia.
+func followLanguage(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		i18n.Set(i18n.Lang(r.Header.Get("Accept-Language")))
+		next.ServeHTTP(w, r)
+	})
 }
 
 // requireToken exige "Authorization: Bearer <token>".
@@ -197,7 +208,7 @@ func requireToken(token string, next http.Handler) http.Handler {
 		gotHash := sha256.Sum256([]byte(got))
 		if !ok || subtle.ConstantTimeCompare(gotHash[:], want[:]) != 1 {
 			w.Header().Set("WWW-Authenticate", "Bearer")
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "token inválido"})
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": i18n.T("invalid token", "token inválido")})
 			return
 		}
 		next.ServeHTTP(w, r)

@@ -7,6 +7,7 @@ package checks
 import (
 	"context"
 	"crypto/subtle"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"hash/fnv"
 	"log/slog"
 	"runtime/debug"
@@ -194,7 +195,7 @@ func (r *Runner) run(ctx context.Context, j *job) {
 	case catalog.CheckDNS:
 		probe = func(ctx context.Context) outcome { return probeDNS(ctx, j.spec) }
 	default:
-		r.opts.Logger.Error("tipo de check desconocido", "service", j.spec.Service, "kind", j.spec.Kind)
+		r.opts.Logger.Error("unknown check type", "service", j.spec.Service, "kind", j.spec.Kind)
 		return
 	}
 
@@ -219,7 +220,7 @@ func (r *Runner) once(ctx context.Context, j *job, probe func(context.Context) o
 	res := Result{Key: j.spec.Key(), At: time.Now()}
 	defer func() {
 		if p := recover(); p != nil {
-			r.opts.Logger.Error("pánico en un check", "service", j.spec.Service, "kind", j.spec.Kind,
+			r.opts.Logger.Error("panic in a check", "service", j.spec.Service, "kind", j.spec.Kind,
 				"panic", p, "stack", string(debug.Stack()))
 		}
 	}()
@@ -249,7 +250,7 @@ func (r *Runner) runPush(ctx context.Context, j *job) {
 		case <-ctx.Done():
 			return
 		case p := <-j.push:
-			res := Result{Key: key, At: p.At, OK: true, Detail: "llegó"}
+			res := Result{Key: key, At: p.At, OK: true, Detail: i18n.T("received", "llegó")}
 			if p.Down {
 				res.OK, res.Detail = false, pushDownDetail(p.Msg)
 			}
@@ -269,7 +270,7 @@ func (r *Runner) runPush(ctx context.Context, j *job) {
 func (r *Runner) deliver(res Result) {
 	defer func() {
 		if p := recover(); p != nil {
-			r.opts.Logger.Error("pánico al entregar un resultado", "service", res.Service, "panic", p,
+			r.opts.Logger.Error("panic while delivering a result", "service", res.Service, "panic", p,
 				"stack", string(debug.Stack()))
 		}
 	}()

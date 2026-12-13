@@ -50,7 +50,7 @@ func (r *Reader) connect(ctx context.Context) (*sd.Conn, error) {
 	c, err := sd.NewSystemConnectionContext(ctx)
 	if err != nil {
 		r.conn = nil
-		return nil, fmt.Errorf("bus del sistema: %w", err)
+		return nil, fmt.Errorf("system bus: %w", err)
 	}
 	r.conn = c
 	return c, nil
@@ -67,7 +67,7 @@ func (r *Reader) Units(ctx context.Context) ([]agent.Unit, error) {
 	}
 	list, err := c.ListUnitsContext(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("listar unidades: %w", err)
+		return nil, fmt.Errorf("listing units: %w", err)
 	}
 	var out []agent.Unit
 	for _, u := range list {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/http"
 	"slices"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 // La configuración de la interfaz como secciones de maestro.yaml. Cada
 // campo es omitempty: solo sale lo que la interfaz cambió.
 type exportDoc struct {
+	Language string                   `yaml:"language,omitempty"`
 	Groups   []string                 `yaml:"groups,omitempty"`
 	Services map[string]exportService `yaml:"services,omitempty"`
 	Stacks   map[string]exportStack   `yaml:"stacks,omitempty"`
@@ -53,7 +55,7 @@ type exportCheck struct {
 // escribe "Otros", porque en el archivo un grupo vacío es "no declarado".
 func exportGroup(g string) string {
 	if g == "" {
-		return otros
+		return otros()
 	}
 	return g
 }
@@ -70,6 +72,12 @@ func (s *server) exportYAML(ctx context.Context, now time.Time) ([]byte, error) 
 		return nil, err
 	}
 	doc := exportDoc{Services: map[string]exportService{}, Stacks: map[string]exportStack{}}
+
+	if s.langs != nil && s.langFile == "" {
+		if doc.Language, err = s.langs.Language(ctx); err != nil {
+			return nil, err
+		}
+	}
 
 	// Claves de servicio que tocó la interfaz.
 	keys := map[string]bool{}
@@ -161,19 +169,19 @@ func (s *server) exportYAML(ctx context.Context, now time.Time) ([]byte, error) 
 	}
 
 	var buf bytes.Buffer
-	fmt.Fprintf(&buf, "# Configuración hecha desde la interfaz de Maestro, exportada el %s.\n", now.UTC().Format("2006-01-02 15:04 UTC"))
-	buf.WriteString("#\n# Para fijarla, juntá estas secciones con las del maestro.yaml del hub y\n" +
-		"# reinicialo. Lo que queda en el archivo ya no se cambia desde la interfaz.\n" +
-		"# No trae hosts ni tokens: la interfaz no guarda secretos. Las claves de\n" +
-		"# stacks: son <host>/<proyecto> y el host tiene que estar en hosts:.\n" +
-		"# El orden de las tarjetas dentro de cada grupo no se exporta: queda en\n" +
-		"# la base del hub.\n")
+	fmt.Fprintf(&buf, i18n.T("# Configuration made in the Maestro interface, exported on %s.\n", "# Configuración hecha desde la interfaz de Maestro, exportada el %s.\n"), now.UTC().Format("2006-01-02 15:04 UTC"))
+	buf.WriteString(i18n.T("#\n# To pin it down, merge these sections into the hub's maestro.yaml and\n", "#\n# Para fijarla, juntá estas secciones con las del maestro.yaml del hub y\n") +
+		i18n.T("# restart it. Whatever is in the file can no longer be changed from the interface.\n", "# reinicialo. Lo que queda en el archivo ya no se cambia desde la interfaz.\n") +
+		i18n.T("# It has no hosts or tokens: the interface stores no secrets. The keys under\n", "# No trae hosts ni tokens: la interfaz no guarda secretos. Las claves de\n") +
+		i18n.T("# stacks: are <host>/<project> and the host has to be listed in hosts:.\n", "# stacks: son <host>/<proyecto> y el host tiene que estar en hosts:.\n") +
+		i18n.T("# The order of the cards within each group is not exported: it stays in\n", "# El orden de las tarjetas dentro de cada grupo no se exporta: queda en\n") +
+		i18n.T("# the hub database.\n", "# la base del hub.\n"))
 	if found > 0 {
-		buf.WriteString("# Tampoco los " + strconv.Itoa(found) + " descubiertos que se muestran en la portada: el archivo\n" +
-			"# todavía no tiene cómo declararlos.\n")
+		buf.WriteString(i18n.T("# Nor are the ", "# Tampoco los ") + strconv.Itoa(found) + i18n.T(" discovered items shown on the home page: the file\n", " descubiertos que se muestran en la portada: el archivo\n") +
+			i18n.T("# has no way to declare them yet.\n", "# todavía no tiene cómo declararlos.\n"))
 	}
-	if len(doc.Groups) == 0 && len(doc.Services) == 0 && len(doc.Stacks) == 0 {
-		buf.WriteString("\n# Todavía no se configuró nada desde la interfaz.\n")
+	if doc.Language == "" && len(doc.Groups) == 0 && len(doc.Services) == 0 && len(doc.Stacks) == 0 {
+		buf.WriteString(i18n.T("\n# Nothing has been configured from the interface yet.\n", "\n# Todavía no se configuró nada desde la interfaz.\n"))
 		return buf.Bytes(), nil
 	}
 	buf.WriteString("\n")
@@ -193,10 +201,10 @@ func (s *server) exportPage(w http.ResponseWriter, r *http.Request) {
 	out, err := s.exportYAML(r.Context(), time.Now())
 	if err != nil {
 		s.logger.Error("exportar", "err", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
-	s.page(w, r, http.StatusOK, pageData{Title: "Exportar", Export: string(out)})
+	s.page(w, r, http.StatusOK, pageData{Title: i18n.T("Export", "Exportar"), Export: string(out)})
 }
 
 // exportFile atiende GET /export.yaml: el mismo YAML para bajar.
@@ -204,7 +212,7 @@ func (s *server) exportFile(w http.ResponseWriter, r *http.Request) {
 	out, err := s.exportYAML(r.Context(), time.Now())
 	if err != nil {
 		s.logger.Error("exportar", "err", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/yaml; charset=utf-8")

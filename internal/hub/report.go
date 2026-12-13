@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/http"
 	"path"
 	"slices"
@@ -40,7 +41,7 @@ const reportSuffix = "/report"
 func (s *server) serviceReport(w http.ResponseWriter, r *http.Request) {
 	if !s.apiAuthorized(r) {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="maestro"`)
-		http.Error(w, "hace falta sesión o el token de la API (Authorization: Bearer)", http.StatusUnauthorized)
+		http.Error(w, i18n.T("a session or the API token is required (Authorization: Bearer)", "hace falta sesión o el token de la API (Authorization: Bearer)"), http.StatusUnauthorized)
 		return
 	}
 	id, ok := strings.CutSuffix(r.PathValue("rest"), reportSuffix)
@@ -50,7 +51,7 @@ func (s *server) serviceReport(w http.ResponseWriter, r *http.Request) {
 	}
 	svc, found := s.lookup(r.Context(), id)
 	if !found {
-		http.Error(w, "servicio inexistente", http.StatusNotFound)
+		http.Error(w, i18n.T("no such service", "servicio inexistente"), http.StatusNotFound)
 		return
 	}
 	md := report.Render(s.buildReport(r.Context(), svc, time.Now()))
@@ -67,7 +68,7 @@ func (s *server) apiAuthorized(r *http.Request) bool {
 		if subtle.ConstantTimeCompare([]byte(token), []byte(s.apiToken)) == 1 {
 			return true
 		}
-		s.logger.Warn("token de API inválido", "remote", r.RemoteAddr,
+		s.logger.Warn("invalid API token", "remote", r.RemoteAddr,
 			"forwarded_for", r.Header.Get("X-Forwarded-For"))
 		return false
 	}
@@ -128,7 +129,7 @@ func (s *server) buildReport(ctx context.Context, svc catalog.Service, now time.
 	}
 
 	if d.LogsURL == "" {
-		rep.LogsNote = cmp.Or(d.NoLogs, "El servicio no tiene contenedores: no hay logs que leer.")
+		rep.LogsNote = cmp.Or(d.NoLogs, i18n.T("The service has no containers: there are no logs to read.", "El servicio no tiene contenedores: no hay logs que leer."))
 	} else {
 		rep.Logs, rep.LogsNote = s.reportLogs(ctx, svc.Containers, &red)
 	}
@@ -141,12 +142,12 @@ func (s *server) reportFiles(ctx context.Context, svc catalog.Service, red *reda
 	files, err := s.stacks.StackFiles(ctx, svc.Host, svc.Project)
 	switch {
 	case errors.Is(err, errNoAgent):
-		return nil, "No hay un agent configurado para el host " + svc.Host + "."
+		return nil, i18n.T("There is no agent configured for host ", "No hay un agent configurado para el host ") + svc.Host + "."
 	case errors.Is(err, agent.ErrStackNotFound):
-		return nil, "El agent no encuentra la carpeta del stack " + svc.Project + "."
+		return nil, i18n.T("The agent cannot find the folder of stack ", "El agent no encuentra la carpeta del stack ") + svc.Project + "."
 	case err != nil:
-		s.logger.Warn("informe: leer stack", "host", svc.Host, "project", svc.Project, "err", err)
-		return nil, "No se pudieron leer los archivos del stack (ver el log del hub)."
+		s.logger.Warn("report: reading stack", "host", svc.Host, "project", svc.Project, "err", err)
+		return nil, i18n.T("Could not read the stack files (see the hub log).", "No se pudieron leer los archivos del stack (ver el log del hub).")
 	}
 	var compose, env *agent.StackFile
 	for i := range files.Files {
@@ -183,7 +184,7 @@ func (s *server) reportHistory(ctx context.Context, svc catalog.Service, now tim
 	}
 	results, events, err := s.mon.History(ctx, svc.ID, start.Add(-lookback))
 	if err != nil {
-		s.logger.Error("informe: leer historial", "service", svc.ID, "err", err)
+		s.logger.Error("report: reading history", "service", svc.ID, "err", err)
 	}
 
 	var checks []report.Check
@@ -280,7 +281,7 @@ func (s *server) reportLogs(ctx context.Context, cs []catalog.Container, red *re
 	wg.Wait()
 	if len(all) == 0 && len(fails) > 0 {
 		slices.Sort(fails)
-		return nil, "No se pudieron leer los logs: " + strings.Join(fails, "; ") + "."
+		return nil, i18n.T("Could not read the logs: ", "No se pudieron leer los logs: ") + strings.Join(fails, "; ") + "."
 	}
 	slices.SortStableFunc(all, func(a, b raw) int { return a.at.Compare(b.at) })
 

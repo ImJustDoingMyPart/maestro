@@ -5,6 +5,7 @@ package status
 
 import (
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"slices"
 	"strings"
 	"time"
@@ -186,15 +187,15 @@ func Evaluate(in Input, now time.Time, p Params) Status {
 	if useContainers {
 		for _, c := range in.Containers {
 			if c.State == "created" {
-				unknown = append(unknown, c.Name+" arrancando")
+				unknown = append(unknown, c.Name+i18n.T(" starting", " arrancando"))
 				continue
 			}
 			if c.State != "running" {
 				switch c.State {
 				case "exited":
-					down = append(down, fmt.Sprintf("%s detenido (exit %d)", c.Name, c.ExitCode))
+					down = append(down, fmt.Sprintf(i18n.T("%s stopped (exit %d)", "%s detenido (exit %d)"), c.Name, c.ExitCode))
 				case "restarting":
-					down = append(down, fmt.Sprintf("%s reiniciándose (exit %d)", c.Name, c.ExitCode))
+					down = append(down, fmt.Sprintf(i18n.T("%s restarting (exit %d)", "%s reiniciándose (exit %d)"), c.Name, c.ExitCode))
 				default:
 					down = append(down, fmt.Sprintf("%s: %s", c.Name, c.State))
 				}
@@ -204,14 +205,14 @@ func Evaluate(in Input, now time.Time, p Params) Status {
 				degraded = append(degraded, c.Name+" unhealthy")
 			}
 			if !c.RestartedAt.IsZero() && now.Sub(c.RestartedAt) < p.RestartWindow {
-				r := c.Name + " reiniciado"
+				r := c.Name + i18n.T(" restarted", " reiniciado")
 				if c.RestartExit != nil {
-					r += fmt.Sprintf(" (exit %d)", *c.RestartExit)
+					r += fmt.Sprintf(i18n.T(" (exit %d)", " (exit %d)"), *c.RestartExit)
 				}
 				degraded = append(degraded, r)
 			}
 			if c.Health == "starting" {
-				unknown = append(unknown, c.Name+" arrancando")
+				unknown = append(unknown, c.Name+i18n.T(" starting", " arrancando"))
 			}
 		}
 	}
@@ -226,11 +227,11 @@ func Evaluate(in Input, now time.Time, p Params) Status {
 		case ch.Kind == "push" && ch.Failures >= 1:
 			down = append(down, "push: "+ch.Detail)
 		case ch.Kind != "push" && ch.Failures >= p.FailThreshold:
-			down = append(down, fmt.Sprintf("check %s falla: %s", ch.Kind, ch.Detail))
+			down = append(down, fmt.Sprintf(i18n.T("check %s failing: %s", "check %s falla: %s"), ch.Kind, ch.Detail))
 		case ch.Failures > 0:
-			degraded = append(degraded, fmt.Sprintf("check %s falla: %s", ch.Kind, ch.Detail))
+			degraded = append(degraded, fmt.Sprintf(i18n.T("check %s failing: %s", "check %s falla: %s"), ch.Kind, ch.Detail))
 		case !ch.CertExpiry.IsZero() && ch.CertExpiry.Sub(now) < p.CertWarn:
-			degraded = append(degraded, "certificado vence el "+ch.CertExpiry.UTC().Format("2006-01-02"))
+			degraded = append(degraded, i18n.T("certificate expires on ", "certificado vence el ")+ch.CertExpiry.UTC().Format("2006-01-02"))
 		}
 	}
 
@@ -243,15 +244,15 @@ func Evaluate(in Input, now time.Time, p Params) Status {
 		return Status{Stopped, stopped}
 	case !useContainers && !useUnit && !withData:
 		if in.FromContainers || in.Unit != nil {
-			return Status{Unknown, []string{"sin datos del agent"}}
+			return Status{Unknown, []string{i18n.T("no data from the agent", "sin datos del agent")}}
 		}
-		return Status{Unknown, []string{"sin datos todavía"}}
+		return Status{Unknown, []string{i18n.T("no data yet", "sin datos todavía")}}
 	case useContainers && len(in.Containers) == 0 && in.StackDown && in.StackBroken:
-		return Status{Stopped, []string{"stack bajado, con el compose roto"}}
+		return Status{Stopped, []string{i18n.T("stack is down, with a broken compose", "stack bajado, con el compose roto")}}
 	case useContainers && len(in.Containers) == 0 && in.StackDown:
-		return Status{Stopped, []string{"stack bajado"}}
+		return Status{Stopped, []string{i18n.T("stack is down", "stack bajado")}}
 	case useContainers && len(in.Containers) == 0:
-		return Status{Unknown, []string{"sin contenedores"}}
+		return Status{Unknown, []string{i18n.T("no containers", "sin contenedores")}}
 	case len(unknown) > 0:
 		return Status{Unknown, unknown}
 	}
@@ -276,7 +277,7 @@ func Evaluate(in Input, now time.Time, p Params) Status {
 //     cualquier otro estado, degradado "<name>: <Active>".
 func unitReasons(u Unit) (down, degraded, stopped, unknown []string) {
 	if u.Missing {
-		return []string{u.Name + " no existe en el host"}, nil, nil, nil
+		return []string{u.Name + i18n.T(" does not exist on the host", " no existe en el host")}, nil, nil, nil
 	}
 	failed := func(prefix string) string {
 		switch u.Result {
@@ -290,15 +291,15 @@ func unitReasons(u Unit) (down, degraded, stopped, unknown []string) {
 	switch u.Kind {
 	case "timer":
 		if u.Result != "" && u.Result != "success" {
-			down = append(down, failed("última corrida falló"))
+			down = append(down, failed(i18n.T("last run failed", "última corrida falló")))
 		} else if u.Active != "active" {
-			stopped = append(stopped, "timer detenido")
+			stopped = append(stopped, i18n.T("timer stopped", "timer detenido"))
 		}
 	case "lxc", "vm":
 		switch u.Active {
 		case "running":
 		case "stopped":
-			stopped = append(stopped, u.Name+" apagada")
+			stopped = append(stopped, u.Name+i18n.T(" off", " apagada"))
 		default:
 			degraded = append(degraded, u.Name+": "+u.Active)
 		}
@@ -306,13 +307,13 @@ func unitReasons(u Unit) (down, degraded, stopped, unknown []string) {
 		switch u.Active {
 		case "active", "reloading":
 		case "failed":
-			down = append(down, failed(u.Name+" falló"))
+			down = append(down, failed(u.Name+i18n.T(" failed", " falló")))
 		case "inactive":
-			stopped = append(stopped, u.Name+" detenido")
+			stopped = append(stopped, u.Name+i18n.T(" stopped", " detenido"))
 		case "activating":
-			unknown = append(unknown, u.Name+" arrancando")
+			unknown = append(unknown, u.Name+i18n.T(" starting", " arrancando"))
 		case "deactivating":
-			unknown = append(unknown, u.Name+" deteniéndose")
+			unknown = append(unknown, u.Name+i18n.T(" stopping", " deteniéndose"))
 		default:
 			unknown = append(unknown, u.Name+": "+u.Active)
 		}
@@ -348,13 +349,13 @@ func Change(prev, next Status) (Event, bool) {
 	}
 	reason := next.Reason()
 	if next.State == Up {
-		reason = "arriba"
+		reason = i18n.T("up", "arriba")
 		// Si lo que lo tenía caído o degradado eran los checks, "volvió a
 		// responder" dice más que "arriba".
 		if slices.ContainsFunc(prev.Reasons, func(r string) bool {
 			return strings.HasPrefix(r, "check ") || strings.HasPrefix(r, "push:")
 		}) {
-			reason = "volvió a responder"
+			reason = i18n.T("responding again", "volvió a responder")
 		}
 	}
 	return Event{From: prev.State, To: next.State, Reason: reason}, true

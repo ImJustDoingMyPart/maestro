@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"log/slog"
 	"net/url"
 	"slices"
@@ -148,12 +149,12 @@ func alarmReadings(snap Snapshot) ([]alarmReading, map[string]bool) {
 	for _, h := range snap.Hosts {
 		covered[h.Name+"/"+sourceAgent] = true
 		r := alarmReading{key: kindAgent + "/" + h.Name, host: h.Name, kind: kindAgent, rule: agentRule,
-			title: "El agent de " + h.Name + " no responde"}
+			title: i18n.T("The agent on ", "El agent de ") + h.Name + i18n.T(" is not responding", " no responde")}
 		if !h.OK {
 			r.value = 1
-			r.detail = "Todavía no respondió desde que arrancó el hub"
+			r.detail = i18n.T("It has not answered since the hub started", "Todavía no respondió desde que arrancó el hub")
 			if !h.LastOK.IsZero() {
-				r.detail = "Último dato hace " + ago(snap.At.Sub(h.LastOK))
+				r.detail = fmt.Sprintf(i18n.T("Last data %s ago", "Último dato hace %s"), ago(snap.At.Sub(h.LastOK)))
 			}
 		}
 		out = append(out, r)
@@ -180,13 +181,13 @@ func metricReadings(host string, m *agent.HostMetrics) []alarmReading {
 	var out []alarmReading
 	if t, ok := hottestSensor(m.Temps); ok {
 		out = append(out, alarmReading{key: kindTemp + "/" + host, host: host, kind: kindTemp, rule: tempRule, value: t.Celsius,
-			title: "Temperatura alta en " + host, detail: fmt.Sprintf("%s: %.0f °C", sensorName(t), t.Celsius)})
+			title: i18n.T("High temperature on ", "Temperatura alta en ") + host, detail: fmt.Sprintf("%s: %.0f °C", sensorName(t), t.Celsius)})
 	}
 	if m.MemTotal > 0 {
 		p := pct(float64(m.MemUsed), float64(m.MemTotal))
 		out = append(out, alarmReading{key: kindMem + "/" + host, host: host, kind: kindMem, rule: memRule, value: p,
-			title:  "Memoria alta en " + host,
-			detail: humanBytes(float64(m.MemUsed)) + " de " + humanBytes(float64(m.MemTotal)) + " (" + fmtPct(p) + ")"})
+			title:  i18n.T("High memory on ", "Memoria alta en ") + host,
+			detail: humanBytes(float64(m.MemUsed)) + i18n.T(" of ", " de ") + humanBytes(float64(m.MemTotal)) + " (" + fmtPct(p) + ")"})
 	}
 	for _, f := range m.FS {
 		if f.Total == 0 {
@@ -194,8 +195,8 @@ func metricReadings(host string, m *agent.HostMetrics) []alarmReading {
 		}
 		p := pct(float64(f.Used), float64(f.Total))
 		out = append(out, alarmReading{key: kindFS + "/" + host + "/" + f.Mount, host: host, kind: kindFS, rule: fsRule, value: p,
-			title:  "Poco espacio en " + host,
-			detail: f.Mount + ": " + fmtPct(p) + " usado, quedan " + humanBytes(float64(f.Total-min(f.Used, f.Total)))})
+			title:  i18n.T("Low disk space on ", "Poco espacio en ") + host,
+			detail: f.Mount + ": " + fmtPct(p) + i18n.T(" used, ", " usado, quedan ") + humanBytes(float64(f.Total-min(f.Used, f.Total)))})
 	}
 	return out
 }
@@ -205,16 +206,16 @@ func smartReadings(host string, disks []agent.SMARTDisk) []alarmReading {
 	for _, d := range disks {
 		id := diskID(d)
 		temp := alarmReading{key: kindDiskTemp + "/" + host + "/" + id, host: host, kind: kindDiskTemp, rule: diskTempRule,
-			title: "Disco caliente en " + host, hold: d.TempC == nil}
+			title: i18n.T("Hot disk on ", "Disco caliente en ") + host, hold: d.TempC == nil}
 		if d.TempC != nil {
 			temp.value = *d.TempC
 			temp.detail = fmt.Sprintf("%s: %.0f °C", diskName(d), *d.TempC)
 		}
 		health := alarmReading{key: kindSMART + "/" + host + "/" + id, host: host, kind: kindSMART, rule: smartRule,
-			title: "Disco con fallas en " + host, hold: d.Passed == nil}
+			title: i18n.T("Failing disk on ", "Disco con fallas en ") + host, hold: d.Passed == nil}
 		if d.Passed != nil && !*d.Passed {
 			health.value = 1
-			health.detail = diskName(d) + ": la autoevaluación SMART falló"
+			health.detail = diskName(d) + i18n.T(": the SMART self-assessment failed", ": la autoevaluación SMART falló")
 		}
 		out = append(out, temp, health)
 	}
@@ -370,7 +371,7 @@ func (e *alarmEngine) add(a store.Alarm) {
 	defer cancel()
 	id, err := e.store.AddAlarm(ctx, a)
 	if err != nil {
-		e.logger.Error("guardar una alarma", "key", a.Key, "err", err)
+		e.logger.Error("saving an alarm", "key", a.Key, "err", err)
 		return
 	}
 	a.ID = id
@@ -385,11 +386,11 @@ func (e *alarmEngine) raise(a *store.Alarm, detail string, at time.Time) {
 	ctx, cancel := e.dbCtx()
 	defer cancel()
 	if err := e.store.RaiseAlarm(ctx, a.ID, levelCrit, detail, at); err != nil {
-		e.logger.Error("subir una alarma", "key", a.Key, "err", err)
+		e.logger.Error("raising an alarm", "key", a.Key, "err", err)
 		return
 	}
 	a.Level, a.Detail, a.Changed = levelCrit, detail, at
-	e.logger.Warn("alarma crítica", "key", a.Key, "detail", detail)
+	e.logger.Warn("critical alarm", "key", a.Key, "detail", detail)
 	e.tell(*a, false)
 }
 
@@ -397,12 +398,12 @@ func (e *alarmEngine) close(a *store.Alarm, at time.Time) {
 	ctx, cancel := e.dbCtx()
 	defer cancel()
 	if err := e.store.CloseAlarm(ctx, a.ID, at); err != nil {
-		e.logger.Error("cerrar una alarma", "key", a.Key, "err", err)
+		e.logger.Error("closing an alarm", "key", a.Key, "err", err)
 		return
 	}
 	delete(e.open, a.Key)
 	a.Changed, a.Closed = at, at
-	e.logger.Info("alarma resuelta", "key", a.Key)
+	e.logger.Info("alarm resolved", "key", a.Key)
 	e.tell(*a, true)
 }
 
@@ -423,9 +424,9 @@ func (e *alarmEngine) checkCounters(host string, disks []agent.SMARTDisk, at tim
 			name, label, level string
 			v                  *int64
 		}{
-			{"reallocated", "reasignados", levelWarn, d.Reallocated},
-			{"pending", "pendientes", levelCrit, d.Pending},
-			{"uncorrectable", "incorregibles", levelCrit, d.Uncorrectable},
+			{"reallocated", i18n.T("reallocated", "reasignados"), levelWarn, d.Reallocated},
+			{"pending", i18n.T("pending", "pendientes"), levelCrit, d.Pending},
+			{"uncorrectable", i18n.T("uncorrectable", "incorregibles"), levelCrit, d.Uncorrectable},
 		} {
 			if c.v == nil {
 				continue
@@ -439,14 +440,14 @@ func (e *alarmEngine) checkCounters(host string, disks []agent.SMARTDisk, at tim
 			err := e.store.SetAlarmCounter(ctx, key, *c.v)
 			cancel()
 			if err != nil {
-				e.logger.Error("guardar un contador SMART", "key", key, "err", err)
+				e.logger.Error("saving a SMART counter", "key", key, "err", err)
 				continue // se vuelve a comparar en la próxima foto
 			}
 			e.counters[key] = *c.v
 			if known && *c.v > old {
 				e.add(store.Alarm{Key: kindSectors + "/" + key, Host: host, Kind: kindSectors, Level: c.level,
-					Title:  "Sectores malos en " + host,
-					Detail: fmt.Sprintf("%s: %s de %d a %d", diskName(d), c.label, old, *c.v),
+					Title:  i18n.T("Bad sectors on ", "Sectores malos en ") + host,
+					Detail: fmt.Sprintf(i18n.T("%s: %s from %d to %d", "%s: %s de %d a %d"), diskName(d), c.label, old, *c.v),
 					Opened: at, Changed: at, Closed: at})
 			}
 		}
@@ -461,7 +462,7 @@ func (e *alarmEngine) prune(at time.Time) {
 	ctx, cancel := e.dbCtx()
 	defer cancel()
 	if err := e.store.DeleteClosedAlarms(ctx, at.Add(-keepAlarms)); err != nil {
-		e.logger.Error("borrar alarmas viejas", "err", err)
+		e.logger.Error("deleting old alarms", "err", err)
 	}
 }
 

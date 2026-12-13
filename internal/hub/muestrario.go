@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/http"
 	"time"
 )
@@ -11,7 +12,7 @@ import (
 // aprueba la estética de una vez. Lo dibuja web/src/app/Muestrario.svelte
 // con sus propios datos; el hub solo sirve el shell.
 func (s *server) muestrarioPage(w http.ResponseWriter, r *http.Request) {
-	s.page(w, r, http.StatusOK, pageData{Title: "Muestrario"})
+	s.page(w, r, http.StatusOK, pageData{Title: i18n.T("Gallery", "Muestrario")})
 }
 
 // muestraNotifs son las notificaciones de ejemplo: las de los avisos del
@@ -24,13 +25,13 @@ func muestraNotifs() apiNotifications {
 	return apiNotifications{
 		Now: at.UnixMilli(), Unread: 3, Level: StateDown,
 		Active: []apiNotification{
-			n("a1", StateDown, "thermostat", "Temperatura alta en pve", "coretemp · Package id 0: 91 °C", 3*time.Minute, true),
-			n("a2", StateDegraded, "hard_drive", "Poco espacio en vm", "/mnt/archivos: 91 % usado, quedan 82 GB", time.Hour, false),
+			n("a1", StateDown, "thermostat", i18n.T("High temperature on pve", "Temperatura alta en pve"), "coretemp · Package id 0: 91 °C", 3*time.Minute, true),
+			n("a2", StateDegraded, "hard_drive", i18n.T("Low disk space on vm", "Poco espacio en vm"), i18n.T("/mnt/archivos: 91 % used, 82 GB left", "/mnt/archivos: 91 % usado, quedan 82 GB"), time.Hour, false),
 		},
 		Items: []apiNotification{
-			n("s1", StateDown, "deployed_code", "Immich dejó de responder", "check http: timeout", 12*time.Minute, true),
-			n("s2", StateUp, "deployed_code", "Jellyfin volvió a funcionar", "", 2*time.Hour, true),
-			n("a3", StateUp, "memory_alt", "Memoria alta en pve: resuelta", "14,2 GB de 15,5 GB (92 %)", 26*time.Hour, false),
+			n("s1", StateDown, "deployed_code", i18n.T("Immich stopped responding", "Immich dejó de responder"), "check http: timeout", 12*time.Minute, true),
+			n("s2", StateUp, "deployed_code", i18n.T("Jellyfin is working again", "Jellyfin volvió a funcionar"), "", 2*time.Hour, true),
+			n("a3", StateUp, "memory_alt", i18n.T("High memory on pve: resolved", "Memoria alta en pve: resuelta"), i18n.T("14.2 GB of 15.5 GB (92 %)", "14,2 GB de 15,5 GB (92 %)"), 26*time.Hour, false),
 		},
 	}
 }

@@ -2,6 +2,7 @@ package hub
 
 import (
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"math"
 	"net/http"
 	"strings"
@@ -62,7 +63,7 @@ func (s *server) checkPanels(r *http.Request, svc catalog.Service) ([]checkPanel
 	}
 	results, events, err := s.mon.History(r.Context(), svc.ID, start.Add(-lookback))
 	if err != nil {
-		s.logger.Error("leer historial", "service", svc.ID, "err", err)
+		s.logger.Error("reading history", "service", svc.ID, "err", err)
 	}
 	var rows []eventRow
 	for i := len(events) - 1; i >= 0; i-- { // el más nuevo primero
@@ -83,7 +84,7 @@ func (s *server) checkPanels(r *http.Request, svc catalog.Service) ([]checkPanel
 			}
 			if !v.Last.CertExpiry.IsZero() {
 				days := int(math.Floor(v.Last.CertExpiry.Sub(now).Hours() / 24))
-				p.Cert = fmt.Sprintf("certificado hasta el %s (%d días)", v.Last.CertExpiry.UTC().Format("2006-01-02"), days)
+				p.Cert = fmt.Sprintf(i18n.T("certificate valid until %s (%d days)", "certificado hasta el %s (%d días)"), v.Last.CertExpiry.UTC().Format("2006-01-02"), days)
 				p.CertWarn = v.Last.CertExpiry.Sub(now) < status.DefaultParams.CertWarn
 			}
 		}
@@ -133,7 +134,7 @@ func formatLatency(d time.Duration) string {
 	if d < time.Second {
 		return fmt.Sprintf("%d ms", d.Milliseconds())
 	}
-	return strings.Replace(fmt.Sprintf("%.1f s", d.Seconds()), ".", ",", 1)
+	return i18n.Decimal(fmt.Sprintf("%.1f s", d.Seconds()))
 }
 
 // uptime es el porcentaje de resultados buenos, con coma decimal; vacío
@@ -176,13 +177,13 @@ func bars(results []store.CheckResult, now time.Time, span time.Duration, n int)
 		b.To = b.From.Add(width)
 		switch {
 		case c.ok+c.fail == 0:
-			b.Class, b.Summary = "none", "sin resultados"
+			b.Class, b.Summary = "none", i18n.T("no results", "sin resultados")
 		case c.fail == 0:
-			b.Class, b.Summary = "up", fmt.Sprintf("%d bien", c.ok)
+			b.Class, b.Summary = "up", fmt.Sprintf(i18n.T("%d ok", "%d bien"), c.ok)
 		case c.ok == 0:
-			b.Class, b.Summary = "down", plural(c.fail, "falla", "fallas")
+			b.Class, b.Summary = "down", plural(c.fail, i18n.T("failure", "falla"), i18n.T("failures", "fallas"))
 		default:
-			b.Class, b.Summary = "partial", fmt.Sprintf("%d bien, %s", c.ok, plural(c.fail, "falla", "fallas"))
+			b.Class, b.Summary = "partial", fmt.Sprintf(i18n.T("%d ok, %s", "%d bien, %s"), c.ok, plural(c.fail, i18n.T("failure", "falla"), i18n.T("failures", "fallas")))
 		}
 		out[i] = b
 	}
@@ -263,13 +264,13 @@ func pushBars(results []store.CheckResult, deadline time.Duration, now time.Time
 		covered, known := coverage(results, deadline, b.From, b.To)
 		switch {
 		case known == 0:
-			b.Class, b.Summary = "none", "sin datos"
+			b.Class, b.Summary = "none", i18n.T("no data", "sin datos")
 		case covered == known:
-			b.Class, b.Summary = "up", "al día"
+			b.Class, b.Summary = "up", i18n.T("up to date", "al día")
 		case covered == 0:
-			b.Class, b.Summary = "down", "atrasado"
+			b.Class, b.Summary = "down", i18n.T("overdue", "atrasado")
 		default:
-			b.Class, b.Summary = "partial", "al día "+percent(float64(covered), float64(known))
+			b.Class, b.Summary = "partial", i18n.T("up to date ", "al día ")+percent(float64(covered), float64(known))
 		}
 		out[i] = b
 	}
@@ -283,7 +284,7 @@ func percent(a, b float64) string {
 		return "100 %"
 	}
 	pct := math.Floor(a*1000/b) / 10
-	return strings.Replace(fmt.Sprintf("%.1f %%", pct), ".", ",", 1)
+	return i18n.Decimal(fmt.Sprintf("%.1f %%", pct))
 }
 
 func plural(n int, one, many string) string {

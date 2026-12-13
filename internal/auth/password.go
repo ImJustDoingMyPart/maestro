@@ -24,7 +24,7 @@ const (
 
 // ErrMalformedHash sale de VerifyPassword si el hash guardado no tiene el
 // formato esperado.
-var ErrMalformedHash = errors.New("hash de contraseña con formato inválido")
+var ErrMalformedHash = errors.New("malformed password hash")
 
 var b64 = base64.RawStdEncoding
 

@@ -51,7 +51,7 @@ func (s *Store) AddMetrics(ctx context.Context, at time.Time, values map[string]
 		for key, v := range values {
 			var id int64
 			if err := getID.QueryRowContext(ctx, key).Scan(&id); err != nil {
-				return fmt.Errorf("serie %s: %w", key, err)
+				return fmt.Errorf("series %s: %w", key, err)
 			}
 			for _, res := range resolutions {
 				bucket := at.Truncate(time.Duration(res) * time.Second)

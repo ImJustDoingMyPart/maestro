@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/mail"
 	"path/filepath"
 	"strings"
@@ -16,7 +17,7 @@ const DefaultAuthor = "Maestro <maestro@localhost>"
 func parseAuthor(s string) (name, email string, err error) {
 	a, err := mail.ParseAddress(s)
 	if err != nil || a.Name == "" {
-		return "", "", fmt.Errorf("autor de git inválido %q: tiene que ser \"Nombre <mail>\"", s)
+		return "", "", fmt.Errorf("invalid git author %q: it has to be \"Name <mail>\"", s)
 	}
 	return a.Name, a.Address, nil
 }
@@ -37,25 +38,25 @@ func (m *Manager) commit(ctx context.Context, project, path string) (hash, notic
 		if msg == "" && err != nil {
 			msg = err.Error()
 		}
-		return "", fmt.Sprintf("Se guardó, pero git %s falló: %s", what, msg)
+		return "", fmt.Sprintf(i18n.T("Saved, but git %s failed: %s", "Se guardó, pero git %s falló: %s"), what, msg)
 	}
 
 	if out, code, err := git("rev-parse", "--show-toplevel"); err != nil || code != 0 {
 		if bytes.Contains(out, []byte("dubious ownership")) {
 			return fail("rev-parse", out, err)
 		}
-		return "", "Se guardó sin commit: la carpeta no es parte de un repo de git."
+		return "", i18n.T("Saved without a commit: the folder is not part of a git repository.", "Se guardó sin commit: la carpeta no es parte de un repo de git.")
 	}
 	switch out, code, err := git("check-ignore", "--quiet", "--", base); {
 	case err != nil || code > 1:
 		return fail("check-ignore", out, err)
 	case code == 0:
-		return "", fmt.Sprintf("Se guardó sin commit: %s está en el .gitignore del repo.", base)
+		return "", fmt.Sprintf(i18n.T("Saved without a commit: %s is in the repository's .gitignore.", "Se guardó sin commit: %s está en el .gitignore del repo."), base)
 	}
 	if out, code, err := git("add", "--", base); err != nil || code != 0 {
 		return fail("add", out, err)
 	}
-	msg := fmt.Sprintf("%s: %s editado desde Maestro", project, base)
+	msg := fmt.Sprintf(i18n.T("%s: %s edited from Maestro", "%s: %s editado desde Maestro"), project, base)
 	// Con una ruta, commit toma solo ese archivo (--only), aunque haya
 	// otros cambios en el índice.
 	if out, code, err := git("commit", "--quiet", "-m", msg, "--", base); err != nil || code != 0 {

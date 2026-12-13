@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"iter"
 	"net/http"
 	"regexp"
@@ -141,12 +142,12 @@ type StackSource interface {
 
 // Errores de StackSource que el handler traduce a un código HTTP.
 var (
-	ErrStackNotFound = errors.New("el stack no existe")                      // 404
-	ErrBadFile       = errors.New("solo se editan el compose y el .env")     // 404
-	ErrConflict      = errors.New("el archivo cambió desde que se leyó")     // 409
-	ErrBusy          = errors.New("hay otra operación en curso en el stack") // 409
-	ErrOutsideRoot   = errors.New("el archivo está fuera de --stacks-dir")   // 403
-	ErrBadAction     = errors.New("acción desconocida")                      // 404
+	ErrStackNotFound = i18n.NewError("the stack does not exist", "el stack no existe")                                           // 404
+	ErrBadFile       = i18n.NewError("only the compose file and .env can be edited", "solo se editan el compose y el .env")      // 404
+	ErrConflict      = i18n.NewError("the file changed since it was read", "el archivo cambió desde que se leyó")                // 409
+	ErrBusy          = i18n.NewError("another operation is in progress on the stack", "hay otra operación en curso en el stack") // 409
+	ErrOutsideRoot   = i18n.NewError("the file is outside --stacks-dir", "el archivo está fuera de --stacks-dir")                // 403
+	ErrBadAction     = i18n.NewError("unknown action", "acción desconocida")                                                     // 404
 )
 
 // InvalidError es un archivo que no pasa `docker compose config`. Output es
@@ -155,7 +156,9 @@ type InvalidError struct {
 	Output string
 }
 
-func (e *InvalidError) Error() string { return "docker compose config falló: " + e.Output }
+func (e *InvalidError) Error() string {
+	return i18n.T("docker compose config failed: ", "docker compose config falló: ") + e.Output
+}
 
 // ErrorBody es el cuerpo de un error del agent. Output solo viene con un
 // 422 (archivo inválido).
@@ -181,8 +184,8 @@ func stackRoutes(mux *http.ServeMux, st StackSource, logErr func(msg string, arg
 		mux.HandleFunc("GET /v1/stacks", func(w http.ResponseWriter, r *http.Request) {
 			list, err := l.List(r.Context())
 			if err != nil {
-				logErr("listar stacks", "err", err)
-				writeJSON(w, http.StatusBadGateway, ErrorBody{Error: "no se pudo leer la carpeta de stacks"})
+				logErr("listing stacks", "err", err)
+				writeJSON(w, http.StatusBadGateway, ErrorBody{Error: i18n.T("could not read the stacks folder", "no se pudo leer la carpeta de stacks")})
 				return
 			}
 			if list == nil {
@@ -195,7 +198,7 @@ func stackRoutes(mux *http.ServeMux, st StackSource, logErr func(msg string, arg
 	project := func(w http.ResponseWriter, r *http.Request) (string, bool) {
 		p := r.PathValue("project")
 		if !ValidProject(p) {
-			writeJSON(w, http.StatusBadRequest, ErrorBody{Error: "nombre de proyecto inválido"})
+			writeJSON(w, http.StatusBadRequest, ErrorBody{Error: i18n.T("invalid project name", "nombre de proyecto inválido")})
 			return "", false
 		}
 		return p, true
@@ -204,11 +207,11 @@ func stackRoutes(mux *http.ServeMux, st StackSource, logErr func(msg string, arg
 		var req WriteRequest
 		r.Body = http.MaxBytesReader(w, r.Body, maxFileSize+4<<10) // el JSON escapa un poco más
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeJSON(w, http.StatusBadRequest, ErrorBody{Error: "cuerpo inválido: " + err.Error()})
+			writeJSON(w, http.StatusBadRequest, ErrorBody{Error: i18n.T("invalid body: ", "cuerpo inválido: ") + err.Error()})
 			return req, false
 		}
 		if len(req.Content) > maxFileSize {
-			writeJSON(w, http.StatusRequestEntityTooLarge, ErrorBody{Error: "el archivo pasa de 1 MiB"})
+			writeJSON(w, http.StatusRequestEntityTooLarge, ErrorBody{Error: i18n.T("the file is larger than 1 MiB", "el archivo pasa de 1 MiB")})
 			return req, false
 		}
 		return req, true
@@ -221,7 +224,7 @@ func stackRoutes(mux *http.ServeMux, st StackSource, logErr func(msg string, arg
 		}
 		files, err := st.Files(r.Context(), p)
 		if err != nil {
-			stackError(w, err, logErr, "leer stack", p)
+			stackError(w, err, logErr, "reading stack", p)
 			return
 		}
 		writeJSON(w, http.StatusOK, files)
@@ -237,7 +240,7 @@ func stackRoutes(mux *http.ServeMux, st StackSource, logErr func(msg string, arg
 		}
 		res, err := st.Check(r.Context(), p, r.PathValue("name"), []byte(req.Content))
 		if err != nil {
-			stackError(w, err, logErr, "validar archivo", p)
+			stackError(w, err, logErr, "validating file", p)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -253,7 +256,7 @@ func stackRoutes(mux *http.ServeMux, st StackSource, logErr func(msg string, arg
 		}
 		res, err := st.Write(r.Context(), p, r.PathValue("name"), []byte(req.Content), req.Hash)
 		if err != nil {
-			stackError(w, err, logErr, "escribir archivo", p)
+			stackError(w, err, logErr, "writing file", p)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
@@ -265,7 +268,7 @@ func stackRoutes(mux *http.ServeMux, st StackSource, logErr func(msg string, arg
 		}
 		action := r.PathValue("action")
 		if !ValidAction(action) {
-			stackError(w, ErrBadAction, logErr, "acción", p)
+			stackError(w, ErrBadAction, logErr, "action", p)
 			return
 		}
 		events, err := st.Action(r.Context(), p, action)
@@ -293,7 +296,7 @@ func stackError(w http.ResponseWriter, err error, logErr func(msg string, args .
 	var inv *InvalidError
 	switch {
 	case errors.As(err, &inv):
-		writeJSON(w, http.StatusUnprocessableEntity, ErrorBody{Error: "docker compose config falló", Output: inv.Output})
+		writeJSON(w, http.StatusUnprocessableEntity, ErrorBody{Error: i18n.T("docker compose config failed", "docker compose config falló"), Output: inv.Output})
 	case errors.Is(err, ErrStackNotFound), errors.Is(err, ErrBadFile), errors.Is(err, ErrBadAction):
 		writeJSON(w, http.StatusNotFound, ErrorBody{Error: err.Error()})
 	case errors.Is(err, ErrConflict), errors.Is(err, ErrBusy):
@@ -302,6 +305,6 @@ func stackError(w http.ResponseWriter, err error, logErr func(msg string, args .
 		writeJSON(w, http.StatusForbidden, ErrorBody{Error: err.Error()})
 	default:
 		logErr(what, "project", project, "err", err)
-		writeJSON(w, http.StatusInternalServerError, ErrorBody{Error: what + ": error interno (ver el log del agent)"})
+		writeJSON(w, http.StatusInternalServerError, ErrorBody{Error: what + i18n.T(": internal error (see the agent log)", ": error interno (ver el log del agent)")})
 	}
 }

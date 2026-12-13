@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"iter"
 	"net/http"
 	"runtime/debug"
@@ -70,7 +71,7 @@ type logEvent struct {
 func (s *server) streamLogs(w http.ResponseWriter, r *http.Request) {
 	svc, ok := findService(s.poller.Snapshot(), r.PathValue("id"))
 	if !ok {
-		http.Error(w, "servicio inexistente", http.StatusNotFound)
+		http.Error(w, i18n.T("no such service", "servicio inexistente"), http.StatusNotFound)
 		return
 	}
 	if svc.Source == catalog.SourceSystemd && svc.Unit != "" && len(svc.Containers) == 0 {
@@ -82,7 +83,7 @@ func (s *server) streamLogs(w http.ResponseWriter, r *http.Request) {
 		cs = slices.DeleteFunc(slices.Clone(cs), func(c catalog.Container) bool { return c.Name != name })
 	}
 	if len(cs) == 0 {
-		http.Error(w, "el servicio no tiene contenedores", http.StatusNotFound)
+		http.Error(w, i18n.T("the service has no containers", "el servicio no tiene contenedores"), http.StatusNotFound)
 		return
 	}
 	var resume time.Time
@@ -156,14 +157,14 @@ func (s *server) streamLogs(w http.ResponseWriter, r *http.Request) {
 	filter := r.URL.Query().Get("container")
 	for {
 		if s.followLogs(ctx, tl, cs, since, multi) {
-			sse.event("end", "Se cortó la lectura de los logs.")
+			sse.event("end", i18n.T("Log reading was interrupted.", "Se cortó la lectura de los logs."))
 			_ = sse.flush()
 			return
 		}
 		if ctx.Err() != nil {
 			return
 		}
-		sse.notice("stopped", "El contenedor se detuvo. Se sigue esperando a que vuelva a arrancar.")
+		sse.notice("stopped", i18n.T("The container stopped. Still waiting for it to start again.", "El contenedor se detuvo. Se sigue esperando a que vuelva a arrancar."))
 		if sse.flush() != nil {
 			return
 		}
@@ -191,7 +192,7 @@ func (s *server) streamLogs(w http.ResponseWriter, r *http.Request) {
 				arranque = c.StartedAt
 			}
 		}
-		sse.noticeAt("started", "El contenedor arrancó de nuevo.", arranque)
+		sse.noticeAt("started", i18n.T("The container started again.", "El contenedor arrancó de nuevo."), arranque)
 		if sse.flush() != nil {
 			return
 		}
@@ -269,7 +270,7 @@ func (s *server) waitStart(ctx context.Context, tl *timeline, id, filter string,
 func (s *server) stateEvents(ctx context.Context, id string, from time.Time) []store.StateEvent {
 	_, events, err := s.mon.History(ctx, id, from)
 	if err != nil {
-		s.logger.Warn("leer cambios de estado", "service", id, "err", err)
+		s.logger.Warn("reading state changes", "service", id, "err", err)
 	}
 	return events
 }
@@ -389,7 +390,7 @@ func (s *server) followLogs(ctx context.Context, tl *timeline, cs []catalog.Cont
 	lastWrite := time.Now()
 	lim := limiter{max: maxRate}
 	skippedNotice := func(n int) {
-		sse.notice("notice", fmt.Sprintf("Se omitieron %d líneas: llegan más de %d por segundo.", n, maxRate))
+		sse.notice("notice", fmt.Sprintf(i18n.T("%d lines were skipped: more than %d arrive per second.", "Se omitieron %d líneas: llegan más de %d por segundo."), n, maxRate))
 	}
 	write := func(m msg) {
 		if m.ev == nil {
@@ -491,17 +492,17 @@ func (l *limiter) expired(now time.Time) int {
 func (s *server) readLogs(ctx context.Context, c catalog.Container, opts agent.LogOptions, fn func(agent.LogLine) bool) error {
 	lines, err := s.logs.Logs(ctx, c.Host, c.ID, opts)
 	if errors.Is(err, agent.ErrContainerNotFound) {
-		return errors.New("el contenedor ya no existe")
+		return errors.New(i18n.T("the container no longer exists", "el contenedor ya no existe"))
 	}
 	if err != nil {
-		s.logger.Warn("abrir logs", "host", c.Host, "container", c.Name, "err", err)
-		return errors.New("no se pudieron leer los logs (ver el log del hub)")
+		s.logger.Warn("opening logs", "host", c.Host, "container", c.Name, "err", err)
+		return errors.New(i18n.T("could not read the logs (see the hub log)", "no se pudieron leer los logs (ver el log del hub)"))
 	}
 	for l, err := range lines {
 		if err != nil {
 			if ctx.Err() == nil {
-				s.logger.Warn("leer logs", "host", c.Host, "container", c.Name, "err", err)
-				return errors.New("se cortó la lectura de los logs")
+				s.logger.Warn("reading logs", "host", c.Host, "container", c.Name, "err", err)
+				return errors.New(i18n.T("log reading was interrupted", "se cortó la lectura de los logs"))
 			}
 			return nil
 		}
@@ -516,8 +517,8 @@ func (s *server) readLogs(ctx context.Context, c catalog.Container, opts agent.L
 // report como error: un contenedor que hace fallar algo no tira el hub.
 func (s *server) recoverAs(report func(error)) {
 	if r := recover(); r != nil {
-		s.logger.Error("pánico leyendo logs", "panic", r, "stack", string(debug.Stack()))
-		report(errors.New("error interno"))
+		s.logger.Error("panic while reading logs", "panic", r, "stack", string(debug.Stack()))
+		report(errors.New(i18n.T("internal error", "error interno")))
 	}
 }
 

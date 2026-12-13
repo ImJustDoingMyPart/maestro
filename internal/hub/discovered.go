@@ -3,6 +3,7 @@ package hub
 import (
 	"cmp"
 	"context"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/http"
 	"slices"
 	"strings"
@@ -130,15 +131,15 @@ func pending(found []Discovered, shown map[string]bool) int {
 func (s *server) discoveredPage(w http.ResponseWriter, r *http.Request) {
 	shown, err := s.prefs.Shown(r.Context())
 	if err != nil {
-		s.logger.Error("leer mostrados", "err", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		s.logger.Error("reading shown items", "err", err)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
 	snap := s.poller.Snapshot()
 	found := foundRows(snap.Discovered, shown)
 	decorateFound(s.icons, found, s.chosenIcons(r.Context()))
 	s.page(w, r, http.StatusOK, pageData{
-		Title: "Descubiertos",
+		Title: i18n.T("Discovered", "Descubiertos"),
 		Found: found, FoundPending: pending(snap.Discovered, shown),
 	})
 }
@@ -150,7 +151,7 @@ func foundKey(w http.ResponseWriter, r *http.Request) (string, bool) {
 	}
 	key := r.PostFormValue("key")
 	if rest, ok := strings.CutPrefix(key, "found:"); !ok || strings.Count(rest, "/") < 2 || len(key) > 512 {
-		http.Error(w, "clave inválida", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid key", "clave inválida"), http.StatusBadRequest)
 		return "", false
 	}
 	return key, true
@@ -164,8 +165,8 @@ func (s *server) showFound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.prefs.Show(r.Context(), key, time.Now()); err != nil {
-		s.logger.Error("mostrar descubierto", "key", key, "err", err)
-		http.Error(w, "no se pudo mostrar", http.StatusInternalServerError)
+		s.logger.Error("showing a discovered item", "key", key, "err", err)
+		http.Error(w, i18n.T("could not show it", "no se pudo mostrar"), http.StatusInternalServerError)
 		return
 	}
 	s.syncShown(r.Context())
@@ -179,8 +180,8 @@ func (s *server) unshowFound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.prefs.Unshow(r.Context(), key); err != nil {
-		s.logger.Error("devolver descubierto", "key", key, "err", err)
-		http.Error(w, "no se pudo guardar", http.StatusInternalServerError)
+		s.logger.Error("removing a discovered item", "key", key, "err", err)
+		http.Error(w, i18n.T("could not save", "no se pudo guardar"), http.StatusInternalServerError)
 		return
 	}
 	s.syncShown(r.Context())
@@ -195,7 +196,7 @@ func (s *server) syncShown(ctx context.Context) {
 	}
 	shown, err := s.prefs.Shown(ctx)
 	if err != nil {
-		s.logger.Error("leer mostrados", "err", err)
+		s.logger.Error("reading shown items", "err", err)
 		return
 	}
 	s.shown.SetShown(shown)

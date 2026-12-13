@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -77,17 +78,17 @@ type Manager struct {
 // New crea un Manager. La raíz tiene que existir.
 func New(opts Options, containers ContainerLister, logger *slog.Logger) (*Manager, error) {
 	if opts.Root == "" {
-		return nil, errors.New("stacks: falta la carpeta de los stacks")
+		return nil, errors.New("stacks: the stacks folder is missing")
 	}
 	root, err := filepath.Abs(opts.Root)
 	if err == nil {
 		root, err = filepath.EvalSymlinks(root)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("stacks: carpeta %s: %w", opts.Root, err)
+		return nil, fmt.Errorf("stacks: folder %s: %w", opts.Root, err)
 	}
 	if fi, err := os.Stat(root); err != nil || !fi.IsDir() {
-		return nil, fmt.Errorf("stacks: %s no es una carpeta", root)
+		return nil, fmt.Errorf("stacks: %s is not a folder", root)
 	}
 	gitEnv, err := gitEnvFor(cmp.Or(opts.Author, DefaultAuthor))
 	if err != nil {
@@ -194,11 +195,11 @@ func (m *Manager) locate(ctx context.Context, project string) (stack, error) {
 // afuera no hay diferencia.
 func (m *Manager) resolve(p string) (string, error) {
 	if !filepath.IsAbs(p) {
-		return "", fmt.Errorf("%w: ruta relativa %q", agent.ErrStackNotFound, p)
+		return "", fmt.Errorf("%w: relative path %q", agent.ErrStackNotFound, p)
 	}
 	r, err := filepath.EvalSymlinks(p)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("%w: %s no existe (¿la carpeta de los stacks está montada en la misma ruta que en el host?)", agent.ErrStackNotFound, p)
+		return "", fmt.Errorf(i18n.T("%w: %s does not exist (is the stacks folder mounted at the same path as on the host?)", "%w: %s no existe (¿la carpeta de los stacks está montada en la misma ruta que en el host?)"), agent.ErrStackNotFound, p)
 	}
 	if err != nil {
 		return "", err
@@ -315,7 +316,7 @@ func (m *Manager) Write(ctx context.Context, project, name string, content []byt
 	if err := commitFile(tmp, target); err != nil {
 		return agent.WriteResult{}, err
 	}
-	m.logger.Info("archivo escrito", "project", project, "file", target)
+	m.logger.Info("file written", "project", project, "file", target)
 	res := agent.WriteResult{Hash: newHash, Diff: diff}
 	res.Commit, res.Notice = m.commit(ctx, project, target)
 	return res, nil
@@ -382,7 +383,7 @@ func keepOwner(f *os.File, fi fs.FileInfo) error {
 		return nil
 	}
 	if err := f.Chown(int(want.Uid), int(want.Gid)); err != nil {
-		return fmt.Errorf("el archivo es de %d:%d y el agent no puede crearlo así (corre como %d:%d): %w",
+		return fmt.Errorf(i18n.T("the file belongs to %d:%d and the agent cannot create it that way (it runs as %d:%d): %w", "el archivo es de %d:%d y el agent no puede crearlo así (corre como %d:%d): %w"),
 			want.Uid, want.Gid, have.Uid, have.Gid, err)
 	}
 	return nil
@@ -479,7 +480,7 @@ func (m *Manager) diff(ctx context.Context, target, tmp string) (string, error) 
 	}
 	// Con --no-index, 1 es "hay diferencias" y 0 "son iguales".
 	if code > 1 {
-		return "", fmt.Errorf("git diff: salió con %d: %s", code, bytes.TrimSpace(out))
+		return "", fmt.Errorf("git diff: exited with %d: %s", code, bytes.TrimSpace(out))
 	}
 	return strings.ReplaceAll(string(out), filepath.Base(tmp), base), nil
 }

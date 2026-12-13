@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"io"
 	"log/slog"
 	"net/http"
@@ -46,21 +47,26 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 		return err
 	}
 	if len(opts.TrustedProxies) == 0 {
-		logger.Info("sin --trusted-proxy: el límite de logins cuenta la IP de la conexión, no X-Forwarded-For")
+		logger.Info("no --trusted-proxy: the login limit counts the connection IP, not X-Forwarded-For")
 	}
 	st, err := store.Open(ctx, opts.DBPath)
 	if err != nil {
-		return fmt.Errorf("base %s: %w", opts.DBPath, err)
+		return fmt.Errorf("database %s: %w", opts.DBPath, err)
 	}
 	defer st.Close()
 
 	if has, err := st.HasUsers(ctx); err != nil {
 		return err
 	} else if !has {
-		logger.Warn("no hay usuarios: la primera persona que abra la web lo crea (o: maestro passwd --db " + opts.DBPath + ")")
+		logger.Warn("no users yet: the first person to open the web creates one (or: maestro passwd --db " + opts.DBPath + ")")
 	}
 	if opts.Dev {
-		logger.Warn("modo --dev: la cookie de sesión viaja sin Secure; usarlo solo en local")
+		logger.Warn("--dev mode: the session cookie is sent without Secure; use it only locally")
+	}
+
+	// Antes de todo lo que escribe textos (el monitor, las alarmas).
+	if err := startLanguage(ctx, cfg.Language, st); err != nil {
+		return fmt.Errorf("language: %w", err)
 	}
 
 	mon, err := NewMonitor(ctx, st, logger)
@@ -79,9 +85,9 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 		mon.notify = al.Notify
 		alarms.notify = al.NotifyAlarm
 		go al.Run(ctx)
-		logger.Info("avisos a Telegram", "chats", len(t.Chats()), "zona", time.Local.String())
+		logger.Info("Telegram alerts enabled", "chats", len(t.Chats()), "zone", time.Local.String())
 	} else {
-		logger.Info("sin telegram en maestro.yaml: las caídas no se avisan")
+		logger.Info("no telegram in maestro.yaml: outages are not alerted")
 	}
 
 	rec := newRecorder(st, logger)
@@ -94,12 +100,12 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 		alarms.Observe(snap)
 	}
 	if ui, err := externalServices(ctx, st); err != nil {
-		return fmt.Errorf("servicios externos: %w", err)
+		return fmt.Errorf("external services: %w", err)
 	} else if len(ui) > 0 {
 		poller.SetUIServices(ui)
 	}
 	if shown, err := st.Shown(ctx); err != nil {
-		return fmt.Errorf("descubiertos mostrados: %w", err)
+		return fmt.Errorf("shown discovered items: %w", err)
 	} else if len(shown) > 0 {
 		poller.SetShown(shown)
 	}
@@ -110,7 +116,7 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 	ic := icons.New(filepath.Join(filepath.Dir(opts.DBPath), "icons"), logger)
 	go ic.Run(ctx)
 
-	h, err := newHandler(poller, poller, poller, mon, st, auth.NewSessions(st, !opts.Dev, logger), cfg.APIToken, logger, withIcons(ic), withAlarms(alarms), withTrustedProxies(px))
+	h, err := newHandler(poller, poller, poller, mon, st, auth.NewSessions(st, !opts.Dev, logger), cfg.APIToken, logger, withIcons(ic), withAlarms(alarms), withTrustedProxies(px), withLanguage(cfg.Language))
 	if err != nil {
 		return err
 	}
@@ -185,6 +191,8 @@ type server struct {
 	proxies  proxies         // de quién se cree el X-Forwarded-For
 	alarms   *alarmEngine    // nil: sin alarmas (tests)
 	notif    notifStore      // nil si la base no guarda notificaciones (tests con prefs falsas)
+	langs    langStore       // nil si la base no guarda el idioma (tests con prefs falsas)
+	langFile string          // language: del archivo; "" si se elige en la interfaz
 	logger   *slog.Logger
 }
 
@@ -213,6 +221,11 @@ func withAlarms(e *alarmEngine) handlerOption {
 	return func(s *server) { s.alarms = e }
 }
 
+// withLanguage dice qué idioma fija el archivo ("" si ninguno).
+func withLanguage(lang string) handlerOption {
+	return func(s *server) { s.langFile = lang }
+}
+
 func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon monitorView, prefs prefStore, sessions *auth.Sessions, apiToken string, logger *slog.Logger, opts ...handlerOption) (http.Handler, error) {
 	p, err := parsePages(web.Templates, "app", "login")
 	if err != nil {
@@ -230,6 +243,9 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	}
 	if m, ok := prefs.(metricsStore); ok {
 		s.metrics = m
+	}
+	if l, ok := prefs.(langStore); ok {
+		s.langs = l
 	}
 	if n, ok := prefs.(notifStore); ok {
 		s.notif = n
@@ -276,6 +292,7 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	private.HandleFunc("POST /hidden", s.hide)
 	private.HandleFunc("POST /hidden/show", s.unhide)
 	private.HandleFunc("POST /names", s.rename)
+	private.HandleFunc("POST /language", s.setLanguage)
 	private.HandleFunc("POST /groups", s.addGroup)
 	private.HandleFunc("POST /groups/rename", s.renameGroup)
 	private.HandleFunc("POST /groups/delete", s.deleteGroup)
@@ -344,7 +361,7 @@ func securityHeaders(next http.Handler) http.Handler {
 // portadaPage es la portada hecha con Svelte: la página trae solo el
 // lugar donde se monta; los datos llegan de /api/portada.
 func (s *server) portadaPage(w http.ResponseWriter, r *http.Request) {
-	s.page(w, r, http.StatusOK, pageData{Title: "Servicios", Live: true})
+	s.page(w, r, http.StatusOK, pageData{Title: i18n.T("Services", "Servicios"), Live: true})
 }
 
 // servicesData arma la grilla desde la última foto del poller.
@@ -359,7 +376,7 @@ func (s *server) servicesData(ctx context.Context) pageData {
 	now := time.Now()
 	events, err := s.mon.RecentEvents(ctx, now.Add(-horasPortada*time.Hour))
 	if err != nil {
-		s.logger.Error("leer los cambios de estado", "err", err)
+		s.logger.Error("reading state changes", "err", err)
 	}
 	usoPortada(data.Groups, snap.Systems, events, s.mon.Status, now)
 	data.FoundPending = pending(snap.Discovered, p.Shown)
@@ -386,7 +403,7 @@ func (s *server) servicesData(ctx context.Context) pageData {
 func (s *server) push(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	if !s.mon.Push(r.PathValue("token"), q.Get("status") == "down", q.Get("msg")) {
-		s.logger.Warn("push con un token desconocido", "remote", r.RemoteAddr,
+		s.logger.Warn("push with an unknown token", "remote", r.RemoteAddr,
 			"forwarded_for", r.Header.Get("X-Forwarded-For"))
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -401,15 +418,15 @@ func (s *server) loginPage(w http.ResponseWriter, r *http.Request) {
 	}
 	setup, err := s.sessions.NeedsSetup(r.Context())
 	if err != nil {
-		s.logger.Error("¿hay usuarios?", "err", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		s.logger.Error("checking for users", "err", err)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
 	if setup {
-		s.pages.render(w, s.logger, "login", pageData{Title: "Crear usuario", Setup: true})
+		s.pages.render(w, s.logger, "login", pageData{Lang: string(i18n.Get()), Title: i18n.T("Create user", "Crear usuario"), Setup: true})
 		return
 	}
-	s.pages.render(w, s.logger, "login", pageData{Title: "Entrar"})
+	s.pages.render(w, s.logger, "login", pageData{Lang: string(i18n.Get()), Title: i18n.T("Sign in", "Entrar")})
 }
 
 // setup atiende POST /setup: crea el primer usuario y entra con él. Solo
@@ -418,37 +435,37 @@ func (s *server) loginPage(w http.ResponseWriter, r *http.Request) {
 func (s *server) setup(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid form", "formulario inválido"), http.StatusBadRequest)
 		return
 	}
 	username, password := r.PostFormValue("username"), r.PostFormValue("password")
 	again := func(code int, msg string) {
-		s.pages.renderCode(w, s.logger, code, "login", pageData{
-			Title: "Crear usuario", Setup: true, Error: msg, Username: username,
+		s.pages.renderCode(w, s.logger, code, "login", pageData{Lang: string(i18n.Get()),
+			Title: i18n.T("Create user", "Crear usuario"), Setup: true, Error: msg, Username: username,
 		})
 	}
 	if password != r.PostFormValue("password2") {
-		again(http.StatusBadRequest, "Las contraseñas no coinciden.")
+		again(http.StatusBadRequest, i18n.T("The passwords do not match.", "Las contraseñas no coinciden."))
 		return
 	}
 	err := s.sessions.Setup(r.Context(), w, username, password)
 	switch {
 	case errors.Is(err, auth.ErrSetupDone):
-		s.pages.renderCode(w, s.logger, http.StatusConflict, "login", pageData{
-			Title: "Entrar", Error: "Ya hay un usuario: entrá con él.",
+		s.pages.renderCode(w, s.logger, http.StatusConflict, "login", pageData{Lang: string(i18n.Get()),
+			Title: i18n.T("Sign in", "Entrar"), Error: i18n.T("There is already a user: sign in with it.", "Ya hay un usuario: entrá con él."),
 		})
 		return
 	case errors.Is(err, auth.ErrWeakPassword), errors.Is(err, auth.ErrBadUsername):
 		again(http.StatusBadRequest, capitalize(err.Error())+".")
 		return
 	case err != nil:
-		s.logger.Error("crear el primer usuario", "err", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		s.logger.Error("creating the first user", "err", err)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
 	// Queda en el log con la IP, como los logins fallidos: es la creación
 	// de la única cuenta del panel.
-	s.logger.Warn("primer usuario creado desde la web", "user", username, "remote", r.RemoteAddr,
+	s.logger.Warn("first user created from the web", "user", username, "remote", r.RemoteAddr,
 		"forwarded_for", r.Header.Get("X-Forwarded-For"))
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
@@ -465,7 +482,7 @@ func capitalize(s string) string {
 func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10) // un login no ocupa más de 4 KiB
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid form", "formulario inválido"), http.StatusBadRequest)
 		return
 	}
 	username, password := r.PostFormValue("username"), r.PostFormValue("password")
@@ -473,11 +490,11 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	ip := s.proxies.clientIP(r)
 	if blocked, wait := s.logins.Blocked(ip); blocked {
 		mins := int(wait/time.Minute) + 1
-		s.logger.Warn("login frenado por intentos fallidos", "user", username, "ip", ip)
+		s.logger.Warn("login blocked after failed attempts", "user", username, "ip", ip)
 		w.Header().Set("Retry-After", fmt.Sprint(int(wait/time.Second)+1))
-		s.pages.renderCode(w, s.logger, http.StatusTooManyRequests, "login", pageData{
-			Title: "Entrar", Username: username,
-			Error: fmt.Sprintf("Demasiados intentos fallidos. Probá de nuevo en %d %s.", mins, map[bool]string{true: "minuto", false: "minutos"}[mins == 1]),
+		s.pages.renderCode(w, s.logger, http.StatusTooManyRequests, "login", pageData{Lang: string(i18n.Get()),
+			Title: i18n.T("Sign in", "Entrar"), Username: username,
+			Error: fmt.Sprintf(i18n.T("Too many failed attempts. Try again in %d %s.", "Demasiados intentos fallidos. Probá de nuevo en %d %s."), mins, map[bool]string{true: i18n.T("minute", "minuto"), false: i18n.T("minutes", "minutos")}[mins == 1]),
 		})
 		return
 	}
@@ -487,16 +504,16 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		s.logins.Fail(ip)
 		// Queda en el log con la IP (detrás de Caddy, la de Caddy más el
 		// X-Forwarded-For), por si hace falta mirar intentos repetidos.
-		s.logger.Warn("login fallido", "user", username, "remote", r.RemoteAddr,
+		s.logger.Warn("failed login", "user", username, "remote", r.RemoteAddr,
 			"forwarded_for", r.Header.Get("X-Forwarded-For"))
-		s.pages.renderCode(w, s.logger, http.StatusUnauthorized, "login", pageData{
-			Title: "Entrar", Error: "Usuario o contraseña incorrectos.", Username: username,
+		s.pages.renderCode(w, s.logger, http.StatusUnauthorized, "login", pageData{Lang: string(i18n.Get()),
+			Title: i18n.T("Sign in", "Entrar"), Error: i18n.T("Wrong username or password.", "Usuario o contraseña incorrectos."), Username: username,
 		})
 		return
 	}
 	if err != nil {
 		s.logger.Error("login", "err", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
 	s.logins.Reset(ip)

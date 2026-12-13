@@ -3,6 +3,7 @@ package hub
 import (
 	"crypto/rand"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"sync"
 	"time"
 )
@@ -114,14 +115,14 @@ func (r *run) summary() (text string, ok bool) {
 	defer r.mu.Unlock()
 	switch {
 	case r.errMsg != "":
-		text = fmt.Sprintf("%s falló: %s", r.Action, r.errMsg)
+		text = fmt.Sprintf(i18n.T("%s failed: %s", "%s falló: %s"), r.Action, r.errMsg)
 	case r.exit == 0:
-		text = fmt.Sprintf("%s terminó bien.", r.Action)
+		text = fmt.Sprintf(i18n.T("%s finished successfully.", "%s terminó bien."), r.Action)
 	default:
-		text = fmt.Sprintf("%s terminó con error (código %d).", r.Action, r.exit)
+		text = fmt.Sprintf(i18n.T("%s finished with an error (code %d).", "%s terminó con error (código %d)."), r.Action, r.exit)
 	}
 	if r.dropped > 0 {
-		text += fmt.Sprintf(" Se omitieron %d renglones de salida.", r.dropped)
+		text += fmt.Sprintf(i18n.T(" %d lines of output were skipped.", " Se omitieron %d renglones de salida."), r.dropped)
 	}
 	return text, r.errMsg == "" && r.exit == 0
 }

@@ -54,7 +54,7 @@ func TestDemoRoutes(t *testing.T) {
 }
 
 func TestSummarize(t *testing.T) {
-	got := summarize(demoGroups)
+	got := summarize(demoGroups())
 	want := summary{Up: 10, Degraded: 1, Down: 2, Unknown: 1}
 	if got != want {
 		t.Errorf("summarize = %+v, quería %+v", got, want)

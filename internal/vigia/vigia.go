@@ -7,6 +7,7 @@ package vigia
 import (
 	"context"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"log/slog"
 	"net"
 	"net/http"
@@ -56,7 +57,7 @@ func New(url, dial string, send func(ctx context.Context, text string) error, lo
 		resp.Body.Close()
 		// Un 502 o 503 es Caddy diciendo que el hub no está.
 		if resp.StatusCode >= 500 {
-			return fmt.Errorf("respondió %s", resp.Status)
+			return fmt.Errorf("answered %s", resp.Status)
 		}
 		return nil
 	}
@@ -82,7 +83,7 @@ func (v *Vigia) Step(ctx context.Context, now time.Time) {
 	err := v.Check(ctx)
 	if err == nil {
 		if v.down {
-			v.send(ctx, fmt.Sprintf("✅ El hub de Maestro volvió a responder, después de %s sin respuesta.", duracion(now.Sub(v.since))))
+			v.send(ctx, fmt.Sprintf(i18n.T("✅ The Maestro hub is answering again, after %s without responding.", "✅ El hub de Maestro volvió a responder, después de %s sin respuesta."), duracion(now.Sub(v.since))))
 		}
 		v.fails, v.down = 0, false
 		return
@@ -93,17 +94,17 @@ func (v *Vigia) Step(ctx context.Context, now time.Time) {
 	v.fails++
 	v.lastEr = err.Error()
 	if v.Logger != nil {
-		v.Logger.Warn("vigía: el hub no responde", "url", v.URL, "fallas", v.fails, "err", err)
+		v.Logger.Warn("watchdog: the hub is not answering", "url", v.URL, "fallas", v.fails, "err", err)
 	}
 	if !v.down && v.fails >= v.Fails {
 		v.down = true
-		v.send(ctx, fmt.Sprintf("🔴 El hub de Maestro no responde desde hace %s (%s): %s. Si se cayó la VM, no llegan otros avisos.", duracion(now.Sub(v.since)+v.Every), v.URL, v.lastEr))
+		v.send(ctx, fmt.Sprintf(i18n.T("🔴 The Maestro hub has not answered for %s (%s): %s. If the VM went down, no other alerts will arrive.", "🔴 El hub de Maestro no responde desde hace %s (%s): %s. Si se cayó la VM, no llegan otros avisos."), duracion(now.Sub(v.since)+v.Every), v.URL, v.lastEr))
 	}
 }
 
 func (v *Vigia) send(ctx context.Context, text string) {
 	if err := v.Send(ctx, text); err != nil && v.Logger != nil {
-		v.Logger.Error("vigía: no pude avisar", "err", err)
+		v.Logger.Error("watchdog: could not send the alert", "err", err)
 	}
 }
 
@@ -111,10 +112,10 @@ func (v *Vigia) send(ctx context.Context, text string) {
 func duracion(d time.Duration) string {
 	switch {
 	case d < 2*time.Minute:
-		return "1 minuto"
+		return i18n.T("1 minute", "1 minuto")
 	case d < 2*time.Hour:
-		return fmt.Sprintf("%d minutos", int(d.Round(time.Minute)/time.Minute))
+		return fmt.Sprintf(i18n.T("%d minutes", "%d minutos"), int(d.Round(time.Minute)/time.Minute))
 	default:
-		return fmt.Sprintf("%.1f horas", d.Hours())
+		return fmt.Sprintf(i18n.T("%.1f hours", "%.1f horas"), d.Hours())
 	}
 }

@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/http"
 	"net/url"
 	"strings"
@@ -69,7 +70,7 @@ func (s *server) servicePage(w http.ResponseWriter, r *http.Request) {
 	svc, ok := s.lookup(r.Context(), r.PathValue("id"))
 	if !ok {
 		s.page(w, r, http.StatusNotFound, pageData{
-			Title: "No existe",
+			Title: i18n.T("Not found", "No existe"),
 		})
 		return
 	}
@@ -85,7 +86,7 @@ func (s *server) metricsPage(w http.ResponseWriter, r *http.Request) {
 	svc, ok := s.lookup(r.Context(), r.PathValue("id"))
 	if !ok || len(svc.Containers) == 0 {
 		s.page(w, r, http.StatusNotFound, pageData{
-			Title: "No existe",
+			Title: i18n.T("Not found", "No existe"),
 		})
 		return
 	}
@@ -101,7 +102,7 @@ func (s *server) composePage(w http.ResponseWriter, r *http.Request) {
 	svc, ok := s.lookup(r.Context(), r.PathValue("id"))
 	if !ok || svc.Source != catalog.SourceCompose || svc.Project == "" || svc.Host == "" {
 		s.page(w, r, http.StatusNotFound, pageData{
-			Title: "No existe",
+			Title: i18n.T("Not found", "No existe"),
 		})
 		return
 	}
@@ -130,21 +131,21 @@ func detail(svc catalog.Service, st status.Status) serviceDetail {
 		d.Source = "compose · " + svc.Project
 		d.StackURL = composePath(svc.ID)
 	case catalog.SourceContainer:
-		d.Source = "contenedor suelto"
+		d.Source = i18n.T("standalone container", "contenedor suelto")
 	case catalog.SourceSystemd:
 		d.Source = "systemd · " + svc.Unit
 		if svc.Unit != "" && svc.Host != "" {
 			d.LogsURL = "/logs/" + escapeID(svc.ID) // el journal de la unidad
 		} else {
-			d.NoLogs = "Sin unidad ni host: no hay journal que mostrar. Abajo, sus cambios de estado."
+			d.NoLogs = i18n.T("No unit or host: there is no journal to show. Its state changes are below.", "Sin unidad ni host: no hay journal que mostrar. Abajo, sus cambios de estado.")
 		}
 	case catalog.SourceGuest:
 		_, kind, vmid, _ := parseFound(svc.ID)
 		d.Source = foundKindLabel(kind) + " " + vmid
-		d.NoLogs = "Una LXC o VM de Proxmox no tiene logs acá: solo su estado. Abajo, sus cambios de estado."
+		d.NoLogs = i18n.T("A Proxmox LXC or VM has no logs here, only its state. Its state changes are below.", "Una LXC o VM de Proxmox no tiene logs acá: solo su estado. Abajo, sus cambios de estado.")
 	case catalog.SourceExternal:
 		d.Source = "externo"
-		d.NoLogs = "Un servicio externo no tiene logs: solo checks. Abajo, sus cambios de estado."
+		d.NoLogs = i18n.T("An external service has no logs, only checks. Its state changes are below.", "Un servicio externo no tiene logs: solo checks. Abajo, sus cambios de estado.")
 	}
 	for _, c := range svc.Containers {
 		d.Containers = append(d.Containers, containerRow{
@@ -156,7 +157,7 @@ func detail(svc catalog.Service, st status.Status) serviceDetail {
 		d.MetricsURL = metricsPath(svc.ID)
 	}
 	if svc.Source == catalog.SourceCompose && len(svc.Containers) == 0 {
-		d.NoLogs = "El stack está bajado: no hay contenedores ni logs. Abajo, sus cambios de estado."
+		d.NoLogs = i18n.T("The stack is down: there are no containers or logs. Its state changes are below.", "El stack está bajado: no hay contenedores ni logs. Abajo, sus cambios de estado.")
 	}
 	return d
 }

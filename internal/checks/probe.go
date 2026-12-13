@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"io"
 	"net"
 	"net/http"
@@ -59,7 +60,7 @@ func newHTTPProber(spec Spec) *httpProber {
 				return http.ErrUseLastResponse // el 3xx es la respuesta
 			}
 			if len(via) >= maxRedirects {
-				return fmt.Errorf("más de %d redirecciones", maxRedirects)
+				return fmt.Errorf(i18n.T("more than %d redirects", "más de %d redirecciones"), maxRedirects)
 			}
 			return nil
 		},
@@ -92,16 +93,16 @@ func (p *httpProber) probe(ctx context.Context) outcome {
 	if p.spec.Expect != 0 {
 		o.ok = resp.StatusCode == p.spec.Expect
 		if !o.ok {
-			o.detail = fmt.Sprintf("código %d (esperado %d)", resp.StatusCode, p.spec.Expect)
+			o.detail = fmt.Sprintf(i18n.T("code %d (expected %d)", "código %d (esperado %d)"), resp.StatusCode, p.spec.Expect)
 		}
 	} else {
 		o.ok = resp.StatusCode >= 200 && resp.StatusCode <= 299
 		if !o.ok {
-			o.detail = fmt.Sprintf("código %d (esperado 2xx)", resp.StatusCode)
+			o.detail = fmt.Sprintf(i18n.T("code %d (expected 2xx)", "código %d (esperado 2xx)"), resp.StatusCode)
 		}
 	}
 	if o.ok {
-		o.detail = fmt.Sprintf("código %d", resp.StatusCode)
+		o.detail = fmt.Sprintf(i18n.T("code %d", "código %d"), resp.StatusCode)
 	}
 	return o
 }
@@ -118,7 +119,7 @@ func probeTCP(ctx context.Context, spec Spec) outcome {
 		return outcome{latency: latency, detail: describeErr(err, spec)}
 	}
 	_ = conn.Close()
-	return outcome{ok: true, latency: latency, detail: "conectó"}
+	return outcome{ok: true, latency: latency, detail: i18n.T("connected", "conectó")}
 }
 
 // probeDNS pregunta el nombre al servidor del check (o al del hub) y pasa
@@ -140,12 +141,12 @@ func probeDNS(ctx context.Context, spec Spec) outcome {
 		return outcome{latency: latency, detail: describeDNSErr(err, spec)}
 	}
 	if len(addrs) == 0 {
-		return outcome{latency: latency, detail: "respondió sin direcciones"}
+		return outcome{latency: latency, detail: i18n.T("answered with no addresses", "respondió sin direcciones")}
 	}
 	shown := addrs[:min(len(addrs), 3)]
 	detail := "responde " + strings.Join(shown, ", ")
 	if len(addrs) > len(shown) {
-		detail += fmt.Sprintf(" y %d más", len(addrs)-len(shown))
+		detail += fmt.Sprintf(i18n.T(" and %d more", " y %d más"), len(addrs)-len(shown))
 	}
 	return outcome{ok: true, latency: latency, detail: detail}
 }
@@ -157,11 +158,11 @@ func describeDNSErr(err error, spec Spec) string {
 	var dnsErr *net.DNSError
 	switch {
 	case errors.As(err, &dnsErr) && dnsErr.IsNotFound:
-		return "el servidor dice que " + spec.Target + " no existe"
+		return i18n.T("the server says ", "el servidor dice que ") + spec.Target + i18n.T(" does not exist", " no existe")
 	case errors.As(err, &dnsErr) && dnsErr.IsTimeout, errors.Is(err, context.DeadlineExceeded):
-		return fmt.Sprintf("timeout (%s)", formatDuration(spec.timeout()))
+		return fmt.Sprintf(i18n.T("timeout (%s)", "timeout (%s)"), formatDuration(spec.timeout()))
 	case errors.Is(err, syscall.ECONNREFUSED):
-		return "conexión rechazada"
+		return i18n.T("connection refused", "conexión rechazada")
 	case errors.As(err, &dnsErr):
 		return "falla: " + dnsErr.Err
 	}
@@ -182,27 +183,27 @@ func describeErr(err error, spec Spec) string {
 	)
 	switch {
 	case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()):
-		return fmt.Sprintf("timeout (%s)", spec.timeout())
+		return fmt.Sprintf(i18n.T("timeout (%s)", "timeout (%s)"), spec.timeout())
 	case errors.As(err, &dnsErr) && dnsErr.IsNotFound:
-		return "no resuelve " + dnsErr.Name
+		return i18n.T("cannot resolve ", "no resuelve ") + dnsErr.Name
 	case errors.As(err, &dnsErr):
-		return "error de DNS: " + dnsErr.Err
+		return i18n.T("DNS error: ", "error de DNS: ") + dnsErr.Err
 	case errors.Is(err, syscall.ECONNREFUSED):
-		return "conexión rechazada"
+		return i18n.T("connection refused", "conexión rechazada")
 	case errors.Is(err, syscall.EHOSTUNREACH) || errors.Is(err, syscall.ENETUNREACH):
-		return "host inalcanzable"
+		return i18n.T("host unreachable", "host inalcanzable")
 	case errors.Is(err, syscall.ECONNRESET):
-		return "conexión cortada por el servidor"
+		return i18n.T("connection reset by the server", "conexión cortada por el servidor")
 	case errors.As(err, &certErr) && certErr.Reason == x509.Expired:
-		return "certificado vencido"
+		return i18n.T("certificate expired", "certificado vencido")
 	case errors.As(err, &authErr):
-		return "certificado de una CA desconocida"
+		return i18n.T("certificate from an unknown CA", "certificado de una CA desconocida")
 	case errors.As(err, &hostErr):
-		return "el certificado no es para " + hostErr.Host
+		return i18n.T("the certificate is not for ", "el certificado no es para ") + hostErr.Host
 	case errors.As(err, &verifErr):
-		return "certificado inválido: " + verifErr.Err.Error()
+		return i18n.T("invalid certificate: ", "certificado inválido: ") + verifErr.Err.Error()
 	case errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF):
-		return "el servidor cerró la conexión sin responder"
+		return i18n.T("the server closed the connection without answering", "el servidor cerró la conexión sin responder")
 	}
 	// url.Error repite el método y la URL ("Get \"http://…\": …"): ya se
 	// sabe cuál es, se deja solo la causa.
@@ -215,7 +216,7 @@ func describeErr(err error, spec Spec) string {
 
 // pushDetail es el detalle de un push que no llegó.
 func pushDetail(interval time.Duration) string {
-	return "no llegó en " + formatDuration(interval)
+	return i18n.T("did not arrive within ", "no llegó en ") + formatDuration(interval)
 }
 
 // maxPushMsg es el largo máximo, en caracteres, del mensaje de un push con
@@ -229,12 +230,12 @@ func pushDownDetail(msg string) string {
 		return unicode.IsSpace(r) || unicode.IsControl(r) || r == utf8.RuneError
 	}), " ")
 	if msg == "" {
-		return "avisó una falla"
+		return i18n.T("reported a failure", "avisó una falla")
 	}
 	if r := []rune(msg); len(r) > maxPushMsg {
 		msg = string(r[:maxPushMsg]) + "…"
 	}
-	return "avisó una falla: " + msg
+	return i18n.T("reported a failure: ", "avisó una falla: ") + msg
 }
 
 // formatDuration escribe "96h", "30m", "1h30m" sin los ceros que agrega

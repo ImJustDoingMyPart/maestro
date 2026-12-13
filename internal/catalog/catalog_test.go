@@ -517,7 +517,7 @@ func TestAvisosUnaVez(t *testing.T) {
 	if n := strings.Count(out, "maestro.alert"); n != 1 {
 		t.Errorf("maestro.alert (valor inválido) aparece %d veces en el log, quería 1:\n%s", n, out)
 	}
-	if !strings.Contains(out, "va en maestro.yaml") {
+	if !strings.Contains(out, "go in maestro.yaml") {
 		t.Errorf("maestro.check.push tiene que avisar que va en el archivo:\n%s", out)
 	}
 	if strings.Contains(out, "homepage.") {

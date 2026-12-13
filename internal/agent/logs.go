@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -34,7 +35,7 @@ const (
 
 // ErrContainerNotFound sale de ContainerSource.Logs si el contenedor no
 // existe. El handler lo convierte en un 404.
-var ErrContainerNotFound = errors.New("el contenedor no existe")
+var ErrContainerNotFound = i18n.NewError("the container does not exist", "el contenedor no existe")
 
 // parseLogOptions lee ?tail=&since=&follow= de un pedido. Un tail mayor que
 // MaxLogTail se recorta en vez de rechazarse.
@@ -43,21 +44,21 @@ func parseLogOptions(q url.Values) (LogOptions, error) {
 	if s := q.Get("tail"); s != "" {
 		n, err := strconv.Atoi(s)
 		if err != nil || n < 0 {
-			return opts, fmt.Errorf("tail inválido: %q", s)
+			return opts, fmt.Errorf("invalid tail: %q", s)
 		}
 		opts.Tail = min(n, MaxLogTail)
 	}
 	if s := q.Get("since"); s != "" {
 		t, err := time.Parse(time.RFC3339Nano, s)
 		if err != nil {
-			return opts, fmt.Errorf("since inválido (RFC 3339): %q", s)
+			return opts, fmt.Errorf("invalid since (RFC 3339): %q", s)
 		}
 		opts.Since = t
 	}
 	if s := q.Get("follow"); s != "" {
 		b, err := strconv.ParseBool(s)
 		if err != nil {
-			return opts, fmt.Errorf("follow inválido: %q", s)
+			return opts, fmt.Errorf("invalid follow: %q", s)
 		}
 		opts.Follow = b
 	}
@@ -96,12 +97,12 @@ func handleLogs(src ContainerSource, logErr func(msg string, args ...any)) http.
 		id := r.PathValue("id")
 		lines, err := src.Logs(ctx, id, opts)
 		if errors.Is(err, ErrContainerNotFound) {
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "contenedor inexistente"})
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": i18n.T("no such container", "contenedor inexistente")})
 			return
 		}
 		if err != nil {
-			logErr("abrir logs", "container", id, "err", err)
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "no se pudo leer Docker"})
+			logErr("opening logs", "container", id, "err", err)
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": i18n.T("could not read Docker", "no se pudo leer Docker")})
 			return
 		}
 
@@ -115,7 +116,7 @@ func handleLogs(src ContainerSource, logErr func(msg string, args ...any)) http.
 		for line, err := range lines {
 			if err != nil {
 				if ctx.Err() == nil {
-					logErr("leer logs", "container", id, "err", err)
+					logErr("reading logs", "container", id, "err", err)
 				}
 				return
 			}

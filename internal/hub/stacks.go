@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"iter"
 	"net/http"
 	"net/url"
@@ -70,7 +71,7 @@ func (s *server) stackMembers(r *http.Request, host, project string) []catalog.S
 func (s *server) stackPage(w http.ResponseWriter, r *http.Request) {
 	host, project := r.PathValue("host"), r.PathValue("project")
 	if !agent.ValidProject(project) {
-		http.Error(w, "proyecto inválido", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid project", "proyecto inválido"), http.StatusBadRequest)
 		return
 	}
 	members := s.stackMembers(r, host, project)
@@ -147,12 +148,12 @@ func (s *server) readStack(r *http.Request, host, project string, members []cata
 			}
 		}
 	case errors.Is(err, errNoAgent):
-		code, sp.Err = http.StatusNotFound, "No hay un agent configurado para el host "+host+"."
+		code, sp.Err = http.StatusNotFound, i18n.T("There is no agent configured for host ", "No hay un agent configurado para el host ")+host+"."
 	case errors.Is(err, agent.ErrStackNotFound):
-		code, sp.Err = http.StatusNotFound, "El agent no encuentra el stack "+project+": ni contenedores con ese proyecto ni una carpeta con un compose.yml."
+		code, sp.Err = http.StatusNotFound, i18n.T("The agent cannot find stack ", "El agent no encuentra el stack ")+project+i18n.T(": no containers in that project and no folder with a compose.yml.", ": ni contenedores con ese proyecto ni una carpeta con un compose.yml.")
 	default:
-		s.logger.Warn("leer stack", "host", host, "project", project, "err", err)
-		code, sp.Err = http.StatusBadGateway, "No se pudo leer el stack: "+err.Error()
+		s.logger.Warn("reading stack", "host", host, "project", project, "err", err)
+		code, sp.Err = http.StatusBadGateway, i18n.T("Could not read the stack: ", "No se pudo leer el stack: ")+err.Error()
 	}
 	return sp, code
 }
@@ -168,12 +169,12 @@ type fileRequest struct {
 func readFileRequest(w http.ResponseWriter, r *http.Request) (host, project, name string, req fileRequest, ok bool) {
 	host, project, name = r.PathValue("host"), r.PathValue("project"), r.PathValue("name")
 	if !agent.ValidProject(project) || (name != agent.FileCompose && name != agent.FileEnv) {
-		jsonError(w, http.StatusNotFound, "archivo inexistente", "")
+		jsonError(w, http.StatusNotFound, i18n.T("no such file", "archivo inexistente"), "")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		jsonError(w, http.StatusBadRequest, "cuerpo inválido", "")
+		jsonError(w, http.StatusBadRequest, i18n.T("invalid body", "cuerpo inválido"), "")
 		return
 	}
 	return host, project, name, req, true
@@ -202,7 +203,7 @@ func (s *server) saveStackFile(w http.ResponseWriter, r *http.Request) {
 		s.stackError(w, err, host, project)
 		return
 	}
-	s.logger.Info("archivo de stack guardado", "host", host, "project", project, "file", name, "commit", res.Commit)
+	s.logger.Info("stack file saved", "host", host, "project", project, "file", name, "commit", res.Commit)
 	writeJSON(w, http.StatusOK, res)
 }
 
@@ -212,16 +213,16 @@ func (s *server) stackError(w http.ResponseWriter, err error, host, project stri
 	var inv *agent.InvalidError
 	switch {
 	case errors.As(err, &inv):
-		jsonError(w, http.StatusUnprocessableEntity, "docker compose config rechazó el archivo: no se guardó.", inv.Output)
+		jsonError(w, http.StatusUnprocessableEntity, i18n.T("docker compose config rejected the file: it was not saved.", "docker compose config rechazó el archivo: no se guardó."), inv.Output)
 	case errors.Is(err, agent.ErrConflict):
-		jsonError(w, http.StatusConflict, "El archivo cambió en el servidor desde que abriste la página. Recargala para ver la versión nueva (lo que editaste se pierde: copialo antes).", "")
+		jsonError(w, http.StatusConflict, i18n.T("The file changed on the server since you opened the page. Reload to see the new version (your edits will be lost, so copy them first).", "El archivo cambió en el servidor desde que abriste la página. Recargala para ver la versión nueva (lo que editaste se pierde: copialo antes)."), "")
 	case errors.Is(err, agent.ErrBusy):
-		jsonError(w, http.StatusConflict, "Hay otra operación corriendo en este stack. Esperá a que termine.", "")
+		jsonError(w, http.StatusConflict, i18n.T("Another operation is running on this stack. Wait for it to finish.", "Hay otra operación corriendo en este stack. Esperá a que termine."), "")
 	case errors.Is(err, errNoAgent), errors.Is(err, agent.ErrStackNotFound), errors.Is(err, agent.ErrBadFile):
 		jsonError(w, http.StatusNotFound, err.Error(), "")
 	default:
 		s.logger.Warn("stack", "host", host, "project", project, "err", err)
-		jsonError(w, http.StatusBadGateway, "Error hablando con el agent: "+err.Error(), "")
+		jsonError(w, http.StatusBadGateway, i18n.T("Error talking to the agent: ", "Error hablando con el agent: ")+err.Error(), "")
 	}
 }
 
@@ -231,7 +232,7 @@ func (s *server) stackError(w http.ResponseWriter, err error, host, project stri
 func (s *server) startAction(w http.ResponseWriter, r *http.Request) {
 	host, project, action := r.PathValue("host"), r.PathValue("project"), r.PathValue("action")
 	if !agent.ValidProject(project) || !agent.ValidAction(action) {
-		jsonError(w, http.StatusNotFound, "acción inexistente", "")
+		jsonError(w, http.StatusNotFound, i18n.T("no such action", "acción inexistente"), "")
 		return
 	}
 	// Ni el pedido ni su contexto viven lo que dura la acción.
@@ -244,19 +245,19 @@ func (s *server) startAction(w http.ResponseWriter, r *http.Request) {
 	}
 	run := newRun(host, project, action, time.Now())
 	s.runs.add(run)
-	s.logger.Info("acción de stack", "host", host, "project", project, "action", action, "run", run.ID)
+	s.logger.Info("stack action", "host", host, "project", project, "action", action, "run", run.ID)
 
 	go func() {
 		defer cancel()
 		defer func() {
 			if p := recover(); p != nil {
-				s.logger.Error("pánico leyendo una acción", "panic", p)
-				run.finish(-1, "error interno del hub", time.Now())
+				s.logger.Error("panic while reading an action", "panic", p)
+				run.finish(-1, i18n.T("hub internal error", "error interno del hub"), time.Now())
 			}
 		}()
 		for ev, err := range events {
 			if err != nil {
-				run.finish(-1, "se cortó la conexión con el agent; el comando puede haber seguido (ver el log del agent)", time.Now())
+				run.finish(-1, i18n.T("the connection to the agent dropped; the command may still be running (see the agent log)", "se cortó la conexión con el agent; el comando puede haber seguido (ver el log del agent)"), time.Now())
 				return
 			}
 			if ev.Exit != nil {
@@ -276,7 +277,7 @@ func (s *server) startAction(w http.ResponseWriter, r *http.Request) {
 func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 	run, ok := s.runs.get(r.PathValue("id"))
 	if !ok {
-		http.Error(w, "esa acción no existe o ya se borró", http.StatusNotFound)
+		http.Error(w, i18n.T("that action does not exist or was already removed", "esa acción no existe o ya se borró"), http.StatusNotFound)
 		return
 	}
 	next := 0

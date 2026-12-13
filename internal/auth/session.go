@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -25,7 +26,7 @@ const SessionTTL = 30 * 24 * time.Hour
 
 // ErrBadCredentials sale de Login si el usuario no existe o la contraseña no
 // coincide. No distingue los dos casos a propósito.
-var ErrBadCredentials = errors.New("usuario o contraseña incorrectos")
+var ErrBadCredentials = i18n.NewError("wrong username or password", "usuario o contraseña incorrectos")
 
 // dummyHash se verifica cuando el usuario no existe, para que esa respuesta
 // tarde lo mismo que la de una contraseña incorrecta y el tiempo no diga qué
@@ -81,7 +82,7 @@ func (s *Sessions) Login(ctx context.Context, w http.ResponseWriter, username, p
 	}
 	// Barrer las vencidas al entrar alcanza: los logins son pocos.
 	if _, err := s.store.DeleteExpiredSessions(ctx, now); err != nil {
-		s.logger.Warn("borrar sesiones vencidas", "err", err)
+		s.logger.Warn("deleting expired sessions", "err", err)
 	}
 
 	http.SetCookie(w, s.cookie(token, int(SessionTTL.Seconds())))
@@ -93,9 +94,11 @@ const MinPasswordLen = 12
 
 // Errores de Setup.
 var (
-	ErrSetupDone    = errors.New("ya hay un usuario: entrá con él")
-	ErrWeakPassword = fmt.Errorf("la contraseña tiene que tener al menos %d caracteres", MinPasswordLen)
-	ErrBadUsername  = errors.New("el usuario no puede estar vacío, tener espacios ni pasar de 64 caracteres")
+	ErrSetupDone    = i18n.NewError("there is already a user: sign in with it", "ya hay un usuario: entrá con él")
+	ErrWeakPassword = i18n.NewError(
+		fmt.Sprintf("the password needs at least %d characters", MinPasswordLen),
+		fmt.Sprintf("la contraseña tiene que tener al menos %d caracteres", MinPasswordLen))
+	ErrBadUsername = i18n.NewError("the username cannot be empty, contain spaces or exceed 64 characters", "el usuario no puede estar vacío, tener espacios ni pasar de 64 caracteres")
 )
 
 // Setup crea el primer usuario y entra con él. Solo funciona mientras no
@@ -159,8 +162,8 @@ func (s *Sessions) RequireLogin(next http.Handler) http.Handler {
 		u, err := s.userFromRequest(r)
 		if err != nil {
 			if !errors.Is(err, store.ErrNotFound) {
-				s.logger.Error("leer sesión", "err", err)
-				http.Error(w, "error interno", http.StatusInternalServerError)
+				s.logger.Error("reading session", "err", err)
+				http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 				return
 			}
 			http.Redirect(w, r, "/login", http.StatusSeeOther)

@@ -140,7 +140,7 @@ func New(dir string, logger *slog.Logger) *Resolver {
 // resuelve los "mdi-", "si-" y las URLs.
 func (r *Resolver) Run(ctx context.Context) {
 	if err := os.MkdirAll(r.dir, 0o755); err != nil {
-		r.logger.Warn("íconos: no se pudo crear la carpeta", "dir", r.dir, "err", err)
+		r.logger.Warn("icons: could not create the folder", "dir", r.dir, "err", err)
 		return
 	}
 	var wg sync.WaitGroup
@@ -157,14 +157,14 @@ func (r *Resolver) Run(ctx context.Context) {
 func (r *Resolver) runCollection(ctx context.Context, c *collection) {
 	if raw, mod, err := r.readIndex(c); err == nil {
 		if err := r.setIndex(c, raw, mod); err != nil {
-			r.logger.Warn("íconos: índice en disco ilegible", "set", c.set, "err", err)
+			r.logger.Warn("icons: unreadable index on disk", "set", c.set, "err", err)
 		}
 	}
 	for {
 		wait := time.Until(r.loadedAt(c).Add(indexMaxAge))
 		if wait <= 0 {
 			if err := r.fetchIndex(ctx, c); err != nil {
-				r.logger.Warn("íconos: no se pudo bajar el índice", "set", c.set, "err", err)
+				r.logger.Warn("icons: could not download the index", "set", c.set, "err", err)
 				wait = retryAfter
 			} else {
 				wait = indexMaxAge
@@ -226,7 +226,7 @@ func (r *Resolver) setIndex(c *collection, raw []byte, at time.Time) error {
 		return err
 	}
 	if len(entries) == 0 {
-		return errors.New("índice vacío")
+		return errors.New("empty index")
 	}
 	byName := make(map[string]entry, len(entries))
 	byKey := make(map[string]entry, len(entries))
@@ -696,7 +696,7 @@ func (r *Resolver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		}
 	}
 	if err != nil {
-		r.logger.Debug("íconos: no disponible", "file", set+"/"+file, "err", err)
+		r.logger.Debug("icons: not available", "file", set+"/"+file, "err", err)
 		http.NotFound(w, req)
 		return
 	}
@@ -753,13 +753,13 @@ func (r *Resolver) known(set, name string) bool {
 // local. Si fallan todos, no se vuelve a intentar antes de retryAfter.
 func (r *Resolver) download(ctx context.Context, urls []string, local string) error {
 	if len(urls) == 0 {
-		return errors.New("sin origen")
+		return errors.New("no source")
 	}
 	id := urls[0]
 	r.mu.Lock()
 	if t, ok := r.failed[id]; ok && time.Since(t) < retryAfter {
 		r.mu.Unlock()
-		return errors.New("falló hace poco")
+		return errors.New("failed recently")
 	}
 	r.mu.Unlock()
 	var (
@@ -803,7 +803,7 @@ func (r *Resolver) get(ctx context.Context, url string, limit int64) ([]byte, er
 		return nil, err
 	}
 	if int64(len(raw)) > limit {
-		return nil, fmt.Errorf("%s: más de %d bytes", url, limit)
+		return nil, fmt.Errorf("%s: more than %d bytes", url, limit)
 	}
 	return raw, nil
 }

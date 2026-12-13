@@ -9,6 +9,7 @@
 package redact
 
 import (
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"math"
 	"regexp"
 	"slices"
@@ -17,7 +18,7 @@ import (
 )
 
 // Mark reemplaza a cada valor censurado.
-const Mark = "[censurado]"
+func Mark() string { return i18n.T("[redacted]", "[censurado]") }
 
 // minKnownLen es el largo mínimo de un valor del .env para buscarlo en el
 // resto del texto. Uno más corto taparía pedazos de cualquier línea.
@@ -186,7 +187,7 @@ func (r *Redactor) Env(content string) string {
 			}
 			if !harmless(raw) {
 				r.learn(name, raw)
-				lines[i] = prefix + name + eq + Mark
+				lines[i] = prefix + name + eq + Mark()
 			}
 			continue
 		}
@@ -212,7 +213,7 @@ func (r *Redactor) Env(content string) string {
 		for _, part := range strings.Split(body, "\n") {
 			r.learn(name, strings.TrimSpace(part))
 		}
-		lines[i] = prefix + name + eq + string(q) + Mark + string(q)
+		lines[i] = prefix + name + eq + string(q) + Mark() + string(q)
 		lines = slices.Delete(lines, i+1, j+1)
 	}
 	return strings.Join(lines, "\n")
@@ -250,7 +251,7 @@ func (r *Redactor) Compose(content string) string {
 		if blockIndent >= 0 {
 			if strings.TrimSpace(line) == "" || indent(line) > blockIndent {
 				if strings.TrimSpace(line) != "" {
-					lines[i] = line[:indent(line)] + Mark
+					lines[i] = line[:indent(line)] + Mark()
 				}
 				continue
 			}
@@ -262,7 +263,7 @@ func (r *Redactor) Compose(content string) string {
 				value = strings.TrimSuffix(value, q)
 			}
 			if !reference(value) && !harmless(value) {
-				lines[i] = m[1] + q + m[3] + "=" + Mark + q
+				lines[i] = m[1] + q + m[3] + "=" + Mark() + q
 				continue
 			}
 		} else if m := composeMap.FindStringSubmatch(line); m != nil && m[6] != "" && (SecretName(m[3]) || RandomValue(unquote(strings.TrimSpace(stripComment(m[7]))))) {
@@ -284,14 +285,14 @@ func (r *Redactor) Compose(content string) string {
 				if c := quote(value); c != 0 {
 					q = string(c)
 				}
-				lines[i] = m[1] + m[2] + m[3] + m[4] + m[5] + " " + q + "${" + sub[1] + sub[2] + Mark + "}" + q
+				lines[i] = m[1] + m[2] + m[3] + m[4] + m[5] + " " + q + "${" + sub[1] + sub[2] + Mark() + "}" + q
 				continue
 			case !reference(unquote(value)) && !harmless(unquote(value)):
 				q := ""
 				if c := quote(value); c != 0 {
 					q = string(c)
 				}
-				lines[i] = m[1] + m[2] + m[3] + m[4] + m[5] + " " + q + Mark + q
+				lines[i] = m[1] + m[2] + m[3] + m[4] + m[5] + " " + q + Mark() + q
 				continue
 			}
 		}
@@ -354,12 +355,12 @@ var (
 // valores por defecto secretos de ${VAR:-…} y tokens de Authorization.
 func (r *Redactor) Text(s string) string {
 	for _, v := range r.known {
-		s = strings.ReplaceAll(s, v, Mark)
+		s = strings.ReplaceAll(s, v, Mark())
 	}
 	s = defaultRe.ReplaceAllStringFunc(s, func(m string) string {
 		sub := defaultRe.FindStringSubmatch(m)
 		if (SecretName(sub[1]) || r.names[sub[1]]) && !harmless(sub[3]) && !reference(sub[3]) {
-			return "${" + sub[1] + sub[2] + Mark + "}"
+			return "${" + sub[1] + sub[2] + Mark() + "}"
 		}
 		return m
 	})
@@ -369,25 +370,25 @@ func (r *Redactor) Text(s string) string {
 			if sub[2] == "" || reference(sub[2]) {
 				return m
 			}
-			return sub[1] + Mark + "@"
+			return sub[1] + Mark() + "@"
 		}
 		if reference(sub[3][1:]) {
 			return m
 		}
-		return sub[1] + sub[2] + ":" + Mark + "@"
+		return sub[1] + sub[2] + ":" + Mark() + "@"
 	})
 	s = queryRe.ReplaceAllStringFunc(s, func(m string) string {
 		sub := queryRe.FindStringSubmatch(m)
 		if SecretName(sub[2]) && !harmless(sub[3]) && !reference(sub[3]) {
-			return sub[1] + sub[2] + "=" + Mark
+			return sub[1] + sub[2] + "=" + Mark()
 		}
 		return m
 	})
-	s = bearerRe.ReplaceAllString(s, "${1}${2}"+Mark)
+	s = bearerRe.ReplaceAllString(s, "${1}${2}"+Mark())
 	s = assignRe.ReplaceAllStringFunc(s, func(m string) string {
 		sub := assignRe.FindStringSubmatch(m)
 		if SecretName(sub[1]) && !harmless(sub[3]) {
-			return sub[1] + sub[2] + Mark
+			return sub[1] + sub[2] + Mark()
 		}
 		return m
 	})

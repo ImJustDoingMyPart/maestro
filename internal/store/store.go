@@ -21,7 +21,7 @@ import (
 var migrations embed.FS
 
 // ErrNotFound sale de las consultas que no encuentran la fila pedida.
-var ErrNotFound = errors.New("no encontrado")
+var ErrNotFound = errors.New("not found")
 
 // Store es la base SQLite del hub. Es seguro usarlo desde varias goroutines:
 // database/sql maneja un pool de conexiones.
@@ -74,7 +74,7 @@ func restrictPerms(path string) error {
 		}
 		if info.Mode().Perm()&0o077 != 0 {
 			if err := os.Chmod(p, info.Mode().Perm()&0o700); err != nil {
-				return fmt.Errorf("cerrar permisos de %s: %w", p, err)
+				return fmt.Errorf("restricting permissions of %s: %w", p, err)
 			}
 		}
 	}
@@ -104,7 +104,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		// con la posición: un hueco o un repetido es un error de programación.
 		num, err := strconv.Atoi(strings.SplitN(path.Base(f), "_", 2)[0])
 		if err != nil || num != i+1 {
-			return fmt.Errorf("%s: las migraciones tienen que numerarse 001, 002, … sin huecos", f)
+			return fmt.Errorf("%s: migrations have to be numbered 001, 002, … with no gaps", f)
 		}
 		if num <= current {
 			continue
@@ -168,7 +168,7 @@ func (s *Store) SetPassword(ctx context.Context, username, hash string, now time
 }
 
 // ErrUsersExist sale de CreateFirstUser si ya hay algún usuario.
-var ErrUsersExist = errors.New("ya hay un usuario")
+var ErrUsersExist = errors.New("there is already a user")
 
 // CreateFirstUser crea el usuario solo si todavía no hay ninguno. Es una
 // sola sentencia: SQLite serializa las escrituras, así que de dos pedidos a

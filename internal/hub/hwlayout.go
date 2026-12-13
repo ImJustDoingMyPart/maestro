@@ -3,6 +3,7 @@ package hub
 import (
 	"cmp"
 	"context"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"net/http"
 	"regexp"
 	"slices"
@@ -67,7 +68,7 @@ func applyHWLayout(h *hostHardware, layout map[string]store.HWItem) {
 func (s *server) hwHost(w http.ResponseWriter, r *http.Request) (hwLayoutStore, string, bool) {
 	st, ok := s.prefs.(hwLayoutStore)
 	if !ok {
-		http.Error(w, "sin base", http.StatusNotImplemented)
+		http.Error(w, i18n.T("no database", "sin base"), http.StatusNotImplemented)
 		return nil, "", false
 	}
 	if !parseSmallForm(w, r) {
@@ -75,7 +76,7 @@ func (s *server) hwHost(w http.ResponseWriter, r *http.Request) (hwLayoutStore, 
 	}
 	host := r.PostFormValue("host")
 	if !slices.ContainsFunc(s.poller.Snapshot().Hosts, func(h HostStatus) bool { return h.Name == host }) {
-		http.Error(w, "host desconocido", http.StatusBadRequest)
+		http.Error(w, i18n.T("unknown host", "host desconocido"), http.StatusBadRequest)
 		return nil, "", false
 	}
 	return st, host, true
@@ -90,18 +91,18 @@ func (s *server) hwOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	items := r.PostForm["item"]
 	if len(items) == 0 || len(items) > 50 {
-		http.Error(w, "item inválido", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid item", "item inválido"), http.StatusBadRequest)
 		return
 	}
 	for _, it := range items {
 		if !hwItem.MatchString(it) {
-			http.Error(w, "item inválido", http.StatusBadRequest)
+			http.Error(w, i18n.T("invalid item", "item inválido"), http.StatusBadRequest)
 			return
 		}
 	}
 	if err := st.SetHWOrder(r.Context(), host, items); err != nil {
-		s.logger.Error("guardar el orden de Hardware", "host", host, "err", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		s.logger.Error("saving the Hardware order", "host", host, "err", err)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -116,12 +117,12 @@ func (s *server) hwHidden(w http.ResponseWriter, r *http.Request) {
 	item := r.PostFormValue("item")
 	hidden := r.PostFormValue("hidden")
 	if !hwItem.MatchString(item) || (hidden != "1" && hidden != "0") {
-		http.Error(w, "item inválido", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid item", "item inválido"), http.StatusBadRequest)
 		return
 	}
 	if err := st.SetHWHidden(r.Context(), host, item, hidden == "1"); err != nil {
-		s.logger.Error("ocultar en Hardware", "host", host, "item", item, "err", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		s.logger.Error("hiding in Hardware", "host", host, "item", item, "err", err)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -133,7 +134,7 @@ func (s *server) hwHidden(w http.ResponseWriter, r *http.Request) {
 func (s *server) hwHosts(w http.ResponseWriter, r *http.Request) {
 	st, ok := s.prefs.(hwLayoutStore)
 	if !ok {
-		http.Error(w, "sin base", http.StatusNotImplemented)
+		http.Error(w, i18n.T("no database", "sin base"), http.StatusNotImplemented)
 		return
 	}
 	if !parseSmallForm(w, r) {
@@ -142,18 +143,18 @@ func (s *server) hwHosts(w http.ResponseWriter, r *http.Request) {
 	hosts := r.PostForm["host"]
 	known := s.poller.Snapshot().Hosts
 	if len(hosts) == 0 || len(hosts) > len(known) {
-		http.Error(w, "host inválido", http.StatusBadRequest)
+		http.Error(w, i18n.T("invalid host", "host inválido"), http.StatusBadRequest)
 		return
 	}
 	for i, h := range hosts {
 		if !slices.ContainsFunc(known, func(k HostStatus) bool { return k.Name == h }) || slices.Contains(hosts[:i], h) {
-			http.Error(w, "host inválido", http.StatusBadRequest)
+			http.Error(w, i18n.T("invalid host", "host inválido"), http.StatusBadRequest)
 			return
 		}
 	}
 	if err := st.SetHWHosts(r.Context(), hosts); err != nil {
-		s.logger.Error("guardar el orden de los hosts", "err", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		s.logger.Error("saving the host order", "err", err)
+		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
