@@ -287,10 +287,10 @@ func (c *Config) validate() error {
 	if t := c.Telegram; t != nil {
 		// Los valores no van en el mensaje: son secretos.
 		if !botToken.MatchString(t.Token) {
-			add(i18n.T("telegram.token: does not look like a BotFather token (<number>:<secret>)", "telegram.token: no tiene la forma de un token de BotFather (<número>:<secreto>)"))
+			add("%s", i18n.T("telegram.token: does not look like a BotFather token (<number>:<secret>)", "telegram.token: no tiene la forma de un token de BotFather (<número>:<secreto>)"))
 		}
 		if len(t.Chats()) == 0 {
-			add(i18n.T("telegram.chat: missing (one or more chat_id separated by spaces or commas)", "telegram.chat: falta (uno o más chat_id separados por espacios o comas)"))
+			add("%s", i18n.T("telegram.chat: missing (one or more chat_id separated by spaces or commas)", "telegram.chat: falta (uno o más chat_id separados por espacios o comas)"))
 		}
 		if t.API != "" {
 			if err := checkURL(t.API); err != nil {
@@ -327,7 +327,7 @@ func (c *Config) validate() error {
 		case seenGroups[g]:
 			add(i18n.T("groups: %q is repeated", "groups: %q está repetido"), g)
 		case IsOtherGroup(g):
-			add(i18n.T("groups: \"Other\" is the group for cards without a group and always goes last", "groups: \"Otros\" es el grupo de las tarjetas sin grupo y va siempre al final"))
+			add("%s", i18n.T("groups: \"Other\" is the group for cards without a group and always goes last", "groups: \"Otros\" es el grupo de las tarjetas sin grupo y va siempre al final"))
 		}
 		seenGroups[g] = true
 	}
