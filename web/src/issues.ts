@@ -6,6 +6,8 @@
 //
 // Es lógica pura, sin CodeMirror: la prueban los tests de Node.
 
+import { tr } from "./app/lib/i18n.ts";
+
 export type Severity = "error" | "warning";
 
 // Line es un renglón del archivo con su posición en el texto.
@@ -105,7 +107,7 @@ function local(lines: Line[], file: string): Issue[] {
     if (m) {
       out.push({
         severity: "error", local: true, line: i + 1, from: l.from, to: l.from + m[0].length,
-        message: "Hay una tabulación en la sangría: en YAML la sangría va solo con espacios.",
+        message: tr("There is a tab in the indentation: YAML indentation uses spaces only.", "Hay una tabulación en la sangría: en YAML la sangría va solo con espacios."),
       });
     }
   });
@@ -117,49 +119,49 @@ function local(lines: Line[], file: string): Issue[] {
 export function explain(raw: string, lines: Line[] = []): string | null {
   let m: RegExpExecArray | null;
   if ((m = /mapping key "([^"]+)" already defined at line (\d+)/.exec(raw))) {
-    return `«${m[1]}» está repetida (también en la línea ${m[2]}).`;
+    return tr(`«${m[1]}» is repeated (also on line ${m[2]}).`, `«${m[1]}» está repetida (también en la línea ${m[2]}).`);
   }
   if ((m = /additional propert(?:y|ies) '([^']+)' not allowed/.exec(raw)) || (m = /\.([^.\s]+) false schema/.exec(raw))) {
-    return `«${m[1]}» no es una opción de compose en ese lugar. ¿Está bien escrita y con la sangría correcta?`;
+    return tr(`«${m[1]}» is not a compose option here. Is it spelled right and indented correctly?`, `«${m[1]}» no es una opción de compose en ese lugar. ¿Está bien escrita y con la sangría correcta?`);
   }
   if ((m = /The "([^"]+)" variable is not set/.exec(raw))) {
-    return `«${m[1]}» no está en el .env ni en el entorno, así que queda vacía. Si el $ es parte del valor (una contraseña, por ejemplo), escribilo $$.`;
+    return tr(`«${m[1]}» is neither in .env nor in the environment, so it ends up empty. If the $ is part of the value (a password, say), write it as $$.`, `«${m[1]}» no está en el .env ni en el entorno, así que queda vacía. Si el $ es parte del valor (una contraseña, por ejemplo), escribilo $$.`);
   }
   if (/attribute `version` is obsolete/.test(raw)) {
-    return "«version» ya no se usa y compose la ignora: se puede borrar.";
+    return tr("«version» is no longer used and compose ignores it: you can delete it.", "«version» ya no se usa y compose la ignora: se puede borrar.");
   }
   if (/invalid interpolation format/.test(raw)) {
-    return "Hay un $ que compose no entiende (¿un ${ sin cerrar?). Si el $ es parte del valor, escribilo $$.";
+    return tr("There is a $ that compose does not understand (an unclosed ${?). If the $ is part of the value, write it as $$.", "Hay un $ que compose no entiende (¿un ${ sin cerrar?). Si el $ es parte del valor, escribilo $$.");
   }
   if ((m = /service "([^"]+)" has neither an image nor a build/.exec(raw))) {
-    return `El servicio «${m[1]}» no tiene image ni build: compose no sabe qué levantar.`;
+    return tr(`Service «${m[1]}» has neither image nor build: compose does not know what to run.`, `El servicio «${m[1]}» no tiene image ni build: compose no sabe qué levantar.`);
   }
   if ((m = /refers to undefined (network|volume|secret|config) (\S+?):?(?:\s|$)/.exec(raw))) {
-    const kind = ({ network: "La red", volume: "El volumen", secret: "El secreto", config: "La config" } as Record<string, string>)[m[1]];
-    return `${kind} «${m[2]}» no está declarado en la sección ${m[1]}s del final.`;
+    const kind = ({ network: tr("Network", "La red"), volume: tr("Volume", "El volumen"), secret: tr("Secret", "El secreto"), config: tr("Config", "La config") } as Record<string, string>)[m[1]];
+    return tr(`${kind} «${m[2]}» is not declared in the ${m[1]}s section at the bottom.`, `${kind} «${m[2]}» no está declarado en la sección ${m[1]}s del final.`);
   }
   if (/found character that cannot start any token/.test(raw)) {
     const n = lineNumber(raw);
-    if (n && /\t/.test(lines[n - 1]?.text || "")) return "Hay una tabulación: en YAML la sangría va solo con espacios.";
-    return "Hay un carácter que no puede ir ahí (¿una tabulación, o un @ o ` al principio de un valor? Ponelo entre comillas).";
+    if (n && /\t/.test(lines[n - 1]?.text || "")) return tr("There is a tab: YAML indentation uses spaces only.", "Hay una tabulación: en YAML la sangría va solo con espacios.");
+    return tr("There is a character that cannot go there (a tab, or an @ or ` at the start of a value? Put it in quotes).", "Hay un carácter que no puede ir ahí (¿una tabulación, o un @ o ` al principio de un valor? Ponelo entre comillas).");
   }
   if (/did not find expected key/.test(raw)) {
-    return "La sangría no coincide con la de las líneas de arriba.";
+    return tr("The indentation does not match the lines above.", "La sangría no coincide con la de las líneas de arriba.");
   }
   if (/did not find expected '-' indicator/.test(raw)) {
-    return "La sangría de la lista no coincide: cada elemento empieza con «- » a la misma altura.";
+    return tr("The list indentation does not match: every item starts with «- » at the same column.", "La sangría de la lista no coincide: cada elemento empieza con «- » a la misma altura.");
   }
   if (/mapping values are not allowed/.test(raw)) {
-    return "Hay un «: » dentro de un valor: poné el valor entre comillas.";
+    return tr("There is a «: » inside a value: put the value in quotes.", "Hay un «: » dentro de un valor: poné el valor entre comillas.");
   }
   if (/could not find expected ':'/.test(raw)) {
-    return "Falta el «:» después de la clave.";
+    return tr("The «:» after the key is missing.", "Falta el «:» después de la clave.");
   }
   if (/key cannot contain a space/.test(raw)) {
-    return "El nombre de la variable no puede tener espacios.";
+    return tr("The variable name cannot contain spaces.", "El nombre de la variable no puede tener espacios.");
   }
   if (/unexpected character .* in variable name/.test(raw)) {
-    return "El nombre de la variable tiene un carácter que no va: solo letras, números y _.";
+    return tr("The variable name has a character that is not allowed: only letters, numbers and _.", "El nombre de la variable tiene un carácter que no va: solo letras, números y _.");
   }
   return null;
 }

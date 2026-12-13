@@ -269,7 +269,7 @@ func slugify(name string) string {
 // freeID da un ID libre a partir de base: ni un servicio que ya existe ni
 // una clave del archivo (aunque esté ignorada).
 func (s *server) freeID(ctx context.Context, base string) (string, error) {
-	base = cmpOr(base, "externo")
+	base = cmpOr(base, i18n.T("external", "externo"))
 	if len(base) > 60 {
 		base = strings.Trim(base[:60], "-")
 	}

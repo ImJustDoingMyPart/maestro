@@ -14,9 +14,10 @@
   - El menú de cada servicio es la última columna. Tocar una fila abre el
     detalle en una hoja.
   - En el teléfono, una lista: los que andan mal arriba y el resto por
-    grupo. Ahí no se arrastra; se mueve con "Mover a grupo".
+    grupo. Ahí no se arrastra; se mueve con tr("Move to group", "Mover a grupo").
 -->
 <script lang="ts">
+  import { tr } from "$lib/i18n.ts";
   import { onMount, tick } from "svelte";
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
@@ -200,7 +201,7 @@
       case "up": {
         const err = await post(a.href, {});
         if (err) return avisar(err);
-        avisar("Levantando " + a.name + ". La salida está en su pestaña Compose.", false);
+        avisar(tr("Starting " + a.name + ". The output is in its Compose tab.", "Levantando " + a.name + ". La salida está en su pestaña Compose."), false);
         // Los contenedores aparecen en la próxima vuelta del poller.
         setTimeout(refrescar, 3000);
         setTimeout(refrescar, 10000);
@@ -272,8 +273,8 @@
   }
 
   const columnas = [
-    ["nombre", "Servicio"],
-    ["estado", "Estado"],
+    ["nombre", tr("Service", "Servicio")],
+    ["estado", tr("Status", "Estado")],
     ["cpu", "CPU"],
     ["ram", "RAM"],
   ] as const;
@@ -283,7 +284,7 @@
   {#if live}
     <div class="flex items-center gap-2">
       <Switch id="editar" checked={editando} onCheckedChange={editar} />
-      <Label for="editar" class="text-rotulo uppercase tracking-rotulo">Editar</Label>
+      <Label for="editar" class="text-rotulo uppercase tracking-rotulo">{tr("Edit", "Editar")}</Label>
     </div>
   {/if}
 {/snippet}
@@ -293,7 +294,7 @@
     {#if editando}
       {texto}
     {:else}
-      <button class="hover:text-foreground inline-flex items-center gap-1 uppercase [&_svg]:size-3" onclick={() => ordenar(col)} aria-label={"Ordenar por " + texto}>
+      <button class="hover:text-foreground inline-flex items-center gap-1 uppercase [&_svg]:size-3" onclick={() => ordenar(col)} aria-label={tr("Sort by ", "Ordenar por ") + texto}>
         {texto}
         {#if orden.col === col}{#if orden.asc}<ArrowUp />{:else}<ArrowDown />{/if}{:else}<ArrowUpDown class="opacity-40" />{/if}
       </button>
@@ -312,9 +313,9 @@
 
 {#snippet botonesGrupo(g: ApiGroup)}
   {#if editando && live && !demo}
-    {@const motivo = g.otros ? "Otros es el grupo de lo que no tiene grupo" : g.locked ? "El grupo viene de maestro.yaml" : ""}
-    <Button variant="ghost" size="icon-xs" disabled={!!motivo} title={motivo || "Cambiar nombre"} aria-label={"Cambiar nombre del grupo " + g.name} onclick={() => abrir({ kind: "grupo-nombre", name: g.name })}><Pencil /></Button>
-    <Button variant="ghost" size="icon-xs" disabled={!!motivo} title={motivo || "Borrar"} aria-label={"Borrar el grupo " + g.name} onclick={() => abrir({ kind: "grupo-borrar", name: g.name })}><Trash /></Button>
+    {@const motivo = g.otros ? tr("Other is the group for whatever has no group", "Otros es el grupo de lo que no tiene grupo") : g.locked ? tr("The group is set in maestro.yaml", "El grupo viene de maestro.yaml") : ""}
+    <Button variant="ghost" size="icon-xs" disabled={!!motivo} title={motivo || tr("Rename", "Cambiar nombre")} aria-label={tr("Rename group ", "Cambiar nombre del grupo ") + g.name} onclick={() => abrir({ kind: "grupo-nombre", name: g.name })}><Pencil /></Button>
+    <Button variant="ghost" size="icon-xs" disabled={!!motivo} title={motivo || tr("Delete", "Borrar")} aria-label={tr("Delete group ", "Borrar el grupo ") + g.name} onclick={() => abrir({ kind: "grupo-borrar", name: g.name })}><Trash /></Button>
   {/if}
 {/snippet}
 
@@ -322,8 +323,8 @@
   <Empty.Root>
     <Empty.Header>
       <Empty.Media variant="icon"><SearchX /></Empty.Media>
-      <Empty.Title>Nada con ese filtro</Empty.Title>
-      <Empty.Description>Probá con otro nombre o sacá algún filtro.</Empty.Description>
+      <Empty.Title>{tr("Nothing matches that filter", "Nada con ese filtro")}</Empty.Title>
+      <Empty.Description>{tr("Try another name or remove a filter.", "Probá con otro nombre o sacá algún filtro.")}</Empty.Description>
     </Empty.Header>
   </Empty.Root>
 {/snippet}
@@ -348,8 +349,8 @@
 {/snippet}
 
 <Marco
-  titulo="Servicios"
-  sub={data?.updated ? "Actualizado " + time(data.updated) : ""}
+  titulo={tr("Services", "Servicios")}
+  sub={data?.updated ? tr("Updated ", "Actualizado ") + time(data.updated) : ""}
   {acciones}
   portada={data}
   {demo}
@@ -357,7 +358,7 @@
   {#if errorCarga}
     <div class="ring-mal flex items-start gap-3 rounded-caja p-3 ring-1" role="alert">
       <CloudOff class="text-mal size-4 shrink-0" />
-      <div class="flex flex-col"><span>{errorCarga}</span><span class="nota text-muted-foreground text-chico">Se vuelve a intentar cada 15 segundos.</span></div>
+      <div class="flex flex-col"><span>{errorCarga}</span><span class="nota text-muted-foreground text-chico">{tr("Retrying every 15 seconds.", "Se vuelve a intentar cada 15 segundos.")}</span></div>
     </div>
   {/if}
 
@@ -366,8 +367,8 @@
       <div class="ring-mal flex items-start gap-3 rounded-caja p-3 ring-1" role="alert">
         <CloudOff class="text-mal size-4 shrink-0" />
         <div class="flex flex-col">
-          <span>El agent de {h.name} no responde</span>
-          <span class="nota text-muted-foreground text-chico">{h.lastOK ? "Último dato: " + time(h.lastOK) : "Nunca respondió"}. Sus servicios figuran sin datos. {h.err}</span>
+          <span>{tr(`The agent on ${h.name} is not responding`, `El agent de ${h.name} no responde`)}</span>
+          <span class="nota text-muted-foreground text-chico">{h.lastOK ? tr("Last data: ", "Último dato: ") + time(h.lastOK) : tr("It never answered", "Nunca respondió")}. {tr("Its services show no data.", "Sus servicios figuran sin datos.")} {h.err}</span>
         </div>
       </div>
     {/each}
@@ -375,8 +376,8 @@
       <a href="/discovered" class="ring-mal hover:bg-muted flex items-center gap-3 rounded-caja p-3 ring-1">
         <TriangleAlert class="text-mal size-4 shrink-0" />
         <div class="flex flex-1 flex-col">
-          <span>{data.foundFailing === 1 ? "Una unidad descubierta falla" : data.foundFailing + " unidades descubiertas fallan"}</span>
-          <span class="nota text-muted-foreground text-chico">No están en la portada, pero avisan igual. Están primeras en Descubiertos.</span>
+          <span>{data.foundFailing === 1 ? tr("One discovered unit is failing", "Una unidad descubierta falla") : data.foundFailing + tr(" discovered units are failing", " unidades descubiertas fallan")}</span>
+          <span class="nota text-muted-foreground text-chico">{tr("They are not on the home page, but they still alert. They come first in Discovered.", "No están en la portada, pero avisan igual. Están primeras en Descubiertos.")}</span>
         </div>
         <ChevronRight class="text-muted-foreground size-4" />
       </a>
@@ -384,32 +385,32 @@
 
     {#if editando}
       <div class="flex flex-wrap items-center gap-2">
-        <Button size="sm" onclick={() => abrir({ kind: "grupo-nuevo" })}><Plus />Nuevo grupo</Button>
-        <Button size="sm" variant="outline" href="/externals/new"><Plus />Servicio externo</Button>
+        <Button size="sm" onclick={() => abrir({ kind: "grupo-nuevo" })}><Plus />{tr("New group", "Nuevo grupo")}</Button>
+        <Button size="sm" variant="outline" href="/externals/new"><Plus />{tr("External service", "Servicio externo")}</Button>
         <p class="nota text-muted-foreground text-chico">
-          Arrastrá los servicios y los grupos por su manija.
+          {tr("Drag services and groups by their handle.", "Arrastrá los servicios y los grupos por su manija.")}
         </p>
       </div>
     {:else}
       <Tabs.Root bind:value={vista}>
         <div class="flex flex-wrap items-center gap-2">
           <Tabs.List class={celu.si ? "w-full" : ""}>
-            <Tabs.Trigger value="todos">Todos <Badge variant="secondary">{todas.length}</Badge></Tabs.Trigger>
-            <Tabs.Trigger value="problemas">Con problemas <Badge variant={problemas ? "destructive" : "secondary"}>{problemas}</Badge></Tabs.Trigger>
+            <Tabs.Trigger value="todos">{tr("All", "Todos")} <Badge variant="secondary">{todas.length}</Badge></Tabs.Trigger>
+            <Tabs.Trigger value="problemas">{tr("With problems", "Con problemas")} <Badge variant={problemas ? "destructive" : "secondary"}>{problemas}</Badge></Tabs.Trigger>
           </Tabs.List>
           <div class={cn("flex flex-wrap items-center gap-2", celu.si ? "w-full" : "ms-auto")}>
             <InputGroup.Root class={celu.si ? "w-full" : "w-auto"}>
-              <InputGroup.Input placeholder="Filtrar servicios" bind:value={busqueda} />
+              <InputGroup.Input placeholder={tr("Filter services", "Filtrar servicios")} bind:value={busqueda} />
               <InputGroup.Addon><Search /></InputGroup.Addon>
             </InputGroup.Root>
             {@render filtro(
-              "Estado",
+              tr("Status", "Estado"),
               ["down", "degraded", "unknown", "stopped", "up"].map((e) => ({ v: e, t: stateLabel(e), estado: e })),
               estados,
               (v) => (estados = alternar(estados, v)),
             )}
             {@render filtro(
-              "Grupo",
+              tr("Group", "Grupo"),
               grupos.map((g) => ({ v: g.name, t: g.name })),
               filtroGrupos,
               (v) => (filtroGrupos = alternar(filtroGrupos, v)),
@@ -418,11 +419,11 @@
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger>
                   {#snippet child({ props })}
-                    <Button {...props} variant="outline" size="sm" class="ms-auto border-dashed"><ArrowUpDown />{orden.col ? columnas.find((c) => c[0] === orden.col)?.[1] : "Por grupo"}</Button>
+                    <Button {...props} variant="outline" size="sm" class="ms-auto border-dashed"><ArrowUpDown />{orden.col ? columnas.find((c) => c[0] === orden.col)?.[1] : tr("By group", "Por grupo")}</Button>
                   {/snippet}
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Content align="end">
-                  <DropdownMenu.CheckboxItem checked={!orden.col} onCheckedChange={() => (orden = { col: "", asc: true })}>Por grupo</DropdownMenu.CheckboxItem>
+                  <DropdownMenu.CheckboxItem checked={!orden.col} onCheckedChange={() => (orden = { col: "", asc: true })}>{tr("By group", "Por grupo")}</DropdownMenu.CheckboxItem>
                   {#each columnas as [c, t] (c)}
                     <DropdownMenu.CheckboxItem checked={orden.col === c} onCheckedChange={() => (orden = { col: c, asc: c === "nombre" || c === "estado" })}>{t}</DropdownMenu.CheckboxItem>
                   {/each}
@@ -438,8 +439,8 @@
       <Empty.Root class="border">
         <Empty.Header>
           <Empty.Media variant="icon"><Hourglass /></Empty.Media>
-          <Empty.Title>{live ? "Todavía no hay servicios" : "No hay servicios"}</Empty.Title>
-          <Empty.Description>{live ? "Aparecen cuando los agents mandan su primer dato." : ""}</Empty.Description>
+          <Empty.Title>{live ? tr("No services yet", "Todavía no hay servicios") : tr("No services", "No hay servicios")}</Empty.Title>
+          <Empty.Description>{live ? tr("They show up when the agents send their first data.", "Aparecen cuando los agents mandan su primer dato.") : ""}</Empty.Description>
         </Empty.Header>
       </Empty.Root>
     {:else if !celu.si}
@@ -457,13 +458,13 @@
           <Table.Header class="bg-muted">
             <Table.Row class="hover:bg-transparent">
               {#if editando}<Table.Head class="w-8"></Table.Head>{/if}
-              {@render cabecera("Servicio", "nombre", "ps-4")}
-              {@render cabecera("Estado", "estado")}
+              {@render cabecera(tr("Service", "Servicio"), "nombre", "ps-4")}
+              {@render cabecera(tr("Status", "Estado"), "estado")}
               <Table.Head class="hidden lg:table-cell">Host</Table.Head>
               {@render cabecera("CPU", "cpu", "hidden md:table-cell")}
               {@render cabecera("RAM", "ram", "hidden md:table-cell")}
-              <Table.Head class="hidden xl:table-cell">Últimas 24h</Table.Head>
-              <Table.Head class="w-10"><span class="sr-only">Acciones</span></Table.Head>
+              <Table.Head class="hidden xl:table-cell">{tr("Last 24h", "Últimas 24h")}</Table.Head>
+              <Table.Head class="w-10"><span class="sr-only">{tr("Actions", "Acciones")}</span></Table.Head>
             </Table.Row>
           </Table.Header>
           {#each bloques as b (b.g?.name ?? "")}
@@ -485,12 +486,12 @@
                   <td colspan={editando ? 8 : 7} class="px-4 py-1">
                     <div class="flex items-center gap-2">
                       {#if editando && !b.g.otros && !b.g.orderLocked}
-                        <span data-manija-grupo class="text-muted-foreground -ms-2 cursor-grab [&_svg]:size-4" title="Arrastrar para ordenar los grupos"><GripVertical /></span>
+                        <span data-manija-grupo class="text-muted-foreground -ms-2 cursor-grab [&_svg]:size-4" title={tr("Drag to sort the groups", "Arrastrar para ordenar los grupos")}><GripVertical /></span>
                       {/if}
                       <span class="text-muted-foreground text-rotulo font-medio uppercase tracking-rotulo">{b.g.name}</span>
                       <span class="text-muted-foreground text-chico tabular-nums">{b.filas.length}</span>
                       {@render botonesGrupo(b.g)}
-                      {#if b.g.empty && editando}<span class="nota text-muted-foreground text-chico">Grupo vacío: arrastrá filas acá.</span>{/if}
+                      {#if b.g.empty && editando}<span class="nota text-muted-foreground text-chico">{tr("Empty group: drag rows here.", "Grupo vacío: arrastrá filas acá.")}</span>{/if}
                     </div>
                   </td>
                 </tr>
@@ -499,7 +500,7 @@
                 <Table.Row data-key={c.key} class="cursor-pointer" data-state={elegida === c.key ? "selected" : undefined} onclick={() => (elegida = c.key)}>
                   {#if editando}
                     <Table.Cell class="w-8 pe-0">
-                      <span data-manija class="text-muted-foreground cursor-grab [&_svg]:size-4" title="Arrastrar para ordenar o cambiar de grupo"><GripVertical /></span>
+                      <span data-manija class="text-muted-foreground cursor-grab [&_svg]:size-4" title={tr("Drag to sort or change group", "Arrastrar para ordenar o cambiar de grupo")}><GripVertical /></span>
                     </Table.Cell>
                   {/if}
                   <Table.Cell class="max-w-0 ps-4 md:w-1/3">
@@ -529,7 +530,7 @@
       {@const mal = !orden.col && !filtrando && !editando ? todas.filter(conProblemas) : []}
       {#if mal.length}
         <section class="flex flex-col gap-2">
-          <h2 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">Necesitan atención</h2>
+          <h2 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">{tr("Need attention", "Necesitan atención")}</h2>
           {#each mal as c (c.key)}
             <button class={cn("flex items-start gap-3 rounded-caja p-3 text-start ring-1", c.state === "down" ? "ring-mal" : "ring-aviso")} onclick={() => (elegida = c.key)}>
               <Sigla nombre={c.name} logo={c.logo} icono={c.icon} estado={c.state} />
@@ -560,7 +561,7 @@
               {#if b.g}
                 <div class="flex items-center gap-2">
                   {#if editando && !b.g.otros && !b.g.orderLocked}
-                    <span data-manija-grupo class="text-muted-foreground -m-2 cursor-grab touch-none p-2 [&_svg]:size-4" title="Arrastrar para ordenar los grupos"><GripVertical /></span>
+                    <span data-manija-grupo class="text-muted-foreground -m-2 cursor-grab touch-none p-2 [&_svg]:size-4" title={tr("Drag to sort the groups", "Arrastrar para ordenar los grupos")}><GripVertical /></span>
                   {/if}
                   <h2 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">{b.g.name}</h2>
                   {@render botonesGrupo(b.g)}
@@ -581,7 +582,7 @@
                 {#each filas as c (c.key || c.name)}
                   <div class="flex items-center gap-3 px-3 py-3" data-key={c.key}>
                     {#if editando}
-                      <span data-manija class="text-muted-foreground -m-2 cursor-grab touch-none p-2 [&_svg]:size-4" title="Arrastrar para ordenar o cambiar de grupo"><GripVertical /></span>
+                      <span data-manija class="text-muted-foreground -m-2 cursor-grab touch-none p-2 [&_svg]:size-4" title={tr("Drag to sort or change group", "Arrastrar para ordenar o cambiar de grupo")}><GripVertical /></span>
                     {/if}
                     <button class="flex min-w-0 flex-1 items-center gap-3 text-start" onclick={() => (elegida = c.key)}>
                       <Sigla nombre={c.name} logo={c.logo} icono={c.icon} estado={c.state} />
@@ -594,7 +595,7 @@
                   </div>
                 {/each}
               </div>
-              {#if !filas.length}<p class="nota text-muted-foreground text-chico">Grupo vacío: arrastrá servicios acá.</p>{/if}
+              {#if !filas.length}<p class="nota text-muted-foreground text-chico">{tr("Empty group: drag services here.", "Grupo vacío: arrastrá servicios acá.")}</p>{/if}
             </section>
           {/if}
         {/each}
@@ -602,10 +603,10 @@
       {#if !visibles && filtrando}{@render vacio()}{/if}
     {/if}
     {#if !editando}
-      <p class="text-muted-foreground text-chico">{visibles} de {plural(todas.length, "servicio", "servicios")}</p>
+      <p class="text-muted-foreground text-chico">{visibles} {tr("of", "de")} {plural(todas.length, tr("service", "servicio"), tr("services", "servicios"))}</p>
     {/if}
   {:else if !errorCarga}
-    <p class="text-muted-foreground">Cargando…</p>
+    <p class="text-muted-foreground">{tr("Loading…", "Cargando…")}</p>
   {/if}
 </Marco>
 
@@ -633,56 +634,56 @@
   <Dialog.Content>
     {#if dialogo?.kind === "rename"}
       <form class="grid gap-4" onsubmit={(e) => enviar(e, "/names")} {@attach enfocar}>
-        <Dialog.Header><Dialog.Title>Cambiar nombre</Dialog.Title><Dialog.Description>Vacío vuelve al nombre original.</Dialog.Description></Dialog.Header>
+        <Dialog.Header><Dialog.Title>{tr("Rename", "Cambiar nombre")}</Dialog.Title><Dialog.Description>{tr("Leave it empty to restore the original name.", "Vacío vuelve al nombre original.")}</Dialog.Description></Dialog.Header>
         <input type="hidden" name="key" value={dialogo.key} />
-        <div class="grid gap-2"><Label for="d-nombre">Nombre</Label><Input id="d-nombre" name="name" maxlength={80} autocomplete="off" value={dialogo.name} /></div>
+        <div class="grid gap-2"><Label for="d-nombre">{tr("Name", "Nombre")}</Label><Input id="d-nombre" name="name" maxlength={80} autocomplete="off" value={dialogo.name} /></div>
         {#if errorDialogo}<p class="text-mal text-chico" role="alert">{errorDialogo}</p>{/if}
         <Dialog.Footer>
-          <Button variant="outline" onclick={() => (dialogo = null)}>Cancelar</Button>
-          <Button type="submit">Guardar</Button>
+          <Button variant="outline" onclick={() => (dialogo = null)}>{tr("Cancel", "Cancelar")}</Button>
+          <Button type="submit">{tr("Save", "Guardar")}</Button>
         </Dialog.Footer>
       </form>
     {:else if dialogo?.kind === "move"}
       <form class="grid gap-4" onsubmit={(e) => enviar(e, "/groups/move")} {@attach enfocar}>
-        <Dialog.Header><Dialog.Title>Mover a grupo</Dialog.Title><Dialog.Description>Uno que no existe se crea. Vacío va a Otros.</Dialog.Description></Dialog.Header>
+        <Dialog.Header><Dialog.Title>{tr("Move to group", "Mover a grupo")}</Dialog.Title><Dialog.Description>{tr("A group that does not exist is created. Empty goes to Other.", "Uno que no existe se crea. Vacío va a Otros.")}</Dialog.Description></Dialog.Header>
         <input type="hidden" name="key" value={dialogo.key} />
-        <div class="grid gap-2"><Label for="d-grupo">Grupo</Label><Input id="d-grupo" name="group" maxlength={40} autocomplete="off" list="nombres-de-grupo" value={dialogo.group} /></div>
+        <div class="grid gap-2"><Label for="d-grupo">{tr("Group", "Grupo")}</Label><Input id="d-grupo" name="group" maxlength={40} autocomplete="off" list="nombres-de-grupo" value={dialogo.group} /></div>
         {#if errorDialogo}<p class="text-mal text-chico" role="alert">{errorDialogo}</p>{/if}
         <Dialog.Footer>
-          <Button type="submit" variant="ghost" name="original" value="1" title="El que dicen los labels del compose" class="sm:me-auto">Grupo original</Button>
-          <Button variant="outline" onclick={() => (dialogo = null)}>Cancelar</Button>
-          <Button type="submit">Mover</Button>
+          <Button type="submit" variant="ghost" name="original" value="1" title={tr("The one set by the compose labels", "El que dicen los labels del compose")} class="sm:me-auto">{tr("Original group", "Grupo original")}</Button>
+          <Button variant="outline" onclick={() => (dialogo = null)}>{tr("Cancel", "Cancelar")}</Button>
+          <Button type="submit">{tr("Move", "Mover")}</Button>
         </Dialog.Footer>
       </form>
     {:else if dialogo?.kind === "grupo-nuevo"}
       <form class="grid gap-4" onsubmit={(e) => enviar(e, "/groups")} {@attach enfocar}>
-        <Dialog.Header><Dialog.Title>Nuevo grupo</Dialog.Title><Dialog.Description>Aparece vacío al final: arrastrá filas o usá "Mover a grupo".</Dialog.Description></Dialog.Header>
-        <div class="grid gap-2"><Label for="d-nuevo">Nombre</Label><Input id="d-nuevo" name="name" maxlength={40} autocomplete="off" required /></div>
+        <Dialog.Header><Dialog.Title>{tr("New group", "Nuevo grupo")}</Dialog.Title><Dialog.Description>{tr('It appears empty at the end: drag rows into it or use "Move to group".', 'Aparece vacío al final: arrastrá filas o usá "Mover a grupo".')}</Dialog.Description></Dialog.Header>
+        <div class="grid gap-2"><Label for="d-nuevo">{tr("Name", "Nombre")}</Label><Input id="d-nuevo" name="name" maxlength={40} autocomplete="off" required /></div>
         {#if errorDialogo}<p class="text-mal text-chico" role="alert">{errorDialogo}</p>{/if}
         <Dialog.Footer>
-          <Button variant="outline" onclick={() => (dialogo = null)}>Cancelar</Button>
-          <Button type="submit">Crear</Button>
+          <Button variant="outline" onclick={() => (dialogo = null)}>{tr("Cancel", "Cancelar")}</Button>
+          <Button type="submit">{tr("Create", "Crear")}</Button>
         </Dialog.Footer>
       </form>
     {:else if dialogo?.kind === "grupo-nombre"}
       <form class="grid gap-4" onsubmit={(e) => enviar(e, "/groups/rename")} {@attach enfocar}>
-        <Dialog.Header><Dialog.Title>Cambiar nombre del grupo</Dialog.Title><Dialog.Description>Si ya hay un grupo con ese nombre, los dos quedan en uno.</Dialog.Description></Dialog.Header>
+        <Dialog.Header><Dialog.Title>{tr("Rename group", "Cambiar nombre del grupo")}</Dialog.Title><Dialog.Description>{tr("If a group with that name already exists, the two are merged.", "Si ya hay un grupo con ese nombre, los dos quedan en uno.")}</Dialog.Description></Dialog.Header>
         <input type="hidden" name="name" value={dialogo.name} />
-        <div class="grid gap-2"><Label for="d-renombrar">Nombre</Label><Input id="d-renombrar" name="to" maxlength={40} autocomplete="off" required value={dialogo.name} /></div>
+        <div class="grid gap-2"><Label for="d-renombrar">{tr("Name", "Nombre")}</Label><Input id="d-renombrar" name="to" maxlength={40} autocomplete="off" required value={dialogo.name} /></div>
         {#if errorDialogo}<p class="text-mal text-chico" role="alert">{errorDialogo}</p>{/if}
         <Dialog.Footer>
-          <Button variant="outline" onclick={() => (dialogo = null)}>Cancelar</Button>
-          <Button type="submit">Guardar</Button>
+          <Button variant="outline" onclick={() => (dialogo = null)}>{tr("Cancel", "Cancelar")}</Button>
+          <Button type="submit">{tr("Save", "Guardar")}</Button>
         </Dialog.Footer>
       </form>
     {:else if dialogo?.kind === "grupo-borrar"}
       <form class="grid gap-4" onsubmit={(e) => enviar(e, "/groups/delete")}>
-        <Dialog.Header><Dialog.Title>Borrar el grupo {dialogo.name}</Dialog.Title><Dialog.Description>Sus servicios pasan a Otros.</Dialog.Description></Dialog.Header>
+        <Dialog.Header><Dialog.Title>{tr("Delete group", "Borrar el grupo")} {dialogo.name}</Dialog.Title><Dialog.Description>{tr("Its services move to Other.", "Sus servicios pasan a Otros.")}</Dialog.Description></Dialog.Header>
         <input type="hidden" name="name" value={dialogo.name} />
         {#if errorDialogo}<p class="text-mal text-chico" role="alert">{errorDialogo}</p>{/if}
         <Dialog.Footer>
-          <Button variant="outline" onclick={() => (dialogo = null)}>Cancelar</Button>
-          <Button type="submit" variant="destructive">Borrar</Button>
+          <Button variant="outline" onclick={() => (dialogo = null)}>{tr("Cancel", "Cancelar")}</Button>
+          <Button type="submit" variant="destructive">{tr("Delete", "Borrar")}</Button>
         </Dialog.Footer>
       </form>
     {/if}

@@ -5,6 +5,7 @@
   lib/ruta.svelte.ts intercepta los enlaces y cambia la URL con history.
 -->
 <script lang="ts">
+  import { tr } from "$lib/i18n.ts";
   import type { Component } from "svelte";
   import Muestrario from "./Muestrario.svelte";
   import Portada from "./Portada.svelte";
@@ -48,5 +49,5 @@
     <ruta.pagina {demo} />
   {/key}
 {:else}
-  <p class="p-4">No existe esa página.</p>
+  <p class="p-4">{tr("That page does not exist.", "No existe esa página.")}</p>
 {/if}

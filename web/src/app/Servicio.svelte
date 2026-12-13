@@ -7,6 +7,7 @@
   marco se refresca cada 15 segundos, como la portada.
 -->
 <script lang="ts">
+  import { tr } from "$lib/i18n.ts";
   import { cambiarURL } from "$lib/ruta.svelte.ts";
   import { onMount } from "svelte";
   import CircleAlert from "@lucide/svelte/icons/circle-alert";
@@ -64,8 +65,8 @@
   const pestanias = $derived(
     svc
       ? ([
-          { id: "activity", href: svc.pageURL, icono: History, rotulo: "Actividad" },
-          { id: "metrics", href: svc.metricsURL, icono: ChartLine, rotulo: "Métricas" },
+          { id: "activity", href: svc.pageURL, icono: History, rotulo: tr("Activity", "Actividad") },
+          { id: "metrics", href: svc.metricsURL, icono: ChartLine, rotulo: tr("Metrics", "Métricas") },
           { id: "compose", href: svc.stackURL, icono: FileCode, rotulo: "Compose" },
         ] as const).filter((t) => t.href)
       : [],
@@ -106,12 +107,12 @@
   {#if svc}
     <div class="flex items-center gap-2">
       {#if svc.reportURL}<Informe url={svc.reportURL} />{/if}
-      {#if svc.url}<Button size="sm" href={svc.url} target="_blank" rel="noopener"><ExternalLink />Abrir</Button>{/if}
+      {#if svc.url}<Button size="sm" href={svc.url} target="_blank" rel="noopener"><ExternalLink />{tr("Open", "Abrir")}</Button>{/if}
     </div>
   {/if}
 {/snippet}
 
-<Marco titulo={svc?.name ?? "Servicio"} activo="Servicios" sub={svc?.description ?? ""} {acciones} {demo}>
+<Marco titulo={svc?.name ?? tr("Service", "Servicio")} activo={tr("Services", "Servicios")} sub={svc?.description ?? ""} {acciones} {demo}>
   <Aviso texto={error || pagina.error} />
   {#if svc}
     <div class="flex flex-wrap items-center gap-2">
@@ -137,7 +138,7 @@
     {/if}
 
     {#if pestanias.length > 1}
-      <nav class="flex gap-1 border-b" aria-label="Pestañas del servicio">
+      <nav class="flex gap-1 border-b" aria-label={tr("Service tabs", "Pestañas del servicio")}>
         {#each pestanias as t (t.id)}
           <a
             href={t.href}
@@ -171,7 +172,7 @@
               {/each}
             </div>
           {:else if svc.checks?.length}
-            <p class="text-muted-foreground text-chico">Sin cambios de estado en las últimas 24 horas.</p>
+            <p class="text-muted-foreground text-chico">{tr("No state changes in the last 24 hours.", "Sin cambios de estado en las últimas 24 horas.")}</p>
           {/if}
         {/if}
       </div>
@@ -185,7 +186,7 @@
             {#each graficos as c (c.title)}<Grafico spec={c} />{/each}
           </div>
         {/if}
-        <p class="nota text-muted-foreground text-chico">Métricas de cada contenedor según Docker: la CPU en porcentaje de un núcleo y la memoria sin la caché de archivos, como docker stats.</p>
+        <p class="nota text-muted-foreground text-chico">{tr("Per-container metrics from Docker: CPU as a percentage of one core and memory without the file cache, like docker stats.", "Métricas de cada contenedor según Docker: la CPU en porcentaje de un núcleo y la memoria sin la caché de archivos, como docker stats.")}</p>
       </div>
     {/if}
 
@@ -197,10 +198,10 @@
   {:else if pagina.data}
     <Empty.Root class="border">
       <Empty.Header>
-        <Empty.Title>Ese servicio no existe</Empty.Title>
-        <Empty.Description>Puede que se haya dado de baja o que su agent todavía no haya respondido.</Empty.Description>
+        <Empty.Title>{tr("That service does not exist", "Ese servicio no existe")}</Empty.Title>
+        <Empty.Description>{tr("It may have been removed, or its agent may not have answered yet.", "Puede que se haya dado de baja o que su agent todavía no haya respondido.")}</Empty.Description>
       </Empty.Header>
-      <Button href="/">Volver a Servicios</Button>
+      <Button href="/">{tr("Back to Services", "Volver a Servicios")}</Button>
     </Empty.Root>
   {/if}
 </Marco>

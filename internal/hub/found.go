@@ -104,9 +104,9 @@ func ago(d time.Duration) string {
 	case d < time.Minute:
 		return i18n.T("less than a minute", "menos de un minuto")
 	case d < time.Hour:
-		return plural(int(d/time.Minute), "minuto", "minutos")
+		return plural(int(d/time.Minute), i18n.T("minute", "minuto"), i18n.T("minutes", "minutos"))
 	case d < 48*time.Hour:
-		return plural(int(d/time.Hour), "hora", "horas")
+		return plural(int(d/time.Hour), i18n.T("hour", "hora"), i18n.T("hours", "horas"))
 	}
 	return plural(int(d/(24*time.Hour)), i18n.T("day", "día"), i18n.T("days", "días"))
 }
@@ -136,7 +136,7 @@ func foundService(d Discovered) catalog.Service {
 	}
 	return catalog.Service{
 		ID: d.Key(), Source: src, Name: d.Label, Host: d.Host, Unit: d.Name,
-		Description: foundKindLabel(d.Kind) + " en " + d.Host,
+		Description: foundKindLabel(d.Kind) + i18n.T(" on ", " en ") + d.Host,
 		Alert:       true,
 	}
 }

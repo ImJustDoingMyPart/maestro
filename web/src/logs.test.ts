@@ -2,6 +2,9 @@
 // web/node_test.go) si hay Node.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { setLang } from "./app/lib/i18n.ts";
+
+setLang("es"); // los tests comprueban los textos en castellano
 import { detectLevel, stripAnsi, INFO, WARN, ERROR } from "./level.ts";
 import { LogBuffer } from "./buffer.ts";
 

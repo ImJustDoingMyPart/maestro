@@ -1,4 +1,6 @@
-// Las palabras de cada estado (State.Label en internal/hub/pages.go).
-const labels: Record<string, string> = { up: "Arriba", degraded: "Degradado", down: "Caído", stopped: "Detenido" };
+import { tr } from "./i18n.ts";
 
-export const stateLabel = (s: string): string => labels[s] ?? "Sin datos";
+// Las palabras de cada estado (State.Label en internal/hub/pages.go).
+const labels: Record<string, string> = { up: tr("Up", "Arriba"), degraded: tr("Degraded", "Degradado"), down: tr("Down", "Caído"), stopped: tr("Stopped", "Detenido") };
+
+export const stateLabel = (s: string): string => labels[s] ?? tr("No data", "Sin datos");

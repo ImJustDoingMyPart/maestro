@@ -14,6 +14,7 @@
 </script>
 
 <script lang="ts">
+  import { tr } from "$lib/i18n.ts";
   import Search from "@lucide/svelte/icons/search";
   import type { IconHit } from "$lib/api.gen.ts";
   import { getJSON, post } from "$lib/api.ts";
@@ -77,8 +78,8 @@
 <Dialog.Root open={objetivo !== null} onOpenChange={(o) => !o && cerrar()}>
   <Dialog.Content class="max-h-svh overflow-y-auto">
     <Dialog.Header>
-      <Dialog.Title>Ícono de {objetivo?.name}</Dialog.Title>
-      <Dialog.Description>De dashboard-icons y selfh.st. También vale mdi-…, si-…, un ícono de Material Symbols o una URL.</Dialog.Description>
+      <Dialog.Title>{tr("Icon of", "Ícono de")} {objetivo?.name}</Dialog.Title>
+      <Dialog.Description>{tr("From dashboard-icons and selfh.st. mdi-…, si-…, a Material Symbols icon or a URL also work.", "De dashboard-icons y selfh.st. También vale mdi-…, si-…, un ícono de Material Symbols o una URL.")}</Dialog.Description>
     </Dialog.Header>
     <form
       class="flex flex-col gap-4"
@@ -88,7 +89,7 @@
       }}
     >
       <InputGroup.Root>
-        <InputGroup.Input bind:value={valor} {oninput} maxlength={400} autocomplete="off" spellcheck="false" placeholder="Buscar o escribir el nombre" aria-label="Buscar o escribir el nombre" />
+        <InputGroup.Input bind:value={valor} {oninput} maxlength={400} autocomplete="off" spellcheck="false" placeholder={tr("Search or type the name", "Buscar o escribir el nombre")} aria-label={tr("Search or type the name", "Buscar o escribir el nombre")} />
         <InputGroup.Addon><Search /></InputGroup.Addon>
       </InputGroup.Root>
       <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -106,12 +107,12 @@
           </button>
         {/each}
       </div>
-      {#if buscado && !hallados.length}<p class="text-muted-foreground text-chico">Nada con ese nombre en las colecciones. Se guarda igual tal como está escrito.</p>{/if}
+      {#if buscado && !hallados.length}<p class="text-muted-foreground text-chico">{tr("Nothing by that name in the collections. It will be saved as typed anyway.", "Nada con ese nombre en las colecciones. Se guarda igual tal como está escrito.")}</p>{/if}
       {#if error}<p class="text-mal text-chico" role="alert">{error}</p>{/if}
       <Dialog.Footer>
-        <Button variant="ghost" class="sm:me-auto" title="Vuelve al ícono que adivina el hub" disabled={guardando} onclick={() => guardar("")}>Automático</Button>
-        <Button variant="outline" onclick={cerrar}>Cancelar</Button>
-        <Button type="submit" disabled={guardando}>Guardar</Button>
+        <Button variant="ghost" class="sm:me-auto" title={tr("Back to the icon the hub guesses", "Vuelve al ícono que adivina el hub")} disabled={guardando} onclick={() => guardar("")}>{tr("Automatic", "Automático")}</Button>
+        <Button variant="outline" onclick={cerrar}>{tr("Cancel", "Cancelar")}</Button>
+        <Button type="submit" disabled={guardando}>{tr("Save", "Guardar")}</Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>

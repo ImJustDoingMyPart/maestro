@@ -10,6 +10,7 @@
 // con altura fija, la fila i está en i * alto y no hace falta medir nada.
 // Una línea larga se lee entera tocándola.
 
+import { tr } from "./app/lib/i18n.ts";
 import { LogBuffer } from "./buffer.ts";
 import { detectLevel, stripAnsi, INFO, WARN, ERROR, type Level } from "./level.ts";
 import type { LogEvent, NoticeEvent, RunEnd, StateEvent } from "./app/lib/api.gen.ts";
@@ -258,8 +259,8 @@ export class Viewer {
   addReplicaSelect(): void {
     const field = el("div", "log-replicas");
     const select = el("select");
-    select.setAttribute("aria-label", "Réplica");
-    select.append(el("option", "", "Todas las réplicas"));
+    select.setAttribute("aria-label", tr("Replica", "Réplica"));
+    select.append(el("option", "", tr("All replicas", "Todas las réplicas")));
     select.options[0].value = "";
     for (const name of this.replicas) {
       const o = el("option", "", name);
@@ -294,9 +295,9 @@ export class Viewer {
     if (this.container) url.searchParams.set("container", this.container);
     const es = new EventSource(url);
     this.es = es;
-    this.setStatus("unknown", "Conectando…");
+    this.setStatus("unknown", tr("Connecting…", "Conectando…"));
 
-    es.onopen = () => this.setStatus("up", "En vivo");
+    es.onopen = () => this.setStatus("up", tr("Live", "En vivo"));
     es.onmessage = (e: MessageEvent<string>) => this.enqueue(JSON.parse(e.data));
     es.addEventListener("notice", (e: MessageEvent<string>) => this.enqueueHubNotice(JSON.parse(e.data), WARN));
     es.addEventListener("state", (e: MessageEvent<string>) => this.enqueueState(JSON.parse(e.data)));
@@ -304,11 +305,11 @@ export class Viewer {
     // estado y, si arranca de nuevo, "started" y las líneas nuevas.
     es.addEventListener("stopped", (e: MessageEvent<string>) => {
       this.enqueueHubNotice(JSON.parse(e.data), INFO);
-      this.setStatus("down", "Detenido");
+      this.setStatus("down", tr("Stopped", "Detenido"));
     });
     es.addEventListener("started", (e: MessageEvent<string>) => {
       this.enqueueHubNotice(JSON.parse(e.data), INFO);
-      this.setStatus("up", "En vivo");
+      this.setStatus("up", tr("Live", "En vivo"));
     });
     es.addEventListener("end", (e: MessageEvent<string>) => {
       // Sin cerrar, el navegador reconectaría solo a los 3 s.
@@ -322,17 +323,17 @@ export class Viewer {
         return;
       }
       this.enqueueNotice(data, INFO);
-      this.setStatus("down", "Detenido", () => this.connect());
+      this.setStatus("down", tr("Stopped", "Detenido"), () => this.connect());
     });
     es.onerror = () => {
       if (this.ended) return;
       if (es.readyState === EventSource.CONNECTING) {
         // Reconecta solo, con Last-Event-ID: no se repite nada.
-        this.setStatus("unknown", "Reconectando…");
+        this.setStatus("unknown", tr("Reconnecting…", "Reconectando…"));
       } else {
         // Cerrado del todo: la sesión venció (el login devuelve HTML) o el
         // servicio ya no existe.
-        this.setStatus("down", "Desconectado", () => this.connect());
+        this.setStatus("down", tr("Disconnected", "Desconectado"), () => this.connect());
         if (this.opts.onEnd) this.opts.onEnd(null);
       }
     };
@@ -383,7 +384,7 @@ export class Viewer {
     const ts = new Date(ev.ts);
     const level = ev.state === "down" ? ERROR : ev.state === "degraded" ? WARN : INFO;
     const text = ev.reason ? `${ev.label}: ${ev.reason}` : ev.label;
-    this.pending.push({ ts, time: timeFmt.format(ts), stream: "estado", c: "", text, lower: null, level, notice: true, state: ev.state });
+    this.pending.push({ ts, time: timeFmt.format(ts), stream: tr("state", "estado"), c: "", text, lower: null, level, notice: true, state: ev.state });
     this.schedule();
   }
 
@@ -471,10 +472,10 @@ export class Viewer {
 
     this.bottomBtn.hidden = this.follow;
     const label = this.bottomBtn.querySelector("span")!;
-    label.textContent = this.unseen ? `${this.unseen > 999 ? "999+" : this.unseen} nuevas` : "Ir al final";
+    label.textContent = this.unseen ? `${this.unseen > 999 ? "999+" : this.unseen} ${tr("new", "nuevas")}` : tr("Go to end", "Ir al final");
 
     if (n === 0) {
-      this.win.dataset.empty = this.buf.lines.length ? "Nada coincide con el filtro." : "Sin líneas todavía.";
+      this.win.dataset.empty = this.buf.lines.length ? tr("Nothing matches the filter.", "Nada coincide con el filtro.") : tr("No lines yet.", "Sin líneas todavía.");
     } else {
       delete this.win.dataset.empty;
     }
@@ -513,7 +514,7 @@ export class Viewer {
   }
 
   showDetail(l: Entry): void {
-    const meta = [l.ts ? fullFmt.format(l.ts) : "sin hora", l.stream];
+    const meta = [l.ts ? fullFmt.format(l.ts) : tr("no time", "sin hora"), l.stream];
     if (l.c) meta.push(l.c);
     this.dialog.querySelector(".log-detail-meta")!.textContent = meta.join(" · ");
     this.dialog.querySelector(".log-detail-text")!.textContent = pretty(l.text);

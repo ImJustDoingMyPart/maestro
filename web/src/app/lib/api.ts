@@ -7,6 +7,7 @@
 // error trae el texto en el cuerpo (400, 409) o, en los formularios de la
 // aplicación, JSON.
 
+import { tr } from "./i18n.ts";
 import type { ApiPortada } from "./api.gen.ts";
 
 // Page es lo que devuelve getPage.
@@ -28,6 +29,8 @@ export interface Submitted<T = unknown> {
   error?: string;
 }
 
+const sessionExpired = (): string => tr("session expired", "sesión vencida");
+
 // loginGone manda al login si la sesión venció (el hub redirige a /login).
 function loginGone(res: Response): boolean {
   if (res.redirected && new URL(res.url).pathname === "/login") {
@@ -41,11 +44,11 @@ function loginGone(res: Response): boolean {
 // parte de PageData que usa). Si la respuesta no es JSON, tira un error.
 export async function getPage<T>(url: string, signal?: AbortSignal): Promise<Page<T>> {
   const res = await fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin", signal });
-  if (loginGone(res)) throw new Error("sesión vencida");
+  if (loginGone(res)) throw new Error(sessionExpired());
   const type = res.headers.get("Content-Type") || "";
   if (!type.includes("application/json")) {
-    if (!res.ok) throw new Error("El hub respondió " + res.status + ".");
-    throw new Error("El hub no respondió con datos: ¿la sesión venció?");
+    if (!res.ok) throw new Error(tr("The hub answered ", "El hub respondió ") + res.status + ".");
+    throw new Error(tr("The hub did not answer with data: did the session expire?", "El hub no respondió con datos: ¿la sesión venció?"));
   }
   const final = new URL(res.url);
   return { status: res.status, data: (await res.json()) as T, moved: res.redirected ? final.pathname + final.search : "" };
@@ -54,15 +57,15 @@ export async function getPage<T>(url: string, signal?: AbortSignal): Promise<Pag
 // getJSON pide un JSON cualquiera (la portada, la búsqueda de íconos).
 export async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { credentials: "same-origin", signal });
-  if (loginGone(res)) throw new Error("sesión vencida");
-  if (!res.ok) throw new Error("El hub respondió " + res.status + ".");
+  if (loginGone(res)) throw new Error(sessionExpired());
+  if (!res.ok) throw new Error(tr("The hub answered ", "El hub respondió ") + res.status + ".");
   return res.json();
 }
 
 // getPortada se queda por compatibilidad con la portada.
 export function getPortada(): Promise<ApiPortada> {
   return getJSON<ApiPortada>("/api/portada").catch((e: Error) => {
-    throw new Error(e.message === "sesión vencida" ? e.message : "No se pudo leer la portada.");
+    throw new Error(e.message === sessionExpired() ? e.message : tr("Could not read the home page.", "No se pudo leer la portada."));
   });
 }
 
@@ -95,7 +98,7 @@ export async function submit<T = unknown>(url: string, fields: Fields | FormData
       redirect: "manual",
     });
   } catch {
-    return { ok: false, status: 0, error: "Sin conexión con el hub." };
+    return { ok: false, status: 0, error: tr("No connection to the hub.", "Sin conexión con el hub.") };
   }
   if (res.type === "opaqueredirect" || res.ok) {
     let data: T | null = null;
@@ -105,7 +108,7 @@ export async function submit<T = unknown>(url: string, fields: Fields | FormData
   const type = res.headers.get("Content-Type") || "";
   if (type.includes("application/json")) {
     const data = await res.json().catch(() => null);
-    return { ok: false, status: res.status, data, error: data?.error || "No se pudo guardar." };
+    return { ok: false, status: res.status, data, error: data?.error || tr("Could not save.", "No se pudo guardar.") };
   }
-  return { ok: false, status: res.status, error: (await res.text()).trim() || "No se pudo guardar." };
+  return { ok: false, status: res.status, error: (await res.text()).trim() || tr("Could not save.", "No se pudo guardar.") };
 }

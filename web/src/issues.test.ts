@@ -3,6 +3,9 @@
 // node --test web/src/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { setLang } from "./app/lib/i18n.ts";
+
+setLang("es"); // los tests comprueban los textos en castellano
 import { issuesFor, tabsToSpaces, pathSpot, type Line, type Spot } from "./issues.ts";
 
 const P = "/home/x/docker/demo/compose.yml";

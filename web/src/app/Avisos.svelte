@@ -2,9 +2,10 @@
   Las notificaciones en una hoja: las activas (alarmas que siguen) y las
   anteriores. Abrirla marca todo como leído; las filas siguen marcadas
   hasta cerrarla, para que se vea qué era nuevo. El marco la abre desde
-  "Avisos" y es quien pide los datos (cada 15 segundos).
+  tr("Alerts", "Avisos") y es quien pide los datos (cada 15 segundos).
 -->
 <script lang="ts">
+  import { tr } from "$lib/i18n.ts";
   import Bell from "@lucide/svelte/icons/bell";
   import CircleAlert from "@lucide/svelte/icons/circle-alert";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
@@ -32,28 +33,28 @@
           {#if n.detail}<span class="text-muted-foreground text-chico">{n.detail}</span>{/if}
           <time class="text-muted-foreground text-chico tabular-nums" datetime={n.at}>{dateTime(n.at)}</time>
         </span>
-        {#if n.unread}<span class="bg-foreground mt-2 size-2 shrink-0 rounded-full" role="img" aria-label="Sin leer"></span>{/if}
+        {#if n.unread}<span class="bg-foreground mt-2 size-2 shrink-0 rounded-full" role="img" aria-label={tr("Unread", "Sin leer")}></span>{/if}
       {/snippet}
       {#if n.href}<a href={n.href} class={cuerpo} onclick={cerrar}>{@render fila()}</a>{:else}<div class={cuerpo}>{@render fila()}</div>{/if}
     {/each}
   </section>
 {/snippet}
 
-<Hoja {abierta} {cerrar} titulo="Avisos">
+<Hoja {abierta} {cerrar} titulo={tr("Alerts", "Avisos")}>
   <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-    <h2 class="text-titulo font-fuerte">Avisos</h2>
-    {#if fallo}<p class="text-mal text-chico">No se pudieron actualizar.</p>{/if}
+    <h2 class="text-titulo font-fuerte">{tr("Alerts", "Avisos")}</h2>
+    {#if fallo}<p class="text-mal text-chico">{tr("Could not refresh them.", "No se pudieron actualizar.")}</p>{/if}
     {#if vacio}
       <Empty.Root>
         <Empty.Header>
           <Empty.Media variant="icon"><Bell /></Empty.Media>
-          <Empty.Title>Sin avisos</Empty.Title>
-          <Empty.Description>Las caídas, las alarmas de hardware y los cambios de estado aparecen acá.</Empty.Description>
+          <Empty.Title>{tr("No alerts", "Sin avisos")}</Empty.Title>
+          <Empty.Description>{tr("Outages, hardware alarms and state changes show up here.", "Las caídas, las alarmas de hardware y los cambios de estado aparecen acá.")}</Empty.Description>
         </Empty.Header>
       </Empty.Root>
     {/if}
-    {#if datos?.active?.length}{@render lista("Activas", datos.active)}{/if}
-    {#if datos?.items?.length}{@render lista("Anteriores", datos.items)}{/if}
-    <Button variant="outline" class="mt-auto" onclick={cerrar}>Cerrar</Button>
+    {#if datos?.active?.length}{@render lista(tr("Active", "Activas"), datos.active)}{/if}
+    {#if datos?.items?.length}{@render lista(tr("Earlier", "Anteriores"), datos.items)}{/if}
+    <Button variant="outline" class="mt-auto" onclick={cerrar}>{tr("Close", "Cerrar")}</Button>
   </div>
 </Hoja>

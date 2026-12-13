@@ -51,7 +51,7 @@ func TestNavegador(t *testing.T) {
 	const usuario, clave = "prueba", "clave-de-prueba-123"
 	hub, demo := libre(t), libre(t)
 	// El servicio externo es un check TCP al mismo hub: siempre arriba.
-	yaml := "services:\n  web:\n    name: Web de prueba\n    group: Red\n    check:\n      tcp: " + hub + "\n      interval: 5s\ngroups: [Red]\n"
+	yaml := "language: es\nservices:\n  web:\n    name: Web de prueba\n    group: Red\n    check:\n      tcp: " + hub + "\n      interval: 5s\ngroups: [Red]\n"
 	if err := os.WriteFile(cfg, []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,7 @@
   enseguida; si el hub lo rechaza, se recarga lo que había.
 -->
 <script lang="ts">
+  import { tr } from "$lib/i18n.ts";
   import { ir } from "$lib/ruta.svelte.ts";
   import { onMount } from "svelte";
   import type { SortableEvent } from "sortablejs";
@@ -147,7 +148,7 @@
     {#if editable}
       <div class="flex items-center gap-2">
         <Switch id="editar" checked={editando} onCheckedChange={editar} />
-        <Label for="editar" class="text-rotulo uppercase tracking-rotulo">Editar</Label>
+        <Label for="editar" class="text-rotulo uppercase tracking-rotulo">{tr("Edit", "Editar")}</Label>
       </div>
     {/if}
   </div>
@@ -160,8 +161,8 @@
     <Empty.Root class="border">
       <Empty.Header>
         <Empty.Media variant="icon"><Server /></Empty.Media>
-        <Empty.Title>Sin hosts con agent</Empty.Title>
-        <Empty.Description>Los hosts con agent se declaran en maestro.yaml.</Empty.Description>
+        <Empty.Title>{tr("No hosts with an agent", "Sin hosts con agent")}</Empty.Title>
+        <Empty.Description>{tr("Hosts with an agent are declared in maestro.yaml.", "Los hosts con agent se declaran en maestro.yaml.")}</Empty.Description>
       </Empty.Header>
     </Empty.Root>
   {/if}
@@ -188,24 +189,24 @@
 
   {#if h}
     {#if editando}
-      <p class="nota text-muted-foreground">Arrastrá las tarjetas, los gráficos y las secciones (desde su manija) para ordenarlos, y usá el ojo para ocultarlos; vale solo para {h.name}.{#if hosts.length > 1} Las pestañas de los hosts también se arrastran: el primero es el que se abre al entrar.{/if}</p>
+      <p class="nota text-muted-foreground">{tr(`Drag cards, charts and sections (by their handle) to sort them, and use the eye to hide them; it applies only to ${h.name}.`, `Arrastrá las tarjetas, los gráficos y las secciones (desde su manija) para ordenarlos, y usá el ojo para ocultarlos; vale solo para ${h.name}.`)}{#if hosts.length > 1} {tr("Host tabs can be dragged too: the first one is what opens when you enter.", "Las pestañas de los hosts también se arrastran: el primero es el que se abre al entrar.")}{/if}</p>
     {/if}
 
     <div class="flex items-center gap-4">
       <span class="bg-muted flex size-10 items-center justify-center rounded-caja"><Server class="size-4" /></span>
       <div class="flex min-w-0 flex-1 flex-col">
         <span class="font-medio">{h.name}{#if h.info.hostname && h.info.hostname !== h.name}<span class="text-muted-foreground ms-2">{h.info.hostname}</span>{/if}</span>
-        <span class="text-muted-foreground truncate text-chico">{[h.info.cpu_model, h.uptime && "encendido hace " + h.uptime].filter(Boolean).join(" · ")}</span>
+        <span class="text-muted-foreground truncate text-chico">{[h.info.cpu_model, h.uptime && tr("up for ", "encendido hace ") + h.uptime].filter(Boolean).join(" · ")}</span>
       </div>
-      {#if !h.ok}<Estado estado="down" texto="Sin respuesta" />{/if}
+      {#if !h.ok}<Estado estado="down" texto={tr("Not responding", "Sin respuesta")} />{/if}
     </div>
 
     {#if h.noSystem || h.waiting}
       <Empty.Root class="border">
         <Empty.Header>
           <Empty.Media variant="icon"><Hourglass /></Empty.Media>
-          <Empty.Title>{h.noSystem ? "El agent no manda métricas" : "El agent recién arranca"}</Empty.Title>
-          <Empty.Description>{h.noSystem ? "Es de una versión anterior: actualizalo para ver el hardware de " + h.name + "." : "Las métricas aparecen con la segunda muestra, en unos 15 segundos."}</Empty.Description>
+          <Empty.Title>{h.noSystem ? tr("The agent sends no metrics", "El agent no manda métricas") : tr("The agent just started", "El agent recién arranca")}</Empty.Title>
+          <Empty.Description>{h.noSystem ? tr(`It is from an older version: update it to see the hardware of ${h.name}.`, `Es de una versión anterior: actualizalo para ver el hardware de ${h.name}.`) : tr("Metrics show up with the second sample, in about 15 seconds.", "Las métricas aparecen con la segunda muestra, en unos 15 segundos.")}</Empty.Description>
         </Empty.Header>
       </Empty.Root>
     {/if}
@@ -214,7 +215,7 @@
       {#each h.sections ?? [] as sec (sec.id)}
         <section class={cn("flex flex-col gap-3", sec.hidden && !editando && "hidden")} data-hw-item={sec.id}>
           <div class="flex items-center gap-2">
-            {#if editando}<span data-manija-seccion class="text-muted-foreground cursor-grab touch-none [&_svg]:size-4" title="Arrastrar la sección"><GripVertical /></span>{/if}
+            {#if editando}<span data-manija-seccion class="text-muted-foreground cursor-grab touch-none [&_svg]:size-4" title={tr("Drag the section", "Arrastrar la sección")}><GripVertical /></span>{/if}
             <h2 class={cn("text-muted-foreground text-rotulo uppercase tracking-rotulo", sec.hidden && "line-through")}>{sec.title}</h2>
             {#if editando}<Ojo oculto={sec.hidden} onclick={() => alternar(sec)} />{/if}
           </div>
@@ -251,7 +252,7 @@
 
     {#if h.errors?.length}
       <details class="text-muted-foreground text-chico">
-        <summary class="cursor-pointer">El agent avisó {h.errors.length} {h.errors.length === 1 ? "problema" : "problemas"} al leer</summary>
+        <summary class="cursor-pointer">{tr("The agent reported", "El agent avisó")} {h.errors.length} {h.errors.length === 1 ? tr("problem", "problema") : tr("problems", "problemas")} {tr("while reading", "al leer")}</summary>
         <ul class="mt-2 list-inside list-disc">{#each h.errors as e (e)}<li>{e}</li>{/each}</ul>
       </details>
     {/if}
@@ -261,7 +262,7 @@
 <Icono objetivo={icono} cerrar={() => (icono = null)} guardado={pagina.recargar} />
 
 {#snippet red(rx: string, tx: string)}
-  <span class="inline-flex items-center gap-1 [&_svg]:size-3"><ArrowDown aria-label="Recibe" />{rx}<ArrowUp class="ms-2" aria-label="Envía" />{tx}</span>
+  <span class="inline-flex items-center gap-1 [&_svg]:size-3"><ArrowDown aria-label={tr("Receives", "Recibe")} />{rx}<ArrowUp class="ms-2" aria-label={tr("Sends", "Envía")} />{tx}</span>
 {/snippet}
 
 {#snippet contenedores(host: HostHardware)}
@@ -269,10 +270,10 @@
     <Table.Root>
       <Table.Header class="bg-muted">
         <Table.Row class="hover:bg-transparent">
-          <Table.Head class="ps-4">Stack o contenedor</Table.Head>
+          <Table.Head class="ps-4">{tr("Stack or container", "Stack o contenedor")}</Table.Head>
           <Table.Head>CPU</Table.Head>
-          <Table.Head class="hidden md:table-cell">Red</Table.Head>
-          <Table.Head>Memoria</Table.Head>
+          <Table.Head class="hidden md:table-cell">{tr("Network", "Red")}</Table.Head>
+          <Table.Head>{tr("Memory", "Memoria")}</Table.Head>
         </Table.Row>
       </Table.Header>
       <Table.Body>
@@ -309,12 +310,12 @@
               </Table.Row>
             {/each}
             <Table.Row class="bg-muted/50">
-              <Table.Cell colspan={4} class="ps-16"><a class="hover:underline" href={r.href}>Abrir el stack</a></Table.Cell>
+              <Table.Cell colspan={4} class="ps-16"><a class="hover:underline" href={r.href}>{tr("Open the stack", "Abrir el stack")}</a></Table.Cell>
             </Table.Row>
           {/if}
         {/each}
         {#if host.moreCount}
-          <Table.Row class="hover:bg-transparent"><Table.Cell colspan={4} class="text-muted-foreground ps-4 text-chico">Y {host.moreCount} más, que usan menos memoria.</Table.Cell></Table.Row>
+          <Table.Row class="hover:bg-transparent"><Table.Cell colspan={4} class="text-muted-foreground ps-4 text-chico">{tr(`And ${host.moreCount} more, using less memory.`, `Y ${host.moreCount} más, que usan menos memoria.`)}</Table.Cell></Table.Row>
         {/if}
       </Table.Body>
     </Table.Root>

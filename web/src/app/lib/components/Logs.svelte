@@ -5,11 +5,12 @@
   estirarlo hasta el borde de la ventana (dentro de una hoja).
 -->
 <script lang="ts">
+  import { tr } from "$lib/i18n.ts";
   import { onMount } from "svelte";
   import { Viewer } from "../../../viewer.ts";
   import VisorCuerpo from "./VisorCuerpo.svelte";
 
-  let { stream, replicas = [], activo = true, rotulo = "los logs", fijo = false }: { stream: string; replicas?: string[]; activo?: boolean; rotulo?: string; fijo?: boolean } = $props();
+  let { stream, replicas = [], activo = true, rotulo = tr("the logs", "los logs"), fijo = false }: { stream: string; replicas?: string[]; activo?: boolean; rotulo?: string; fijo?: boolean } = $props();
   let raiz: HTMLElement;
   let visor = $state.raw<Viewer | null>(null);
 

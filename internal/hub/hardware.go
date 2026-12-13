@@ -278,7 +278,7 @@ func (s *server) hardwarePage(w http.ResponseWriter, r *http.Request) {
 	if st, ok := s.prefs.(hwLayoutStore); ok {
 		order, err := st.HWHosts(r.Context())
 		if err != nil {
-			s.logger.Error("leer el orden de los hosts", "err", err)
+			s.logger.Error("reading the host order", "err", err)
 		}
 		pos := func(name string) int {
 			if i := slices.Index(order, name); i >= 0 {
@@ -301,7 +301,7 @@ func (s *server) hardwarePage(w http.ResponseWriter, r *http.Request) {
 		editable = true
 		layout, err := st.HWLayout(r.Context(), sel)
 		if err != nil {
-			s.logger.Error("leer el diseño de Hardware", "host", sel, "err", err)
+			s.logger.Error("reading the Hardware layout", "host", sel, "err", err)
 		}
 		for i := range hw {
 			if hw[i].Name == sel {
@@ -409,12 +409,12 @@ func hostTiles(sys agent.System, m *agent.HostMetrics) []tile {
 	// La barra de la carga es la carga de 1 minuto sobre los hilos: 100 %
 	// es tener todos ocupados. Una LXC no la manda (sería la del host).
 	if l := m.Load; l != nil {
-		load := strings.ReplaceAll(fmt.Sprintf("%.2f · %.2f · %.2f", l[0], l[1], l[2]), ".", ",")
+		load := i18n.T(fmt.Sprintf("%.2f · %.2f · %.2f", l[0], l[1], l[2]), strings.ReplaceAll(fmt.Sprintf("%.2f · %.2f · %.2f", l[0], l[1], l[2]), ".", ","))
 		var loadPct float64
 		if sys.Host.Threads > 0 {
 			loadPct = pct(l[0], float64(sys.Host.Threads))
 		}
-		ts = append(ts, newTile("load", i18n.T("Load", "Carga"), "monitor_heart", strings.Replace(fmt.Sprintf("%.2f", l[0]), ".", ",", 1), load+i18n.T(" over 1, 5 and 15 min", " en 1, 5 y 15 min"), loadPct, loadPct >= 90))
+		ts = append(ts, newTile("load", i18n.T("Load", "Carga"), "monitor_heart", i18n.Decimal(fmt.Sprintf("%.2f", l[0])), load+i18n.T(" over 1, 5 and 15 min", " en 1, 5 y 15 min"), loadPct, loadPct >= 90))
 	}
 	if len(m.Temps) > 0 {
 		hot := slices.MaxFunc(m.Temps, func(a, b agent.TempValue) int { return cmp.Compare(a.Celsius, b.Celsius) })

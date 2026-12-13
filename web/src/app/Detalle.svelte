@@ -4,6 +4,7 @@
   con su menú) y las acciones.
 -->
 <script lang="ts">
+  import { tr } from "$lib/i18n.ts";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Play from "@lucide/svelte/icons/play";
   import type { ApiCard, PageData } from "$lib/api.gen.ts";
@@ -68,7 +69,7 @@
   {/if}
   {#if card.members.length}
     <section class="flex flex-col gap-2">
-      <h3 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">Servicios del stack</h3>
+      <h3 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">{tr("Stack services", "Servicios del stack")}</h3>
       <div class="ring-border divide-y rounded-caja ring-1">
         {#each card.members as m (m.key)}
           <div class="flex items-center gap-3 px-3 py-2">
@@ -85,11 +86,11 @@
   {/if}
 </div>
 <footer class="flex gap-2 border-t p-4">
-  {#if card.href}<Button href={card.href} size="lg" class="flex-1">Abrir la página</Button>{/if}
+  {#if card.href}<Button href={card.href} size="lg" class="flex-1">{tr("Open the page", "Abrir la página")}</Button>{/if}
   {#if card.upHref}
-    <Button variant="outline" size="lg" onclick={() => act({ kind: "up", href: card.upHref ?? "", name: card.name })}><Play />Levantar</Button>
+    <Button variant="outline" size="lg" onclick={() => act({ kind: "up", href: card.upHref ?? "", name: card.name })}><Play />{tr("Start", "Levantar")}</Button>
   {:else if card.url}
-    <Button variant="outline" size="lg" href={card.url} target="_blank" rel="noopener"><ExternalLink />Abrir</Button>
+    <Button variant="outline" size="lg" href={card.url} target="_blank" rel="noopener"><ExternalLink />{tr("Open", "Abrir")}</Button>
   {/if}
   <MenuServicio {card} {act} variante="outline" />
 </footer>

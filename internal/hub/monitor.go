@@ -440,7 +440,7 @@ func (m *Monitor) Checks(id string) []CheckView {
 	for _, c := range svc.Checks {
 		v := CheckView{Kind: c.Kind, Target: c.Target}
 		if c.Kind == catalog.CheckDNS && c.Resolver != "" {
-			v.Target += " en " + c.Resolver
+			v.Target += i18n.T(" at ", " en ") + c.Resolver
 		}
 		if c.Kind == catalog.CheckPush {
 			v.Target = ""

@@ -4,6 +4,7 @@
 // El contenido llega en <textarea> dentro de la página (html/template lo
 // escapa); el editor se arma encima y los textarea quedan como fuente.
 
+import { tr } from "./app/lib/i18n.ts";
 import { EditorState, Compartment, type Extension } from "@codemirror/state";
 import {
   EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter,
@@ -171,11 +172,11 @@ async function post<T>(url: string, body?: unknown): Promise<[number, Reply<T>]>
       credentials: "same-origin",
     });
   } catch {
-    return [0, { error: "No se pudo hablar con el hub. ¿Hay conexión?" } as Reply<T>];
+    return [0, { error: tr("Could not reach the hub. Is there a connection?", "No se pudo hablar con el hub. ¿Hay conexión?") } as Reply<T>];
   }
   const type = res.headers.get("Content-Type") || "";
   if (!type.includes("application/json")) {
-    return [res.status, { error: "La sesión venció o el hub contestó otra cosa. Recargá la página." } as Reply<T>];
+    return [res.status, { error: tr("The session expired or the hub answered something else. Reload the page.", "La sesión venció o el hub contestó otra cosa. Recargá la página.") } as Reply<T>];
   }
   return [res.status, await res.json()];
 }
@@ -342,7 +343,7 @@ export class Compose {
       this.current = name;
     }
     const f = this.files[name];
-    this.pathEl.textContent = f.path + (f.hash ? "" : " (no existe: se crea al guardar)");
+    this.pathEl.textContent = f.path + (f.hash ? "" : tr(" (does not exist: it is created on save)", " (no existe: se crea al guardar)"));
     this.updateDirty();
     if (!f.timer && f.checked !== this.text(name)) this.check(name);
     this.renderIssues();
@@ -382,7 +383,7 @@ export class Compose {
       });
     } else {
       f.issues = null;
-      f.checkFail = res.error || `el hub contestó ${status}`;
+      f.checkFail = res.error || tr(`the hub answered ${status}`, `el hub contestó ${status}`);
     }
     const diags = (f.issues || []).filter((i) => i.from !== undefined).map((i) => ({
       from: i.from!, to: i.to!, severity: i.severity, message: i.message,
@@ -403,11 +404,11 @@ export class Compose {
     const warns = issues.length - errors;
     // Las clases son de Tailwind y no se pisan: el estado va en data-estado.
     let text: string, estado = "";
-    if (f.timer || f.checked !== this.text(this.current)) text = "Revisando…";
-    else if (f.checkFail) { text = `No se pudo revisar: ${f.checkFail}`; estado = "degraded"; }
-    else if (!issues.length) text = "Sin problemas";
+    if (f.timer || f.checked !== this.text(this.current)) text = tr("Checking…", "Revisando…");
+    else if (f.checkFail) { text = tr(`Could not check: ${f.checkFail}`, `No se pudo revisar: ${f.checkFail}`); estado = "degraded"; }
+    else if (!issues.length) text = tr("No problems", "Sin problemas");
     else {
-      text = [errors && plural(errors, "error", "errores"), warns && plural(warns, "aviso", "avisos")].filter(Boolean).join(" · ");
+      text = [errors && plural(errors, "error", tr("errors", "errores")), warns && plural(warns, tr("warning", "aviso"), tr("warnings", "avisos"))].filter(Boolean).join(" · ");
       estado = errors ? "down" : "degraded";
     }
     c.dataset.estado = estado;
@@ -428,10 +429,10 @@ export class Compose {
       if (i.line) {
         let at: HTMLElement;
         if (jump) {
-          at = el("a", "issue-line", `Línea ${i.line}`);
+          at = el("a", "issue-line", `${tr("Line", "Línea")} ${i.line}`);
           (at as HTMLAnchorElement).href = "#";
           at.addEventListener("click", (e) => { e.preventDefault(); this.jumpTo(i.line!); });
-        } else at = el("span", "issue-line", `Línea ${i.line}`);
+        } else at = el("span", "issue-line", `${tr("Line", "Línea")} ${i.line}`);
         row.append(at, " ");
       }
       row.append(i.message);
@@ -481,19 +482,19 @@ export class Compose {
     try {
       const [status, res] = await post<AgentCheckResult>(`${this.base}/files/${name}/check`, { content });
       if (status === 200 || status === 422) this.applyCheck(name, content, status, res);
-      if (status === 422) return this.showMessage("error", "docker compose config rechazó el archivo: no se guardó. Los problemas están marcados en el editor y listados arriba.");
+      if (status === 422) return this.showMessage("error", tr("docker compose config rejected the file: it was not saved. The problems are marked in the editor and listed above.", "docker compose config rechazó el archivo: no se guardó. Los problemas están marcados en el editor y listados arriba."));
       if (status !== 200) return this.showError(res);
-      if (!res.diff) return this.showMessage("info", "Sin cambios respecto de lo que hay en el disco.");
+      if (!res.diff) return this.showMessage("info", tr("No changes compared with what is on disk.", "Sin cambios respecto de lo que hay en el disco."));
       if (!(await this.confirmDiff(f, res.diff, f.issues || []))) return;
 
       const [st2, saved] = await post<AgentWriteResult>(`${this.base}/files/${name}`, { content, hash: f.hash });
       if (st2 !== 200) return this.showError(saved, st2 === 409);
       f.hash = saved.hash!;
       f.saved = content;
-      let text = `Se guardó ${f.path.split("/").pop()}.`;
+      let text = tr(`Saved ${f.path.split("/").pop()}.`, `Se guardó ${f.path.split("/").pop()}.`);
       if (saved.commit) text += ` Commit ${saved.commit}.`;
       if (saved.notice) text += ` ${saved.notice}`;
-      text += " Para aplicar el cambio, Up.";
+      text += tr(" To apply the change, Up.", " Para aplicar el cambio, Up.");
       this.showMessage(saved.notice ? "warn" : "ok", text);
       this.showFile(name);
     } finally {
@@ -545,9 +546,9 @@ export class Compose {
   }
 
   showError(res: Partial<AgentErrorBody>, conflict?: boolean): void {
-    const t = this.showMessage("error", res.error || "Error desconocido.", res.output);
-    if (conflict && /recarg/i.test(res.error || "")) {
-      const b = el("button", "btn outlined", "Recargar");
+    const t = this.showMessage("error", res.error || tr("Unknown error.", "Error desconocido."), res.output);
+    if (conflict && /reload|recarg/i.test(res.error || "")) {
+      const b = el("button", "btn outlined", tr("Reload", "Recargar"));
       b.addEventListener("click", () => {
         this.files[this.current].saved = this.text(this.current); // sin el aviso de cambios sin guardar
         for (const n of Object.keys(this.files)) this.files[n].saved = this.text(n);
@@ -585,7 +586,7 @@ export class Compose {
   watchRun(url: string, action: string): void {
     this.setBusy(true);
     this.output.hidden = false;
-    this.output.querySelector(".run-title")!.textContent = `Salida de ${action}`;
+    this.output.querySelector(".run-title")!.textContent = tr(`Output of ${action}`, `Salida de ${action}`);
     this.viewer.open(url);
     this.fitHeight();
     this.output.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -594,7 +595,7 @@ export class Compose {
   actionEnded(data: RunEnd | null): [string, string] | null {
     this.setBusy(false);
     if (!data) return null; // se perdió la conexión: el visor ya lo dice
-    return data.ok ? ["up", "Terminó bien"] : ["down", "Falló"];
+    return data.ok ? ["up", tr("Finished OK", "Terminó bien")] : ["down", tr("Failed", "Falló")];
   }
 }
 

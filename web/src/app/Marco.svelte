@@ -1,6 +1,6 @@
 <!--
   Marco de la interfaz: el lateral con las secciones, los hosts y
-  las utilidades en la computadora; la barra de abajo con "Más" en el
+  las utilidades en la computadora; la barra de abajo con tr("More", "Más") en el
   teléfono. La sección activa va invertida («Líneas»).
 -->
 <script lang="ts" module>
@@ -19,13 +19,13 @@
 </script>
 
 <script lang="ts">
+  import { tr } from "$lib/i18n.ts";
   import type { Component, Snippet } from "svelte";
   import Activity from "@lucide/svelte/icons/activity";
   import Server from "@lucide/svelte/icons/server";
   import Cpu from "@lucide/svelte/icons/cpu";
   import Radar from "@lucide/svelte/icons/radar";
   import EyeOff from "@lucide/svelte/icons/eye-off";
-  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Download from "@lucide/svelte/icons/download";
   import LogOut from "@lucide/svelte/icons/log-out";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
@@ -39,11 +39,12 @@
   import { getJSON, getPortada, post } from "$lib/api.ts";
   import Avisos from "./Avisos.svelte";
   import Paleta from "./Paleta.svelte";
+  import Idioma from "./Idioma.svelte";
   import { cn } from "$lib/utils.ts";
 
   let {
     titulo,
-    activo = "Servicios",
+    activo = tr("Services", "Servicios"),
     sub = "",
     acciones,
     portada,
@@ -89,14 +90,13 @@
     n?: number;
   }
   const secciones: Destino[] = $derived([
-    { t: "Servicios", i: Server, u: "/" },
+    { t: tr("Services", "Servicios"), i: Server, u: "/" },
     { t: "Hardware", i: Cpu, u: "/hardware" },
-    { t: "Descubiertos", i: Radar, u: "/discovered", n: descubiertos },
-    { t: "Ocultos", i: EyeOff, u: "/hidden", n: ocultos },
+    { t: tr("Discovered", "Descubiertos"), i: Radar, u: "/discovered", n: descubiertos },
+    { t: tr("Hidden", "Ocultos"), i: EyeOff, u: "/hidden", n: ocultos },
   ]);
   const utilidades: Destino[] = [
-    { t: "Muestrario", i: LayoutGrid, u: "/muestrario" },
-    { t: "Exportar maestro.yaml", i: Download, u: "/export" },
+    { t: tr("Export maestro.yaml", "Exportar maestro.yaml"), i: Download, u: "/export" },
   ];
   let mas = $state(false);
   let paleta = $state(false);
@@ -147,7 +147,7 @@
 
 {#snippet botonAvisos()}
   <button onclick={abrirAvisos} class={cn("hover:bg-muted flex w-full items-center gap-2 rounded-control px-2 py-2 text-rotulo font-medio uppercase tracking-rotulo [&_svg]:size-4", avisos?.level === "down" && "text-mal", avisos?.level === "degraded" && "text-aviso")}>
-    {#if avisos?.level}<BellRing />{:else}<Bell />{/if}Avisos
+    {#if avisos?.level}<BellRing />{:else}<Bell />{/if}{tr("Alerts", "Avisos")}
     {#if sinLeer}<Badge class="ms-auto">{sinLeer > 99 ? "99+" : sinLeer}</Badge>{/if}
   </button>
 {/snippet}
@@ -162,7 +162,7 @@
 {#snippet salir()}
   {#if !demo}
     <form method="post" action="/logout">
-      <button class="hover:bg-muted flex w-full items-center gap-2 rounded-control px-2 py-2 text-rotulo font-medio uppercase tracking-rotulo [&_svg]:size-4"><LogOut />Salir</button>
+      <button class="hover:bg-muted flex w-full items-center gap-2 rounded-control px-2 py-2 text-rotulo font-medio uppercase tracking-rotulo [&_svg]:size-4"><LogOut />{tr("Sign out", "Salir")}</button>
     </form>
   {/if}
 {/snippet}
@@ -188,6 +188,7 @@
     {@render listaHosts()}
     <nav class="mt-auto flex flex-col gap-1">
       {#each utilidades as d (d.t)}{@render enlace(d, d.t === activo)}{/each}
+      <Idioma />
       {@render salir()}
     </nav>
   </aside>
@@ -207,7 +208,7 @@
       {#each secciones.slice(0, 3) as d (d.t)}
         {@render boton(d.t, d.i, d.t === activo, d.u, d.n)}
       {/each}
-      {@render boton("Más", Ellipsis, false, "", ocultos + sinLeer, () => (mas = true))}
+      {@render boton(tr("More", "Más"), Ellipsis, false, "", ocultos + sinLeer, () => (mas = true))}
     </nav>
   </div>
 </div>
@@ -229,15 +230,16 @@
   {/if}
 {/snippet}
 
-<Hoja abierta={mas} cerrar={() => (mas = false)} titulo="Más">
+<Hoja abierta={mas} cerrar={() => (mas = false)} titulo={tr("More", "Más")}>
   <div class="flex flex-col gap-4 p-4">
     <nav class="flex flex-col gap-1">
       {@render botonAvisos()}
       {#each [secciones[3], ...utilidades] as d (d.t)}{@render enlace(d, d.t === activo)}{/each}
+      <Idioma />
       {@render salir()}
     </nav>
     {@render listaHosts()}
-    <Button variant="outline" onclick={() => (mas = false)}>Cerrar</Button>
+    <Button variant="outline" onclick={() => (mas = false)}>{tr("Close", "Cerrar")}</Button>
   </div>
 </Hoja>
 

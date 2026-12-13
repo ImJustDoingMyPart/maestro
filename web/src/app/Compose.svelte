@@ -8,6 +8,7 @@
   recarga, la navegación de la aplicación (guardia en lib/ruta.svelte.ts).
 -->
 <script lang="ts">
+  import { tr } from "$lib/i18n.ts";
   import { guardia } from "$lib/ruta.svelte.ts";
   import { onMount } from "svelte";
   import CircleAlert from "@lucide/svelte/icons/circle-alert";
@@ -65,7 +66,7 @@
 {:else}
   <section class="flex flex-col gap-4" data-compose bind:this={raiz} data-base={st.base} data-run={st.run || undefined} data-run-name={st.runName || undefined} data-busy={st.busy ? "" : undefined}>
     <div class="flex flex-wrap items-center gap-3">
-      <ToggleGroup.Root type="single" size="sm" class="file-tabs" aria-label="Archivo" value={archivo} onValueChange={(v) => v && (archivo = v)}>
+      <ToggleGroup.Root type="single" size="sm" class="file-tabs" aria-label={tr("File", "Archivo")} value={archivo} onValueChange={(v) => v && (archivo = v)}>
         <ToggleGroup.Item value="compose" data-value="compose">{base(st.compose?.path) || "compose.yml"}</ToggleGroup.Item>
         <ToggleGroup.Item value="env" data-value="env">.env</ToggleGroup.Item>
       </ToggleGroup.Root>
@@ -79,17 +80,17 @@
     {#if st.services?.length !== 1}
       <p class="nota text-muted-foreground text-chico">
         {#if st.services?.length}
-          Las acciones valen para el stack entero: {#each st.services as s, i (s.href)}{i ? ", " : ""}<a class="underline" href={s.href}>{s.name}</a>{/each}.
+          {tr("Actions apply to the whole stack:", "Las acciones valen para el stack entero:")} {#each st.services as s, i (s.href)}{i ? ", " : ""}<a class="underline" href={s.href}>{s.name}</a>{/each}.
         {:else}
-          El stack no tiene contenedores: está bajado o nunca se levantó.
+          {tr("The stack has no containers: it is down or was never started.", "El stack no tiene contenedores: está bajado o nunca se levantó.")}
         {/if}
       </p>
     {/if}
-    <p class="compose-busy text-aviso text-chico" hidden>Hay una operación en curso en este stack.</p>
+    <p class="compose-busy text-aviso text-chico" hidden>{tr("An operation is in progress on this stack.", "Hay una operación en curso en este stack.")}</p>
 
     <section class="run-output relative flex flex-col gap-3" data-logs hidden>
-      <h3 class="run-title font-medio">Salida</h3>
-      <VisorCuerpo rotulo="la salida" />
+      <h3 class="run-title font-medio">{tr("Output", "Salida")}</h3>
+      <VisorCuerpo rotulo={tr("the output", "la salida")} />
     </section>
 
     <div class="compose-msg group ring-border flex flex-col gap-2 rounded-caja p-3 ring-1 data-[kind=error]:ring-mal data-[kind=warn]:ring-aviso data-[kind=ok]:ring-bien" hidden role="status">
@@ -99,7 +100,7 @@
         <TriangleAlert class="text-aviso hidden group-data-[kind=warn]:block" />
         <CircleAlert class="text-mal hidden group-data-[kind=error]:block" />
         <div class="msg-text flex-1"></div>
-        <Button variant="ghost" size="icon-xs" data-dismiss aria-label="Cerrar"><X /></Button>
+        <Button variant="ghost" size="icon-xs" data-dismiss aria-label={tr("Close", "Cerrar")}><X /></Button>
       </div>
       <pre class="msg-output bg-muted overflow-auto rounded-caja p-3 text-chico" hidden></pre>
     </div>
@@ -113,8 +114,8 @@
       <span class="editor-path text-muted-foreground min-w-0 truncate text-chico"></span>
       <span class="editor-check text-muted-foreground text-chico data-[estado=degraded]:text-aviso data-[estado=down]:text-mal" role="status"></span>
       <div class="ms-auto flex gap-2">
-        <Button size="sm" variant="ghost" data-revert disabled><Undo />Descartar</Button>
-        <Button size="sm" data-save disabled><Save />Guardar</Button>
+        <Button size="sm" variant="ghost" data-revert disabled><Undo />{tr("Discard", "Descartar")}</Button>
+        <Button size="sm" data-save disabled><Save />{tr("Save", "Guardar")}</Button>
       </div>
     </div>
 
@@ -126,8 +127,8 @@
 
     <dialog class="diff-dialog {dialogo}">
       <div class="flex flex-col gap-4">
-        <h2 class="font-medio">Guardar <span class="diff-file"></span></h2>
-        <p class="text-muted-foreground text-chico">Antes de escribir se validó con docker compose config. Si la carpeta es un repo de git, se hace un commit solo de este archivo.</p>
+        <h2 class="font-medio">{tr("Save", "Guardar")} <span class="diff-file"></span></h2>
+        <p class="text-muted-foreground text-chico">{tr("It was validated with docker compose config before writing. If the folder is a git repository, only this file is committed.", "Antes de escribir se validó con docker compose config. Si la carpeta es un repo de git, se hace un commit solo de este archivo.")}</p>
         <div class="diff-warnings {problemas}" hidden>
           <TriangleAlert class="text-aviso size-4 shrink-0 group-data-[estado=down]:hidden" />
           <CircleAlert class="text-mal hidden size-4 shrink-0 group-data-[estado=down]:block" />
@@ -135,18 +136,18 @@
         </div>
         <pre class="diff bg-muted overflow-auto rounded-caja p-3 text-chico"></pre>
         <div class="flex justify-end gap-2">
-          <Button variant="outline" data-cancel>Cancelar</Button>
-          <Button data-confirm><Save />Guardar</Button>
+          <Button variant="outline" data-cancel>{tr("Cancel", "Cancelar")}</Button>
+          <Button data-confirm><Save />{tr("Save", "Guardar")}</Button>
         </div>
       </div>
     </dialog>
 
     <dialog class="down-dialog {dialogo}">
       <div class="flex flex-col gap-4">
-        <h2 class="font-medio">¿Bajar el stack {st.project}?</h2>
-        <p>docker compose down detiene y borra los contenedores{(st.services?.length ?? 0) > 1 ? " de los " + st.services?.length + " servicios" : ""}. Los volúmenes y los datos quedan. Se vuelve a levantar con Up.</p>
+        <h2 class="font-medio">{tr(`Take down the ${st.project} stack?`, `¿Bajar el stack ${st.project}?`)}</h2>
+        <p>{tr(`docker compose down stops and removes the containers${(st.services?.length ?? 0) > 1 ? " of the " + st.services?.length + " services" : ""}. Volumes and data are kept. Start it again with Up.`, `docker compose down detiene y borra los contenedores${(st.services?.length ?? 0) > 1 ? " de los " + st.services?.length + " servicios" : ""}. Los volúmenes y los datos quedan. Se vuelve a levantar con Up.`)}</p>
         <div class="flex justify-end gap-2">
-          <Button variant="outline" data-cancel>Cancelar</Button>
+          <Button variant="outline" data-cancel>{tr("Cancel", "Cancelar")}</Button>
           <Button variant="destructive" data-confirm><Square />Down</Button>
         </div>
       </div>

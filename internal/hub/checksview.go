@@ -297,7 +297,8 @@ func plural(n int, one, many string) string {
 // shownReason es el motivo de un evento para mostrar al lado de su estado:
 // el "arriba" de un evento a Up repetiría la etiqueta ("Arriba: arriba").
 func shownReason(reason string) string {
-	if reason == "arriba" {
+	// En cualquiera de los dos idiomas: los eventos guardados no cambian.
+	if reason == "arriba" || reason == "up" {
 		return ""
 	}
 	return reason

@@ -8,6 +8,8 @@
 // ruta.n cambia en cada navegación: App.svelte vuelve a montar la pantalla
 // cuando cambia (aunque la URL sea la misma, como un clic en la sección
 // activa, que la refresca).
+import { tr } from "./i18n.ts";
+
 export const ruta = $state({ n: 0 });
 
 let rutas: RegExp[] = [];
@@ -25,7 +27,7 @@ export function guardia(f: () => boolean): () => void {
 
 function puedeIrse(): boolean {
   if (![...guardias].some((g) => g())) return true;
-  return confirm("Hay cambios sin guardar. ¿Salir igual?");
+  return confirm(tr("There are unsaved changes. Leave anyway?", "Hay cambios sin guardar. ¿Salir igual?"));
 }
 
 // interna dice si la URL es una pantalla de la aplicación.

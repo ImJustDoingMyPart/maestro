@@ -318,7 +318,7 @@ func (a *alerter) sendOutbox(ctx context.Context, ob outboxStore, wake <-chan st
 			}
 			switch {
 			case time.Since(it.Created) > outboxMaxAge:
-				a.logger.Warn("saved alert is too old: not sending it", "service", it.Service, "de", it.Created)
+				a.logger.Warn("saved alert is too old: not sending it", "service", it.Service, "from", it.Created)
 			case it.Chat < 0 || it.Chat >= len(a.chats):
 				a.logger.Warn("saved alert for a chat that is no longer in maestro.yaml", "service", it.Service)
 			default:
@@ -401,7 +401,7 @@ func (a *alerter) sendRetrying(ctx context.Context, chat, text string) error {
 			return err
 		}
 		d := max(retryWaits[i], after)
-		a.logger.Warn("Telegram did not take the alert; retrying", "en", d, "err", err)
+		a.logger.Warn("Telegram did not take the alert; retrying", "in", d, "err", err)
 		if !a.wait(ctx, d) {
 			return ctx.Err()
 		}

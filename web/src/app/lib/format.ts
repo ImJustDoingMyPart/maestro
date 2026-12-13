@@ -1,7 +1,9 @@
 // Horas en la zona del navegador (el hub corre en UTC).
 
-const timeFmt = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-const dateTimeFmt = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+import { locale } from "./i18n.ts";
+
+const timeFmt = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+const dateTimeFmt = new Intl.DateTimeFormat(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 
 function valid(t: string | number | Date | null | undefined): Date | null {
   if (!t || String(t).startsWith("0001-")) return null;
@@ -23,7 +25,7 @@ export function dateTime(t: string | null | undefined): string {
 
 // cpu da "12,4 %" (porcentaje de un núcleo, como docker stats); "—" sin
 // medición.
-const decimal = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
+const decimal = new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 });
 export const cpu = (v: number | null | undefined): string => (v == null ? "—" : decimal.format(v) + " %");
 
 // bytes da "512 MiB" o "2,1 GiB"; "—" sin medición.

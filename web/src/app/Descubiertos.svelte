@@ -4,6 +4,7 @@
   primero. Mostrar los pasa a la portada; Volver a la bandeja los saca.
 -->
 <script lang="ts">
+  import { tr } from "$lib/i18n.ts";
   import Eye from "@lucide/svelte/icons/eye";
   import FileText from "@lucide/svelte/icons/file-text";
   import Inbox from "@lucide/svelte/icons/inbox";
@@ -51,22 +52,22 @@
   }
 </script>
 
-<Marco titulo="Descubiertos" activo="Descubiertos" {demo}>
-  <p class="nota text-muted-foreground">Unidades y timers de systemd, LXC y VMs de Proxmox que encontraron los agents. No van a la portada hasta que se los muestra; una unidad que falla avisa igual.</p>
+<Marco titulo={tr("Discovered", "Descubiertos")} activo={tr("Discovered", "Descubiertos")} {demo}>
+  <p class="nota text-muted-foreground">{tr("systemd units and timers, and Proxmox LXCs and VMs found by the agents. They do not go to the home page until you show them; a failing unit alerts anyway.", "Unidades y timers de systemd, LXC y VMs de Proxmox que encontraron los agents. No van a la portada hasta que se los muestra; una unidad que falla avisa igual.")}</p>
   <Aviso texto={error || pagina.error} />
   {#if pagina.data?.found?.length}
     <div class="flex flex-wrap items-center gap-4">
       <InputGroup.Root class="w-full sm:w-auto">
-        <InputGroup.Input placeholder="Filtrar" aria-label="Filtrar descubiertos" bind:value={busqueda} />
+        <InputGroup.Input placeholder={tr("Filter", "Filtrar")} aria-label={tr("Filter discovered items", "Filtrar descubiertos")} bind:value={busqueda} />
         <InputGroup.Addon><Search /></InputGroup.Addon>
       </InputGroup.Root>
-      <div class="flex items-center gap-2"><Checkbox id="solo-fallas" bind:checked={soloFallas} /><Label for="solo-fallas">Solo lo que falla</Label></div>
+      <div class="flex items-center gap-2"><Checkbox id="solo-fallas" bind:checked={soloFallas} /><Label for="solo-fallas">{tr("Only what is failing", "Solo lo que falla")}</Label></div>
     </div>
     {#each hosts as h (h.host)}
       <section class="flex flex-col gap-2">
         <div class="flex items-center gap-2">
           <h2 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">{h.host}</h2>
-          {#if h.failing}<Badge variant="destructive">{h.failing} con fallas</Badge>{/if}
+          {#if h.failing}<Badge variant="destructive">{h.failing} {tr("failing", "con fallas")}</Badge>{/if}
         </div>
         <div class="bg-card ring-border divide-y overflow-hidden rounded-caja ring-1">
           {#each h.filas as r (r.key)}
@@ -76,26 +77,26 @@
                 <span class="truncate font-medio">{r.label}</span>
                 <span class="text-muted-foreground truncate text-chico" title={r.sub}>{r.sub}</span>
               </a>
-              <Button variant="ghost" size="icon-sm" title="Cambiar ícono" aria-label={"Cambiar el ícono de " + r.label} disabled={demo} onclick={() => (icono = { key: r.key, name: r.label, icon: r.iconSet })}><ImageIcon /></Button>
+              <Button variant="ghost" size="icon-sm" title={tr("Change icon", "Cambiar ícono")} aria-label={tr("Change the icon of ", "Cambiar el ícono de ") + r.label} disabled={demo} onclick={() => (icono = { key: r.key, name: r.label, icon: r.iconSet })}><ImageIcon /></Button>
               {#if r.inFile}
-                <Button variant="outline" size="sm" disabled title="Está declarado en maestro.yaml: se cambia ahí"><FileText /><span class="hidden sm:inline">En el archivo</span></Button>
+                <Button variant="outline" size="sm" disabled title={tr("It is declared in maestro.yaml: change it there", "Está declarado en maestro.yaml: se cambia ahí")}><FileText /><span class="hidden sm:inline">{tr("In the file", "En el archivo")}</span></Button>
               {:else if r.shown}
-                <Button variant="outline" size="sm" title="Sacarlo de la portada" disabled={demo || ocupado === r.key} onclick={() => accion("/discovered/unshow", r.key)}><Inbox /><span class="hidden sm:inline">Volver a la bandeja</span></Button>
+                <Button variant="outline" size="sm" title={tr("Take it off the home page", "Sacarlo de la portada")} disabled={demo || ocupado === r.key} onclick={() => accion("/discovered/unshow", r.key)}><Inbox /><span class="hidden sm:inline">{tr("Back to the tray", "Volver a la bandeja")}</span></Button>
               {:else}
-                <Button size="sm" title="Pasarlo a la portada" disabled={demo || ocupado === r.key} onclick={() => accion("/discovered/show", r.key)}><Eye /><span class="hidden sm:inline">Mostrar</span></Button>
+                <Button size="sm" title={tr("Put it on the home page", "Pasarlo a la portada")} disabled={demo || ocupado === r.key} onclick={() => accion("/discovered/show", r.key)}><Eye /><span class="hidden sm:inline">{tr("Show", "Mostrar")}</span></Button>
               {/if}
             </div>
           {/each}
         </div>
       </section>
     {/each}
-    {#if !hosts.length}<p class="text-muted-foreground">Nada coincide con el filtro.</p>{/if}
+    {#if !hosts.length}<p class="text-muted-foreground">{tr("Nothing matches the filter.", "Nada coincide con el filtro.")}</p>{/if}
   {:else if pagina.data}
     <Empty.Root class="border">
       <Empty.Header>
         <Empty.Media variant="icon"><Radar /></Empty.Media>
-        <Empty.Title>Todavía no hay nada descubierto</Empty.Title>
-        <Empty.Description>Las unidades de systemd y las LXC y VMs de Proxmox llegan con los agents de esos hosts.</Empty.Description>
+        <Empty.Title>{tr("Nothing discovered yet", "Todavía no hay nada descubierto")}</Empty.Title>
+        <Empty.Description>{tr("systemd units and Proxmox LXCs and VMs arrive with the agents on those hosts.", "Las unidades de systemd y las LXC y VMs de Proxmox llegan con los agents de esos hosts.")}</Empty.Description>
       </Empty.Header>
     </Empty.Root>
   {/if}

@@ -8,6 +8,7 @@
 //   data-stack   si está, las series se dibujan apiladas (suma)
 // El rango (1h, 24h, …) es uno para todos los gráficos: lo cambia
 // setRange y se recuerda en el navegador.
+import { locale, tr } from "./app/lib/i18n.ts";
 import uPlot from "uplot";
 import type { ChartLine, MetricsData } from "./app/lib/api.gen.ts";
 
@@ -28,7 +29,7 @@ try {
   // sin almacenamiento (ventana privada): queda el de siempre
 }
 
-const nf = (digits: number) => new Intl.NumberFormat("es-AR", { maximumFractionDigits: digits });
+const nf = (digits: number) => new Intl.NumberFormat(locale(), { maximumFractionDigits: digits });
 const n0 = nf(0), n1 = nf(1), n2 = nf(2);
 
 function bytes(v: Value): string {
@@ -118,10 +119,10 @@ function timeFormatter(span: number): (t: number) => string {
       : span <= 62 * 86400
         ? { day: "numeric", month: "short" }
         : { month: "short", year: "2-digit" };
-  const f = new Intl.DateTimeFormat("es-AR", opts);
+  const f = new Intl.DateTimeFormat(locale(), opts);
   return (t: number) => f.format(new Date(t * 1000));
 }
-const cursorTime = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short", hour12: false });
+const cursorTime = new Intl.DateTimeFormat(locale(), { dateStyle: "short", timeStyle: "short", hour12: false });
 
 // Ancho del eje y según la etiqueta más larga (ejemplo "axis autosize" de
 // uPlot): "97,7 KB/s" no se corta.
@@ -157,7 +158,7 @@ async function load(el: ChartEl): Promise<void> {
     data = await res.json();
   } catch (err) {
     el.dataset.state = "error";
-    el.querySelector("[data-chart-msg]")?.replaceChildren("No se pudieron leer los datos.");
+    el.querySelector("[data-chart-msg]")?.replaceChildren(tr("Could not read the data.", "No se pudieron leer los datos."));
     return;
   }
   if (!charts.has(el)) return; // se desmontó mientras esperaba
@@ -202,7 +203,7 @@ function draw(el: ChartEl, spec: ChartLine[], data: MetricsData): void {
   const hasData = data.t.length > 0 && data.series.some((s) => s.avg.some((v) => v != null));
   el.dataset.state = hasData ? "ok" : "empty";
   const msg = el.querySelector("[data-chart-msg]");
-  if (msg) msg.textContent = hasData ? "" : "Sin datos en este rango todavía.";
+  if (msg) msg.textContent = hasData ? "" : tr("No data in this range yet.", "Sin datos en este rango todavía.");
 
   const box = el.querySelector<HTMLElement>("[data-chart-plot]")!;
   box.replaceChildren();

@@ -4,12 +4,12 @@
   navega o abre cosas: nada de lo que se elige acá cambia un servicio.
 -->
 <script lang="ts">
+  import { tr } from "$lib/i18n.ts";
   import type { Component } from "svelte";
   import Server from "@lucide/svelte/icons/server";
   import Cpu from "@lucide/svelte/icons/cpu";
   import Radar from "@lucide/svelte/icons/radar";
   import EyeOff from "@lucide/svelte/icons/eye-off";
-  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Download from "@lucide/svelte/icons/download";
   import FileCode from "@lucide/svelte/icons/file-code";
   import ChartLine from "@lucide/svelte/icons/chart-line";
@@ -43,12 +43,11 @@
   }
 
   const pantallas: Opcion[] = [
-    { t: "Servicios", i: Server, hacer: () => ir("/") },
+    { t: tr("Services", "Servicios"), i: Server, hacer: () => ir("/") },
     { t: "Hardware", i: Cpu, hacer: () => ir("/hardware") },
-    { t: "Descubiertos", i: Radar, hacer: () => ir("/discovered") },
-    { t: "Ocultos", i: EyeOff, hacer: () => ir("/hidden") },
-    { t: "Muestrario", i: LayoutGrid, hacer: () => ir("/muestrario") },
-    { t: "Exportar maestro.yaml", i: Download, hacer: () => ir("/export") },
+    { t: tr("Discovered", "Descubiertos"), i: Radar, hacer: () => ir("/discovered") },
+    { t: tr("Hidden", "Ocultos"), i: EyeOff, hacer: () => ir("/hidden") },
+    { t: tr("Export maestro.yaml", "Exportar maestro.yaml"), i: Download, hacer: () => ir("/export") },
   ];
 
   // Cada servicio con página, y el compose y las métricas de cada tarjeta.
@@ -69,14 +68,14 @@
   const pestanas: Opcion[] = $derived.by(() => {
     const out: Opcion[] = [];
     for (const c of (datos?.groups ?? []).flatMap((g) => g.cards)) {
-      if (c.stackHref) out.push({ t: (c.members?.length ? "Stack " : "Compose de ") + c.name, i: FileCode, claves: [c.host, "compose"], hacer: () => ir(c.stackHref) });
-      if (c.metricsHref) out.push({ t: "Métricas de " + c.name, i: ChartLine, claves: [c.host, "métricas"], hacer: () => ir(c.metricsHref) });
+      if (c.stackHref) out.push({ t: (c.members?.length ? "Stack " : tr("Compose of ", "Compose de ")) + c.name, i: FileCode, claves: [c.host, "compose"], hacer: () => ir(c.stackHref) });
+      if (c.metricsHref) out.push({ t: tr("Metrics of ", "Métricas de ") + c.name, i: ChartLine, claves: [c.host, tr("metrics", "métricas")], hacer: () => ir(c.metricsHref) });
     }
     return out;
   });
   const acciones: Opcion[] = $derived([
-    { t: "Ver los avisos", i: Bell, hacer: verAvisos },
-    ...(demo ? [] : [{ t: "Salir", i: LogOut, hacer: salir }]),
+    { t: tr("See alerts", "Ver los avisos"), i: Bell, hacer: verAvisos },
+    ...(demo ? [] : [{ t: tr("Sign out", "Salir"), i: LogOut, hacer: salir }]),
   ]);
 
   function salir() {
@@ -111,12 +110,12 @@
 
 <Dialog.Root bind:open={abierta}>
   <Dialog.Content showCloseButton={false} class="gap-0 overflow-hidden p-0">
-    <Dialog.Title class="sr-only">Ir a…</Dialog.Title>
+    <Dialog.Title class="sr-only">{tr("Go to…", "Ir a…")}</Dialog.Title>
     <Command.Root filter={filtro}>
-      <Command.Input placeholder="Buscar una pantalla o un servicio" />
+      <Command.Input placeholder={tr("Search for a screen or a service", "Buscar una pantalla o un servicio")} />
       <Command.List>
-        <Command.Empty>Nada con ese nombre.</Command.Empty>
-        {#each [{ h: "Pantallas", l: pantallas }, { h: "Servicios", l: servicios }, { h: "Compose y métricas", l: pestanas }, { h: "Acciones", l: acciones }] as g (g.h)}
+        <Command.Empty>{tr("Nothing by that name.", "Nada con ese nombre.")}</Command.Empty>
+        {#each [{ h: tr("Screens", "Pantallas"), l: pantallas }, { h: tr("Services", "Servicios"), l: servicios }, { h: tr("Compose and metrics", "Compose y métricas"), l: pestanas }, { h: tr("Actions", "Acciones"), l: acciones }] as g (g.h)}
           {#if g.l.length}
             <Command.Group heading={g.h}>
               {#each g.l as o, k (g.h + k)}

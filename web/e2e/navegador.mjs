@@ -62,7 +62,6 @@ try {
     ["/discovered", "Descubiertos"],
     ["/hidden", "Ocultos"],
     ["/export", "maestro.yaml"],
-    ["/muestrario", "Muestrario"],
   ]) {
     donde = path;
     await page.locator(`a[href="${path}"]:visible`).first().click();
@@ -71,10 +70,10 @@ try {
     await sinRecarga(path);
   }
 
-  // El muestrario no tiene el lateral: se vuelve con Atrás.
-  donde = "atrás del muestrario";
+  // Atrás vuelve a la pantalla anterior, sin recargar.
+  donde = "atrás";
   await page.goBack();
-  await esperarURL(donde, "/export");
+  await esperarURL(donde, "/hidden");
   await sinRecarga(donde);
   donde = "/";
   await page.locator('a[href="/"]:visible').first().click();
@@ -124,6 +123,15 @@ try {
     if (!r || r.status() !== 200) falla(`${donde}: respondió ${r?.status()}`);
     await page.waitForLoadState("networkidle");
   }
+
+  // El demo arranca en inglés; el selector del lateral pasa todo (lo que
+  // dibuja la interfaz y lo que manda el hub) a castellano.
+  donde = "idioma";
+  await page.goto(DEMO + "/");
+  await verTexto("en inglés", "With problems");
+  await page.getByRole("radio", { name: "Español" }).or(page.getByRole("button", { name: "Español" })).first().click();
+  await verTexto("en castellano", "Con problemas");
+  await verTexto("datos del hub en castellano", "Películas y series");
 } finally {
   await browser.close();
 }

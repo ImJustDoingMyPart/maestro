@@ -144,7 +144,7 @@ func detail(svc catalog.Service, st status.Status) serviceDetail {
 		d.Source = foundKindLabel(kind) + " " + vmid
 		d.NoLogs = i18n.T("A Proxmox LXC or VM has no logs here, only its state. Its state changes are below.", "Una LXC o VM de Proxmox no tiene logs acá: solo su estado. Abajo, sus cambios de estado.")
 	case catalog.SourceExternal:
-		d.Source = "externo"
+		d.Source = i18n.T("external", "externo")
 		d.NoLogs = i18n.T("An external service has no logs, only checks. Its state changes are below.", "Un servicio externo no tiene logs: solo checks. Abajo, sus cambios de estado.")
 	}
 	for _, c := range svc.Containers {
