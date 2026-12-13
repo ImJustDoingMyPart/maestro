@@ -17,7 +17,7 @@ Click an image to watch the tour. Domain names and IP addresses are replaced wit
 
 | Desktop | Phone |
 |---|---|
-| [![Desktop](docs/media/maestro-desktop.jpg)](https://cdn.jsdelivr.net/gh/ImJustDoingMyPart/maestro@22f3f9f/docs/media/maestro-desktop.mp4) | [![Phone](docs/media/maestro-phone.jpg)](docs/media/maestro-phone.mp4) |
+| [![Desktop](docs/media/maestro-desktop.jpg)](https://cdn.jsdelivr.net/gh/ImJustDoingMyPart/maestro@22f3f9f/docs/media/maestro-desktop.mp4) | [![Phone](docs/media/maestro-phone.jpg)](https://cdn.jsdelivr.net/gh/ImJustDoingMyPart/maestro@22f3f9f/docs/media/maestro-phone.mp4) |
 
 ## Development
 

@@ -17,7 +17,7 @@ Tocando una imagen se abre el recorrido. Los dominios y las IPs están reemplaza
 
 | Escritorio | Celular |
 |---|---|
-| [![Escritorio](docs/media/maestro-desktop.jpg)](https://cdn.jsdelivr.net/gh/ImJustDoingMyPart/maestro@22f3f9f/docs/media/maestro-desktop.mp4) | [![Celular](docs/media/maestro-phone.jpg)](docs/media/maestro-phone.mp4) |
+| [![Escritorio](docs/media/maestro-desktop.jpg)](https://cdn.jsdelivr.net/gh/ImJustDoingMyPart/maestro@22f3f9f/docs/media/maestro-desktop.mp4) | [![Celular](docs/media/maestro-phone.jpg)](https://cdn.jsdelivr.net/gh/ImJustDoingMyPart/maestro@22f3f9f/docs/media/maestro-phone.mp4) |
 
 ## Desarrollo
 
