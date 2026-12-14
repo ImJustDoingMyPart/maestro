@@ -529,9 +529,9 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
-// noFavicon contesta el /favicon.ico que el navegador pide por su cuenta:
-// sin ícono propio, un 204 en vez de un 404 en la consola (o, sin sesión,
-// una redirección al login).
+// noFavicon contesta el /favicon.ico que el navegador pide por su cuenta. El
+// ícono de las páginas es /static/favicon.svg; acá va un 204 en vez de un 404
+// en la consola (o, sin sesión, una redirección al login).
 func noFavicon(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Cache-Control", "max-age=86400")
 	w.WriteHeader(http.StatusNoContent)
