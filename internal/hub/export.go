@@ -196,6 +196,11 @@ func (s *server) exportYAML(ctx context.Context, now time.Time) ([]byte, error) 
 	return buf.Bytes(), nil
 }
 
+// settingsPage es Ajustes: no tiene datos propios, es el shell.
+func (s *server) settingsPage(w http.ResponseWriter, r *http.Request) {
+	s.page(w, r, http.StatusOK, pageData{Title: i18n.T("Settings", "Ajustes")})
+}
+
 // exportPage atiende GET /export: el YAML en la página, para copiarlo.
 func (s *server) exportPage(w http.ResponseWriter, r *http.Request) {
 	out, err := s.exportYAML(r.Context(), time.Now())

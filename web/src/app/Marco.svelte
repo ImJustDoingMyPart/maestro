@@ -28,6 +28,7 @@
   import EyeOff from "@lucide/svelte/icons/eye-off";
   import LogOut from "@lucide/svelte/icons/log-out";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
+  import Settings from "@lucide/svelte/icons/settings";
   import Bell from "@lucide/svelte/icons/bell";
   import BellRing from "@lucide/svelte/icons/bell-ring";
   import { onMount } from "svelte";
@@ -38,7 +39,6 @@
   import { getJSON, getPortada, post } from "$lib/api.ts";
   import Avisos from "./Avisos.svelte";
   import Paleta from "./Paleta.svelte";
-  import Ajustes from "./Ajustes.svelte";
   import { cn } from "$lib/utils.ts";
 
   let {
@@ -94,7 +94,7 @@
     { t: tr("Discovered", "Descubiertos"), i: Radar, u: "/discovered", n: descubiertos },
     { t: tr("Hidden", "Ocultos"), i: EyeOff, u: "/hidden", n: ocultos },
   ]);
-  const exportar = tr("Export maestro.yaml", "Exportar maestro.yaml"); // el título de la página de Ajustes
+  const ajustes: Destino = { t: tr("Settings", "Ajustes"), i: Settings, u: "/settings" };
   let mas = $state(false);
   let paleta = $state(false);
   // Ctrl+K (⌘K en Mac) abre y cierra la paleta desde cualquier pantalla.
@@ -184,7 +184,7 @@
     </nav>
     {@render listaHosts()}
     <nav class="mt-auto flex flex-col gap-1">
-      <Ajustes activo={activo === exportar} />
+      {@render enlace(ajustes, ajustes.t === activo)}
       {@render salir()}
     </nav>
   </aside>
@@ -231,7 +231,7 @@
     <nav class="flex flex-col gap-1">
       {@render botonAvisos()}
       {@render enlace(secciones[3], secciones[3].t === activo)}
-      <Ajustes activo={activo === exportar} />
+      {@render enlace(ajustes, ajustes.t === activo)}
       {@render salir()}
     </nav>
     {@render listaHosts()}

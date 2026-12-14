@@ -11,6 +11,7 @@
   import Portada from "./Portada.svelte";
   import Ocultos from "./Ocultos.svelte";
   import Exportar from "./Exportar.svelte";
+  import Ajustes from "./Ajustes.svelte";
   import Descubiertos from "./Descubiertos.svelte";
   import Externo from "./Externo.svelte";
   import Hardware from "./Hardware.svelte";
@@ -28,6 +29,7 @@
     { re: /^\/muestrario$/, pagina: Muestrario },
     { re: /^\/hidden$/, pagina: Ocultos },
     { re: /^\/export$/, pagina: Exportar },
+    { re: /^\/settings$/, pagina: Ajustes },
     { re: /^\/discovered$/, pagina: Descubiertos },
     { re: /^\/hardware$/, pagina: Hardware },
     { re: /^\/(services|metrics|compose)\/.+$/, pagina: Servicio },

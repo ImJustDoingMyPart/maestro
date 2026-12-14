@@ -17,7 +17,7 @@
 
 {#snippet acciones()}<Button size="sm" href="/export.yaml" download><Download />{tr("Download", "Bajar")}</Button>{/snippet}
 
-<Marco titulo={tr("Export maestro.yaml", "Exportar maestro.yaml")} activo={tr("Export maestro.yaml", "Exportar maestro.yaml")} {acciones} {demo}>
+<Marco titulo={tr("Export maestro.yaml", "Exportar maestro.yaml")} activo={tr("Settings", "Ajustes")} {acciones} {demo}>
   <p class="nota text-muted-foreground">{tr("What you configured in the interface (groups, names, hidden items, stacks and external services) as maestro.yaml sections, so you can version it and rebuild the hub without losing it.", "Lo configurado desde la interfaz (grupos, nombres, ocultos, stacks y servicios externos) como secciones de maestro.yaml, para versionarlo y rearmar el hub sin perderlo.")}</p>
   <Aviso texto={pagina.error} />
   {#if pagina.data}

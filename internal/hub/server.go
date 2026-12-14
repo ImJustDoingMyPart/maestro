@@ -289,6 +289,7 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	private.HandleFunc("GET /data/metrics", s.metricsHandler)
 	private.HandleFunc("GET /hidden", s.hiddenPage)
 	private.HandleFunc("GET /muestrario", s.muestrarioPage)
+	private.HandleFunc("GET /settings", s.settingsPage)
 	private.HandleFunc("POST /hidden", s.hide)
 	private.HandleFunc("POST /hidden/show", s.unhide)
 	private.HandleFunc("POST /names", s.rename)

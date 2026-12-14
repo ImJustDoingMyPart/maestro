@@ -245,7 +245,7 @@ La censura se equivoca a favor de tapar: `cache key: users:42` o `10-vnc-passwor
 
 ## Idioma
 
-Maestro arranca en inglés. El menú "Ajustes", al pie del lateral (en el celular, en "Más"), cambia la interfaz, los avisos de Telegram, el informe para IA y los mensajes de los agents, y la elección queda guardada en el hub. También se puede fijar en `maestro.yaml`, y entonces la opción queda deshabilitada:
+Maestro arranca en inglés. La opción de idioma de "Ajustes" (al pie del lateral; en el celular, en "Más") cambia la interfaz, los avisos de Telegram, el informe para IA y los mensajes de los agents, y la elección queda guardada en el hub. También se puede fijar en `maestro.yaml`, y entonces la opción queda deshabilitada:
 
 ```yaml
 language: es # en (por defecto) o es

@@ -61,16 +61,12 @@ try {
     ["/hardware", "Hardware"],
     ["/discovered", "Descubiertos"],
     ["/hidden", "Ocultos"],
+    ["/settings", "Idioma"],
     ["/export", "maestro.yaml"],
   ]) {
     donde = path;
-    // Exportar vive en el menú Ajustes; lo demás son enlaces del lateral.
-    if (path === "/export") {
-      await page.getByRole("button", { name: "Ajustes" }).first().click();
-      await page.getByRole("menuitem", { name: "Exportar maestro.yaml" }).click();
-    } else {
-      await page.locator(`a[href="${path}"]:visible`).first().click();
-    }
+    // Exportar se abre desde Ajustes, que va antes en esta lista.
+    await page.locator(`a[href="${path}"]:visible`).first().click();
     await esperarURL(path, path);
     await verTexto(path, texto);
     await sinRecarga(path);
@@ -79,7 +75,7 @@ try {
   // Atrás vuelve a la pantalla anterior, sin recargar.
   donde = "atrás";
   await page.goBack();
-  await esperarURL(donde, "/hidden");
+  await esperarURL(donde, "/settings");
   await sinRecarga(donde);
   donde = "/";
   await page.locator('a[href="/"]:visible').first().click();
@@ -123,20 +119,22 @@ try {
   await verTexto("recarga", "Web de prueba");
 
   // El modo demo: las pantallas que sirve.
-  for (const path of ["/", "/hardware", "/discovered", "/muestrario"]) {
+  for (const path of ["/", "/hardware", "/discovered", "/settings", "/muestrario"]) {
     donde = "demo " + path;
     const r = await page.goto(DEMO + path);
     if (!r || r.status() !== 200) falla(`${donde}: respondió ${r?.status()}`);
     await page.waitForLoadState("networkidle");
   }
 
-  // El demo arranca en inglés; el menú Ajustes del lateral pasa todo (lo que
+  // El demo arranca en inglés; el selector de Ajustes pasa todo (lo que
   // dibuja la interfaz y lo que manda el hub) a castellano.
   donde = "idioma";
   await page.goto(DEMO + "/");
   await verTexto("en inglés", "With problems");
-  await page.getByRole("button", { name: "Settings" }).first().click();
-  await page.getByRole("menuitemradio", { name: "Español" }).click();
+  await page.locator('a[href="/settings"]:visible').first().click();
+  await page.getByRole("radio", { name: "Español" }).or(page.getByRole("button", { name: "Español" })).first().click();
+  await verTexto("Ajustes en castellano", "Interfaz y avisos.");
+  await page.locator('a[href="/"]:visible').first().click();
   await verTexto("en castellano", "Con problemas");
   await verTexto("datos del hub en castellano", "Películas y series");
 } finally {

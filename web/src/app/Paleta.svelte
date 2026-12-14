@@ -11,6 +11,7 @@
   import Radar from "@lucide/svelte/icons/radar";
   import EyeOff from "@lucide/svelte/icons/eye-off";
   import Download from "@lucide/svelte/icons/download";
+  import Settings from "@lucide/svelte/icons/settings";
   import FileCode from "@lucide/svelte/icons/file-code";
   import ChartLine from "@lucide/svelte/icons/chart-line";
   import Bell from "@lucide/svelte/icons/bell";
@@ -47,6 +48,7 @@
     { t: "Hardware", i: Cpu, hacer: () => ir("/hardware") },
     { t: tr("Discovered", "Descubiertos"), i: Radar, hacer: () => ir("/discovered") },
     { t: tr("Hidden", "Ocultos"), i: EyeOff, hacer: () => ir("/hidden") },
+    { t: tr("Settings", "Ajustes"), i: Settings, hacer: () => ir("/settings") },
     { t: tr("Export maestro.yaml", "Exportar maestro.yaml"), i: Download, hacer: () => ir("/export") },
   ];
 

@@ -245,7 +245,7 @@ Redaction errs on the side of covering: `cache key: users:42` or `10-vnc-passwor
 
 ## Language
 
-Maestro starts in English. The "Settings" menu at the bottom of the sidebar (under "More" on a phone) switches the interface, Telegram alerts, the AI report and the agents' messages, and the choice is stored in the hub. You can also fix it in `maestro.yaml`, which disables the choice:
+Maestro starts in English. The language option in "Settings" (at the bottom of the sidebar; under "More" on a phone) switches the interface, Telegram alerts, the AI report and the agents' messages, and the choice is stored in the hub. You can also fix it in `maestro.yaml`, which disables the choice:
 
 ```yaml
 language: es # en (default) or es

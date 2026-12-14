@@ -186,6 +186,9 @@ func newDemoHandler(logger *slog.Logger, ic *icons.Resolver) (http.Handler, erro
 	mux.HandleFunc("GET /muestrario", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r, pageData{Title: i18n.T("Gallery", "Muestrario")})
 	})
+	mux.HandleFunc("GET /settings", func(w http.ResponseWriter, r *http.Request) {
+		page(w, r, pageData{Title: i18n.T("Settings", "Ajustes")})
+	})
 	mux.HandleFunc("GET /hardware", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r, pageData{Title: "Hardware"})
 	})

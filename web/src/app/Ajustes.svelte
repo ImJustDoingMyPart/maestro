@@ -1,19 +1,21 @@
 <!--
-  Ajustes, al pie del lateral y en "Más": un menú con lo que se toca de vez
-  en cuando. El idioma (interfaz, avisos e informe; cambiarlo recarga la
-  página, y si maestro.yaml lo fija con language: queda deshabilitado) y la
-  exportación de maestro.yaml.
+  Ajustes (/settings): lo que se toca de vez en cuando, una fila por cosa.
+  El idioma vale para la interfaz, los avisos y el informe; cambiarlo
+  recarga la página, y si maestro.yaml lo fija con language: queda
+  deshabilitado.
 -->
 <script lang="ts">
-  import Settings from "@lucide/svelte/icons/settings";
   import Download from "@lucide/svelte/icons/download";
-  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.ts";
+  import Languages from "@lucide/svelte/icons/languages";
+  import * as Item from "$lib/components/ui/item/index.ts";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group/index.ts";
+  import { Button } from "$lib/components/ui/button/index.ts";
   import { lang, tr } from "$lib/i18n.ts";
   import { post } from "$lib/api.ts";
-  import { ir } from "$lib/ruta.svelte.ts";
-  import { cn } from "$lib/utils.ts";
+  import Marco from "./Marco.svelte";
+  import Aviso from "./Aviso.svelte";
 
-  let { activo = false }: { activo?: boolean } = $props();
+  let { demo = false }: { demo?: boolean } = $props();
 
   // Cada idioma se nombra en su propia lengua.
   const idiomas = [
@@ -30,21 +32,30 @@
   }
 </script>
 
-<DropdownMenu.Root>
-  <DropdownMenu.Trigger>
-    {#snippet child({ props })}
-      <button {...props} class={cn("flex w-full items-center gap-2 rounded-control px-2 py-2 text-rotulo font-medio uppercase tracking-rotulo [&_svg]:size-4", activo ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
-        <Settings />{tr("Settings", "Ajustes")}
-      </button>
-    {/snippet}
-  </DropdownMenu.Trigger>
-  <DropdownMenu.Content align="start" side="top">
-    <DropdownMenu.Label>{tr("Language", "Idioma")}{#if fijo} · maestro.yaml{/if}</DropdownMenu.Label>
-    <DropdownMenu.RadioGroup value={lang} onValueChange={elegir}>
-      {#each idiomas as [v, nombre] (v)}<DropdownMenu.RadioItem value={v} disabled={fijo}>{nombre}</DropdownMenu.RadioItem>{/each}
-    </DropdownMenu.RadioGroup>
-    <DropdownMenu.Separator />
-    <DropdownMenu.Item onSelect={() => ir("/export")}><Download />{tr("Export maestro.yaml", "Exportar maestro.yaml")}</DropdownMenu.Item>
-  </DropdownMenu.Content>
-</DropdownMenu.Root>
-{#if error}<p class="text-mal px-2 text-chico">{error}</p>{/if}
+<Marco titulo={tr("Settings", "Ajustes")} activo={tr("Settings", "Ajustes")} {demo}>
+  <Aviso texto={error} />
+  <Item.Group class="max-w-pagina gap-2">
+    <Item.Root variant="outline">
+      <Item.Media variant="icon"><Languages /></Item.Media>
+      <Item.Content>
+        <Item.Title>{tr("Language", "Idioma")}</Item.Title>
+        <Item.Description>{fijo ? tr("Set in maestro.yaml", "Viene de maestro.yaml") : tr("Interface and alerts.", "Interfaz y avisos.")}</Item.Description>
+      </Item.Content>
+      <Item.Actions>
+        <ToggleGroup.Root type="single" size="sm" aria-label={tr("Language", "Idioma")} value={lang} disabled={fijo} onValueChange={elegir}>
+          {#each idiomas as [v, nombre] (v)}<ToggleGroup.Item value={v}>{nombre}</ToggleGroup.Item>{/each}
+        </ToggleGroup.Root>
+      </Item.Actions>
+    </Item.Root>
+    <Item.Root variant="outline">
+      <Item.Media variant="icon"><Download /></Item.Media>
+      <Item.Content>
+        <Item.Title>{tr("Export maestro.yaml", "Exportar maestro.yaml")}</Item.Title>
+        <Item.Description>{tr("What you configured in the interface.", "Lo configurado desde la interfaz.")}</Item.Description>
+      </Item.Content>
+      <Item.Actions>
+        <Button variant="outline" size="sm" href="/export">{tr("Open", "Abrir")}</Button>
+      </Item.Actions>
+    </Item.Root>
+  </Item.Group>
+</Marco>
