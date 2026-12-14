@@ -2,7 +2,7 @@
 	import { tv, type VariantProps } from "$lib/utils.ts";
 
 	export const itemMediaVariants = tv({
-		base: "gap-2 group-has-data-[slot=item-description]/item:translate-y-0.5 group-has-data-[slot=item-description]/item:self-start flex shrink-0 items-center justify-center [&_svg]:pointer-events-none",
+		base: "gap-2 flex shrink-0 items-center justify-center [&_svg]:pointer-events-none",
 		variants: {
 			variant: {
 				default: "bg-transparent",
