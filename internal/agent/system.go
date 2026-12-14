@@ -29,6 +29,9 @@ type System struct {
 	// SMART es nil sin --smart. Se lee cada tanto (10 min), no en cada
 	// muestra.
 	SMART []SMARTDisk `json:"smart,omitempty"`
+	// Pools son los espacios comunes de Proxmox (LVM-thin, ZFS) de donde
+	// salen los discos virtuales; nil sin --proxmox.
+	Pools []Pool `json:"pools,omitempty"`
 	// Docker dice si el agent lee Docker. Sin Docker (una LXC, el host de
 	// Proxmox), /v1/containers da una lista vacía.
 	Docker bool `json:"docker"`
@@ -83,6 +86,11 @@ type FSUsage struct {
 	FSType string `json:"fstype"`
 	Total  uint64 `json:"total"`
 	Used   uint64 `json:"used"`
+	// DiskSize es el tamaño del disco entero en el que está y Virtual dice
+	// que ese disco lo presenta QEMU (puede ser uno físico entregado entero:
+	// desde adentro no se distingue).
+	DiskSize uint64 `json:"disk_size,omitempty"`
+	Virtual  bool   `json:"virtual,omitempty"`
 }
 
 // TempValue es un sensor de temperatura.
@@ -141,11 +149,25 @@ type Guest struct {
 	UptimeS float64 `json:"uptime_s"`
 }
 
+// Pool es un espacio común de Proxmox. Used es lo que ocupan de verdad sus
+// discos virtuales y Assigned, la suma de sus tamaños.
+type Pool struct {
+	Name     string `json:"name"`
+	Total    uint64 `json:"total"`
+	Used     uint64 `json:"used"`
+	Assigned uint64 `json:"assigned"`
+}
+
 // SMARTDisk es el estado SMART de un disco, según smartctl.
 type SMARTDisk struct {
 	Device string `json:"device"` // "/dev/sda"
 	Model  string `json:"model,omitempty"`
 	Serial string `json:"serial,omitempty"`
+	// Size es la capacidad, en bytes.
+	Size uint64 `json:"size,omitempty"`
+	// VMID y Guest dicen a qué VM está entregado el disco entero.
+	VMID  int    `json:"vmid,omitempty"`
+	Guest string `json:"guest,omitempty"`
 	// Passed es el veredicto de la autoevaluación; nil si no se pudo leer
 	// (disco dormido, sin soporte).
 	Passed       *bool    `json:"passed,omitempty"`

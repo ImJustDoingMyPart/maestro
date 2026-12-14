@@ -105,11 +105,26 @@ func itemID(kind, name string) string {
 
 func (f fsRow) card() hwCard {
 	return hwCard{ID: itemID("fs", f.Mount), Icon: "folder_open", Title: f.Mount, Value: strings.TrimSuffix(f.PctText, " %"), Unit: "%",
-		HasBar: true, Pct: f.Pct, Warn: f.Warn, Sub: f.Used + i18n.T(" of ", " de ") + f.Total + " · " + f.Device + " · " + f.FSType}
+		HasBar: true, Pct: f.Pct, Warn: f.Warn, Sub: f.sub()}
+}
+
+func (f fsRow) sub() string {
+	parts := []string{f.Used + i18n.T(" of ", " de ") + f.Total}
+	if f.Virtual {
+		parts = append(parts, i18n.T("virtual", "virtual"))
+	}
+	return strings.Join(append(parts, f.Device, f.FSType), " · ")
+}
+
+// card de un espacio común: la barra es lo ocupado de verdad.
+func (p poolRow) card() hwCard {
+	return hwCard{ID: itemID("pool", p.Name), Icon: "database", Title: p.Name, Aside: p.Total,
+		Value: strings.TrimSuffix(p.PctText, " %"), Unit: "%", HasBar: true, Pct: p.Pct, Warn: p.Warn,
+		Sub: p.Used + i18n.T(" used · ", " usados · ") + p.Assigned + i18n.T(" assigned", " asignados")}
 }
 
 func (d smartRow) card() hwCard {
-	c := hwCard{ID: itemID("disk", d.Device), Icon: "hard_drive", Title: d.Device, Value: "–", State: d.State, StateTitle: i18n.T("SMART self-assessment: ", "Autoevaluación SMART: ") + d.Verdict}
+	c := hwCard{ID: itemID("disk", d.Device), Icon: "hard_drive", Title: d.Device, Aside: d.Size, Value: "–", State: d.State, StateTitle: i18n.T("SMART self-assessment: ", "Autoevaluación SMART: ") + d.Verdict}
 	switch d.State {
 	case StateUp:
 		c.StateLabel = i18n.T("Healthy", "Sano")
@@ -125,7 +140,7 @@ func (d smartRow) card() hwCard {
 		c.HasBar, c.Pct, c.Warn = true, math.Min(100, math.Max(0, *d.TempC)), *d.TempC >= 60
 	}
 	var sub []string
-	for _, s := range []string{d.Model, d.Hours, d.Sectors, d.Note} {
+	for _, s := range []string{d.GivenTo, d.Model, d.Hours, d.Sectors, d.Note} {
 		if s != "" {
 			sub = append(sub, s)
 		}
@@ -157,6 +172,19 @@ type fsRow struct {
 	Pct     float64 `json:"pct"`
 	PctText string  `json:"pctText"`
 	Warn    bool    `json:"warn"`
+	// Virtual: un disco que puso QEMU y no es uno físico entregado entero.
+	Virtual  bool `json:"virtual"`
+	diskSize uint64
+}
+
+type poolRow struct {
+	Name     string  `json:"name"`
+	Total    string  `json:"total"`
+	Used     string  `json:"used"`
+	Assigned string  `json:"assigned"`
+	Pct      float64 `json:"pct"`
+	PctText  string  `json:"pctText"`
+	Warn     bool    `json:"warn"`
 }
 
 type smartRow struct {
@@ -170,6 +198,8 @@ type smartRow struct {
 	Hours   string   `json:"hours"`
 	Sectors string   `json:"sectors"`
 	Note    string   `json:"note"`
+	Size    string   `json:"size"`
+	GivenTo string   `json:"givenTo"` // "entero a Debian"
 }
 
 type guestRow struct {
@@ -225,6 +255,7 @@ type hostHardware struct {
 	Charts      []chartSpec    `json:"charts"`
 	FS          []fsRow        `json:"fs"`
 	FSChart     *chartSpec     `json:"fsChart"`
+	Pools       []poolRow      `json:"pools"`
 	SMART       []smartRow     `json:"smart"`
 	Guests      []guestRow     `json:"guests"`
 	GuestCharts []chartSpec    `json:"guestCharts"`
@@ -322,6 +353,9 @@ func (h *hostHardware) cards(r *icons.Resolver, chosen map[string]string) {
 	for _, f := range h.FS {
 		h.Storage = append(h.Storage, f.card())
 	}
+	for _, p := range h.Pools {
+		h.Storage = append(h.Storage, p.card())
+	}
 	for _, d := range h.SMART {
 		h.Storage = append(h.Storage, d.card())
 	}
@@ -374,9 +408,51 @@ func buildHardware(snap Snapshot, now time.Time) []hostHardware {
 			hh.FS, hh.FSChart = fsRows(h.Name, m.FS)
 		}
 		hh.SMART = smartRows(sys.SMART)
+		hh.Pools = poolRows(sys.Pools)
 		hh.Guests, hh.GuestCharts = guestRows(h.Name, sys.Guests, shownFound)
 		hh.Containers, hh.MoreCount = topStacks(h.Name, sys.Containers, byContainer)
 		out = append(out, hh)
+	}
+	markVirtual(out, snap.Systems)
+	return out
+}
+
+// markVirtual marca los sistemas de archivos que están en un disco virtual
+// de verdad. Desde adentro de una VM, un disco físico entregado entero se ve
+// igual que uno virtual: se distingue porque el Proxmox dice cuáles entregó.
+// La VM se reconoce por su nombre (el del host o el de maestro.yaml) y el
+// disco por su capacidad. Sin un Proxmox que la nombre, no se marca nada.
+func markVirtual(hosts []hostHardware, systems map[string]agent.System) {
+	for i := range hosts {
+		h := &hosts[i]
+		var passed []uint64
+		known := false
+		for _, sys := range systems {
+			for _, g := range sys.Guests {
+				if g.Kind != "vm" || !(strings.EqualFold(g.Name, h.Info.Hostname) || strings.EqualFold(g.Name, h.Name)) {
+					continue
+				}
+				known = true
+				for _, d := range sys.SMART {
+					if d.VMID == g.VMID {
+						passed = append(passed, d.Size)
+					}
+				}
+			}
+		}
+		for j := range h.FS {
+			f := &h.FS[j]
+			f.Virtual = known && f.Virtual && !slices.Contains(passed, f.diskSize)
+		}
+	}
+}
+
+func poolRows(pools []agent.Pool) []poolRow {
+	var out []poolRow
+	for _, p := range pools {
+		v := pct(float64(p.Used), float64(p.Total))
+		out = append(out, poolRow{Name: p.Name, Total: humanBytes(float64(p.Total)), Used: humanBytes(float64(p.Used)),
+			Assigned: humanBytes(float64(p.Assigned)), Pct: v, PctText: fmtPct(v), Warn: v >= 90})
 	}
 	return out
 }
@@ -516,7 +592,8 @@ func fsRows(host string, fs []agent.FSUsage) ([]fsRow, *chartSpec) {
 	for _, f := range fs {
 		p := pct(float64(f.Used), float64(f.Total))
 		rows = append(rows, fsRow{Mount: f.Mount, Device: f.Device, FSType: f.FSType,
-			Used: humanBytes(float64(f.Used)), Total: humanBytes(float64(f.Total)), Pct: p, PctText: fmtPct(p), Warn: p >= 90})
+			Used: humanBytes(float64(f.Used)), Total: humanBytes(float64(f.Total)), Pct: p, PctText: fmtPct(p), Warn: p >= 90,
+			Virtual: f.Virtual, diskSize: f.DiskSize})
 		lines = append(lines, chartLine{hostKey(host, "fs/"+f.Mount), f.Mount})
 	}
 	if len(lines) == 0 {
@@ -538,6 +615,12 @@ func smartRows(disks []agent.SMARTDisk) []smartRow {
 			}
 		}
 		r.TempC = d.TempC
+		if d.Size > 0 {
+			r.Size = humanBytes(float64(d.Size))
+		}
+		if d.Guest != "" {
+			r.GivenTo = i18n.T("whole to ", "entero a ") + d.Guest
+		}
 		if d.TempC != nil {
 			r.Temp = fmt.Sprintf("%.0f °C", *d.TempC)
 		}

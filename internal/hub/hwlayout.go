@@ -25,7 +25,7 @@ type hwLayoutStore interface {
 // hwItem es la clave de un elemento de Hardware: "tile:cpu", "chart:mem",
 // "section:storage", "fs:/mnt/data", "disk:/dev/sda", "guest:102" (ver
 // itemID).
-var hwItem = regexp.MustCompile(`^(tile|chart|section|fs|disk|guest):[A-Za-z0-9._/@-]{1,100}$`)
+var hwItem = regexp.MustCompile(`^(tile|chart|section|fs|pool|disk|guest):[A-Za-z0-9._/@-]{1,100}$`)
 
 // applyHWLayout ordena las secciones, las tarjetas y los gráficos de un
 // host y marca lo oculto. Lo que tiene posición va primero, en ese orden;

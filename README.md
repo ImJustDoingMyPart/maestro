@@ -135,6 +135,7 @@ The agent takes a sample every 15 seconds and the hub stores each one (only once
 - Charts are [uPlot](https://github.com/leeoniya/uPlot); the range (1 h to 1 year) is picked at the top, applies to the whole page and is remembered by the browser. They refresh every minute. A gap in the data (agent down) breaks the line instead of joining the ends. `GET /data/metrics?range=24h&key=…` returns the data, with a session.
 - Each sample is added at three resolutions: 1 minute (kept 26 hours), 10 minutes (15 days) and 1 hour (400 days; 90 for containers, which are many more series). Up to 24 h is drawn per minute, 7 days every 10 minutes and longer ranges per hour; each point is the average of the interval (the maximum is stored too).
 - The network interfaces Docker and Proxmox create for each container or guest (`veth`, `tap`, `fwbr`, `docker0`, `br-…`) are not shown, since they come and go and their traffic already crosses the physical interface or the main bridge. File systems are the on-disk ones (ext4, xfs, btrfs, zfs…), one per device. Two sensors with the same chip and name (two identical RAM modules) get " (2)".
+- **Proxmox storage** (`--proxmox`): the shared spaces (LVM-thin, ZFS) show their size, what is really used and what is assigned to VMs and LXCs; each physical disk shows its capacity and, if it was passed through whole, to which VM. Inside that VM, a disk that really is virtual is marked as such (the VM is recognized by its name).
 - **SMART** (`--smart`, as root): `smartctl -n standby` every 10 minutes, so a sleeping disk is not woken up to be read. It shows the self-assessment, temperature, power-on hours and reallocated, pending and uncorrectable sectors (on NVMe, media errors); a disk with bad sectors shows as degraded even if the self-assessment passes. A VM cannot see the SMART of physical disks; the agent on the Proxmox host reads it.
 
 ## Discovered
@@ -244,7 +245,7 @@ Redaction errs on the side of covering: `cache key: users:42` or `10-vnc-passwor
 
 ## Language
 
-Maestro starts in English. The `EN` / `ES` selector at the bottom of the sidebar (under "More" on a phone) switches the interface, Telegram alerts, the AI report and the agents' messages, and the choice is stored in the hub. You can also fix it in `maestro.yaml`, which disables the selector:
+Maestro starts in English. The "Settings" menu at the bottom of the sidebar (under "More" on a phone) switches the interface, Telegram alerts, the AI report and the agents' messages, and the choice is stored in the hub. You can also fix it in `maestro.yaml`, which disables the choice:
 
 ```yaml
 language: es # en (default) or es

@@ -64,7 +64,13 @@ try {
     ["/export", "maestro.yaml"],
   ]) {
     donde = path;
-    await page.locator(`a[href="${path}"]:visible`).first().click();
+    // Exportar vive en el menú Ajustes; lo demás son enlaces del lateral.
+    if (path === "/export") {
+      await page.getByRole("button", { name: "Ajustes" }).first().click();
+      await page.getByRole("menuitem", { name: "Exportar maestro.yaml" }).click();
+    } else {
+      await page.locator(`a[href="${path}"]:visible`).first().click();
+    }
     await esperarURL(path, path);
     await verTexto(path, texto);
     await sinRecarga(path);
@@ -124,12 +130,13 @@ try {
     await page.waitForLoadState("networkidle");
   }
 
-  // El demo arranca en inglés; el selector del lateral pasa todo (lo que
+  // El demo arranca en inglés; el menú Ajustes del lateral pasa todo (lo que
   // dibuja la interfaz y lo que manda el hub) a castellano.
   donde = "idioma";
   await page.goto(DEMO + "/");
   await verTexto("en inglés", "With problems");
-  await page.getByRole("radio", { name: "Español" }).or(page.getByRole("button", { name: "Español" })).first().click();
+  await page.getByRole("button", { name: "Settings" }).first().click();
+  await page.getByRole("menuitemradio", { name: "Español" }).click();
   await verTexto("en castellano", "Con problemas");
   await verTexto("datos del hub en castellano", "Películas y series");
 } finally {

@@ -85,6 +85,9 @@ func readSMART(ctx context.Context, sys string, now time.Time) []agent.SMARTDisk
 		// no fallas de lectura. Si dio JSON, se lee.
 		d, perr := ParseSMART(b)
 		d.Device, d.At = dev, now
+		if d.Size == 0 { // dormido: smartctl no la dice
+			d.Size = diskSize(sys, name)
+		}
 		if perr != nil {
 			d.Note = i18n.T("could not be read", "no se pudo leer")
 			if err != nil {
@@ -106,6 +109,9 @@ func ParseSMART(b []byte) (agent.SMARTDisk, error) {
 				String string `json:"string"`
 			} `json:"messages"`
 		} `json:"smartctl"`
+		Capacity *struct {
+			Bytes uint64 `json:"bytes"`
+		} `json:"user_capacity"`
 		PowerMode *struct {
 			Name string `json:"name"`
 		} `json:"power_mode"`
@@ -136,6 +142,9 @@ func ParseSMART(b []byte) (agent.SMARTDisk, error) {
 		return agent.SMARTDisk{}, err
 	}
 	d := agent.SMARTDisk{Model: r.Model, Serial: r.Serial}
+	if r.Capacity != nil {
+		d.Size = r.Capacity.Bytes
+	}
 	if r.SmartStatus != nil {
 		p := r.SmartStatus.Passed
 		d.Passed = &p

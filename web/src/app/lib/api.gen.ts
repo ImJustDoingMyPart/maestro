@@ -248,6 +248,7 @@ export interface FsRow {
   pct: number;
   pctText: string;
   warn: boolean;
+  virtual: boolean;
 }
 
 // Hora en RFC 3339. La hora cero de Go (0001-01-01T00:00:00Z) quiere decir "sin hora".
@@ -299,6 +300,7 @@ export interface HostHardware {
   charts: ChartSpec[] | null;
   fs: FsRow[] | null;
   fsChart: ChartSpec | null;
+  pools: PoolRow[] | null;
   smart: SmartRow[] | null;
   guests: GuestRow[] | null;
   guestCharts: ChartSpec[] | null;
@@ -427,6 +429,16 @@ export interface PageData {
   setup: boolean;
 }
 
+export interface PoolRow {
+  name: string;
+  total: string;
+  used: string;
+  assigned: string;
+  pct: number;
+  pctText: string;
+  warn: boolean;
+}
+
 export interface RunEnd {
   text: string;
   ok: boolean;
@@ -513,6 +525,8 @@ export interface SmartRow {
   hours: string;
   sectors: string;
   note: string;
+  size: string;
+  givenTo: string;
 }
 
 export interface StackPage {

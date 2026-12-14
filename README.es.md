@@ -135,6 +135,7 @@ El agent toma una muestra cada 15 segundos y el hub guarda cada una (una sola ve
 - Los gráficos son de [uPlot](https://github.com/leeoniya/uPlot); el rango (1 h a 1 año) se elige arriba, vale para toda la página y el navegador lo recuerda. Se refrescan cada minuto. Un hueco en los datos (el agent caído) corta la línea en vez de unir los extremos. `GET /data/metrics?range=24h&key=…` da los datos, con sesión.
 - Cada muestra se suma en tres resoluciones: 1 minuto (se guarda 26 horas), 10 minutos (15 días) y 1 hora (400 días; 90 para los contenedores, que son muchas más series). Hasta 24 h se dibuja por minuto, 7 días cada 10 minutos y más, por hora; cada punto es el promedio del intervalo (también se guarda el máximo).
 - Las interfaces de red que crean Docker y Proxmox para cada contenedor o invitado (`veth`, `tap`, `fwbr`, `docker0`, `br-…`) no se muestran: van y vienen, y su tráfico ya pasa por la interfaz física o el puente principal. Los sistemas de archivos son los de disco (ext4, xfs, btrfs, zfs…), uno por dispositivo. Dos sensores con el mismo chip y nombre (dos módulos de RAM iguales) llevan " (2)".
+- **Almacenamiento de Proxmox** (`--proxmox`): los espacios comunes (LVM-thin, ZFS) muestran su tamaño, lo ocupado de verdad y lo asignado a VM y LXC; cada disco físico muestra su capacidad y, si se entregó entero, a qué VM. Dentro de esa VM, un disco que de verdad es virtual queda marcado (la VM se reconoce por su nombre).
 - **SMART** (`--smart`, como root): `smartctl -n standby` cada 10 minutos, así un disco en reposo no se despierta para leerlo. Se muestra la autoevaluación, la temperatura, las horas encendido y los sectores reasignados, pendientes e incorregibles (en NVMe, los errores de medio); con sectores malos el disco sale degradado aunque la autoevaluación pase. Una VM no ve el SMART de los discos físicos: lo lee el agent del host de Proxmox.
 
 ## Descubiertos
@@ -244,7 +245,7 @@ La censura se equivoca a favor de tapar: `cache key: users:42` o `10-vnc-passwor
 
 ## Idioma
 
-Maestro arranca en inglés. El selector `EN` / `ES`, al pie del lateral (en el celular, en "Más"), cambia la interfaz, los avisos de Telegram, el informe para IA y los mensajes de los agents, y la elección queda guardada en el hub. También se puede fijar en `maestro.yaml`, y entonces el selector queda deshabilitado:
+Maestro arranca en inglés. El menú "Ajustes", al pie del lateral (en el celular, en "Más"), cambia la interfaz, los avisos de Telegram, el informe para IA y los mensajes de los agents, y la elección queda guardada en el hub. También se puede fijar en `maestro.yaml`, y entonces la opción queda deshabilitada:
 
 ```yaml
 language: es # en (por defecto) o es

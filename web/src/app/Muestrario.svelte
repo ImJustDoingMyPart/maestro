@@ -30,7 +30,8 @@
   import * as Table from "$lib/components/ui/table/index.ts";
   import * as Tabs from "$lib/components/ui/tabs/index.ts";
   import { Textarea } from "$lib/components/ui/textarea/index.ts";
-import type { ApiPortada } from "$lib/api.gen.ts";
+import type { ApiPortada, HwCard } from "$lib/api.gen.ts";
+import TarjetaHw from "./TarjetaHw.svelte";
 import Paleta from "./Paleta.svelte";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.ts";
   import * as Tooltip from "$lib/components/ui/tooltip/index.ts";
@@ -101,6 +102,14 @@ import Paleta from "./Paleta.svelte";
       },
     ],
   } as unknown as ApiPortada;
+  // Las tarjetas de almacenamiento de Hardware, con datos inventados.
+  const tarjeta = (c: Partial<HwCard>) => ({ id: "", hidden: false, icon: "", logo: null, title: "", aside: "", value: "", unit: "", hasBar: true, pct: 0, warn: false, sub: "", state: "", stateLabel: "", stateTitle: "", href: "", key: "", iconSet: "", ...c }) as HwCard;
+  const almacenamiento = [
+    tarjeta({ title: "/", value: "58", unit: "%", pct: 58, sub: "50 GB de 91 GB · virtual · /dev/sda1 · ext4" }),
+    tarjeta({ title: "local-lvm", aside: "130 GB", value: "75", unit: "%", pct: 75, sub: "97 GB usados · 104 GB asignados" }),
+    tarjeta({ title: "/dev/sda", aside: "224 GB", value: "34", unit: "°C", pct: 34, state: "up", stateLabel: "Sano", sub: "ADATA SU650NS38 · 2 años encendido" }),
+    tarjeta({ title: "/dev/sdb", aside: "932 GB", value: "31", unit: "°C", pct: 31, state: "up", stateLabel: "Sano", sub: "entero a Debian-Server · ST1000DM010 · sin sectores malos" }),
+  ];
   let rango = $state("24h");
   let avisar = $state(true);
 </script>
@@ -235,6 +244,12 @@ import Paleta from "./Paleta.svelte";
   </div>
 {/snippet}
 
+{#snippet discos()}
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    {#each almacenamiento as c (c.title)}<TarjetaHw {c} />{/each}
+  </div>
+{/snippet}
+
 {#snippet filas()}
   <Table.Root>
     <Table.Header>
@@ -359,6 +374,7 @@ import Paleta from "./Paleta.svelte";
   {@render familia("Controles", controles)}
   {@render familia("Formularios", formularios)}
   {@render familia("Cajas", cajas)}
+  {@render familia("Almacenamiento", discos, "Tarjetas de Hardware: sistema de archivos, espacio común del SSD y discos físicos.")}
   {@render familia("Filas", filas)}
   {@render familia("Flotantes", flotantes)}
   {@render familia("Vacío", vacio)}

@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -86,6 +87,9 @@ type Collector struct {
 	guestsAt   time.Time
 	guestCache []agent.Guest
 	guestErr   string
+	storageAt  time.Time
+	storage    proxmoxStorage
+	storageErr string
 
 	mu  sync.RWMutex
 	cur agent.System
@@ -204,6 +208,22 @@ func (c *Collector) sample(ctx context.Context, now time.Time) {
 	if c.opts.Units != nil {
 		wg.Go(func() { units, unitsErr = c.opts.Units.Units(ctx) })
 	}
+	// pveGet también es lento: va en su goroutine, con las VMs de la vuelta
+	// anterior (la copia se toma antes de que la de arriba las pise). En la
+	// primera muestra todavía no hay.
+	if guests := c.guestCache; c.opts.Proxmox && guests != nil && now.Sub(c.storageAt) >= smartEvery {
+		c.storageAt = now
+		node := sys.Host.Hostname
+		wg.Go(func() {
+			s, err := readStorage(ctx, node, guests)
+			c.storageErr = ""
+			if err != nil {
+				c.storageErr = err.Error()
+				return
+			}
+			c.storage = s
+		})
+	}
 	if c.opts.Proxmox && now.Sub(c.guestsAt) >= guestsEvery {
 		wg.Go(func() {
 			c.guestsAt = now
@@ -254,9 +274,18 @@ func (c *Collector) sample(ctx context.Context, now time.Time) {
 			errs = append(errs, "proxmox: "+c.guestErr)
 		}
 		sys.Guests = c.guestCache
+		if c.storageErr != "" {
+			errs = append(errs, "proxmox: "+c.storageErr)
+		}
+		sys.Pools = c.storage.pools
 	}
 	if c.opts.SMART {
-		sys.SMART = c.smartCache
+		sys.SMART = slices.Clone(c.smartCache)
+		for i, d := range sys.SMART {
+			if g, ok := c.storage.disks[d.Device]; ok {
+				sys.SMART[i].VMID, sys.SMART[i].Guest = g.VMID, g.Name
+			}
+		}
 	}
 	sys.Errors = errs
 	if metrics == nil {
@@ -444,7 +473,12 @@ func (c *Collector) filesystems() []agent.FSUsage {
 		if err != nil || total == 0 {
 			continue
 		}
-		out = append(out, agent.FSUsage{Mount: cd.show, Device: cd.m.Device, FSType: cd.m.FSType, Total: total, Used: used})
+		u := agent.FSUsage{Mount: cd.show, Device: cd.m.Device, FSType: cd.m.FSType, Total: total, Used: used}
+		if disk := diskOf(c.opts.Sys, cd.m.Device); disk != "" {
+			u.DiskSize = diskSize(c.opts.Sys, disk)
+			u.Virtual = strings.HasPrefix(readSys(c.opts.Sys, "block/"+disk+"/device/model"), "QEMU")
+		}
+		out = append(out, u)
 	}
 	slices.SortFunc(out, func(a, b agent.FSUsage) int { return strings.Compare(a.Mount, b.Mount) })
 	return out
@@ -512,6 +546,30 @@ func readSys(sys, name string) string {
 		return ""
 	}
 	return string(bytes.TrimSpace(b))
+}
+
+// diskSize es la capacidad de un disco: /sys la cuenta en sectores de 512.
+func diskSize(sys, disk string) uint64 {
+	n, _ := strconv.ParseUint(readSys(sys, "block/"+disk+"/size"), 10, 64)
+	return n * 512
+}
+
+// diskOf da el disco entero de una partición ("/dev/sda1" → "sda"); "" si
+// el dispositivo no es de un disco (LVM, ZFS).
+func diskOf(sys, device string) string {
+	name, ok := strings.CutPrefix(device, "/dev/")
+	if !ok {
+		return ""
+	}
+	for _, disk := range wholeDisks(sys) {
+		if name == disk {
+			return disk
+		}
+		if _, err := os.Stat(filepath.Join(sys, "block", disk, name)); err == nil {
+			return disk
+		}
+	}
+	return ""
 }
 
 // wholeDisks lista los discos enteros de /sys/block.
