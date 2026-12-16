@@ -173,6 +173,8 @@
 	--container-pagina: 80rem;
 	--container-dialogo: min(28rem, 100vw - 2rem);
 	--container-angosto: 24rem;
+	/* La columna del login: la marca y un formulario de campos cortos. */
+	--container-acceso: 16rem;
 	--container-menu: 14rem;
 	/* El lateral del marco en la computadora. */
 	--container-lateral: 15rem;

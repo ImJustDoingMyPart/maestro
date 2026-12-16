@@ -37,6 +37,7 @@ import Paleta from "./Paleta.svelte";
   import * as Tooltip from "$lib/components/ui/tooltip/index.ts";
   import Estado from "$lib/components/Estado.svelte";
   import Horas from "$lib/components/Horas.svelte";
+  import Marca from "$lib/components/Marca.svelte";
   import Sigla from "$lib/components/Sigla.svelte";
   import { simbolos, delHub } from "$lib/simbolos.ts";
   import { cn } from "$lib/utils.ts";
@@ -209,6 +210,7 @@ import Paleta from "./Paleta.svelte";
 {/snippet}
 
 {#snippet formularios()}
+  <div class="max-w-acceso"><Marca /></div>
   <div class="grid max-w-angosto gap-4">
     <div class="grid gap-2"><Label for="m-nombre">Nombre</Label><Input id="m-nombre" placeholder="Immich" /></div>
     <div class="grid gap-2"><Label for="m-link">Link</Label><Input id="m-link" value="https://fotos" aria-invalid="true" /></div>

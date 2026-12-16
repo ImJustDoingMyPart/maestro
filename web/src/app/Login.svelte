@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { tr } from "$lib/i18n.ts";
-  import Activity from "@lucide/svelte/icons/activity";
+  import Marca from "$lib/components/Marca.svelte";
   import CircleAlert from "@lucide/svelte/icons/circle-alert";
   import LogIn from "@lucide/svelte/icons/log-in";
   import UserPlus from "@lucide/svelte/icons/user-plus";
@@ -21,8 +21,8 @@
 </script>
 
 <main class="flex min-h-dvh items-center justify-center p-4">
-  <div class="flex w-full max-w-angosto flex-col gap-6">
-    <span class="flex items-center gap-2 text-titulo font-fuerte"><Activity class="size-4" />Maestro</span>
+  <div class="flex w-full max-w-acceso flex-col gap-6">
+    <Marca />
     <div class="bg-card ring-border flex flex-col gap-4 rounded-caja p-6 ring-1">
       {#if setup}<p class="nota text-muted-foreground">{tr("There are no users yet. Create yours: it is the panel account, and this screen disappears as soon as it exists.", "Todavía no hay usuarios. Creá el tuyo: es la cuenta del panel, y esta pantalla desaparece apenas exista.")}</p>{/if}
       {#if error}
