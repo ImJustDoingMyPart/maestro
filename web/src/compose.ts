@@ -5,6 +5,7 @@
 // escapa); el editor se arma encima y los textarea quedan como fuente.
 
 import { tr } from "./app/lib/i18n.ts";
+import { conClave, sinConfirmar } from "./app/lib/confirmar.ts";
 import { EditorState, Compartment, type Extension } from "@codemirror/state";
 import {
   EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter,
@@ -163,17 +164,18 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 // redirige al login y la respuesta es HTML: eso se convierte en un error
 // legible.
 async function post<T>(url: string, body?: unknown): Promise<[number, Reply<T>]> {
-  let res: Response;
+  let res: Response | null;
   try {
-    res = await fetch(url, {
+    res = await conClave(() => fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: "same-origin",
-    });
+    }));
   } catch {
     return [0, { error: tr("Could not reach the hub. Is there a connection?", "No se pudo hablar con el hub. ¿Hay conexión?") } as Reply<T>];
   }
+  if (!res) return [428, { error: sinConfirmar() } as Reply<T>];
   const type = res.headers.get("Content-Type") || "";
   if (!type.includes("application/json")) {
     return [res.status, { error: tr("The session expired or the hub answered something else. Reload the page.", "La sesión venció o el hub contestó otra cosa. Recargá la página.") } as Reply<T>];

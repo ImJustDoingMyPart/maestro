@@ -8,6 +8,7 @@
 // aplicación, JSON.
 
 import { tr } from "./i18n.ts";
+import { conClave, sinConfirmar } from "./confirmar.ts";
 import type { ApiPortada } from "./api.gen.ts";
 
 // Page es lo que devuelve getPage.
@@ -88,18 +89,19 @@ export async function post(url: string, fields: Fields | FormData): Promise<stri
 // el JSON de la respuesta si lo hubo (un formulario con errores de
 // validación vuelve con sus datos y los errores).
 export async function submit<T = unknown>(url: string, fields: Fields | FormData): Promise<Submitted<T>> {
-  let res: Response;
+  let res: Response | null;
   try {
-    res = await fetch(url, {
+    res = await conClave(() => fetch(url, {
       method: "POST",
       body: fields instanceof FormData ? new URLSearchParams(fields as unknown as Record<string, string>) : formBody(fields),
       headers: { Accept: "application/json" },
       credentials: "same-origin",
       redirect: "manual",
-    });
+    }));
   } catch {
     return { ok: false, status: 0, error: tr("No connection to the hub.", "Sin conexión con el hub.") };
   }
+  if (!res) return { ok: false, status: 428, error: sinConfirmar() };
   if (res.type === "opaqueredirect" || res.ok) {
     let data: T | null = null;
     if ((res.headers.get("Content-Type") || "").includes("application/json")) data = await res.json().catch(() => null);

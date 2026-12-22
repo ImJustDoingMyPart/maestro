@@ -13,13 +13,15 @@ func TestMetrics(t *testing.T) {
 	t0 := time.Date(2026, 11, 11, 10, 0, 0, 0, time.UTC)
 
 	// Cuatro muestras de 15 s: un minuto entero.
-	for i, v := range []float64{10, 20, 30, 60} {
-		at := t0.Add(time.Duration(i) * 15 * time.Second)
-		if err := st.AddMetrics(ctx, at, map[string]float64{"h/vm/cpu": v, "c/vm/web/cpu": v / 10}); err != nil {
-			t.Fatal(err)
-		}
+	cpu, web := MetricSum{}, MetricSum{}
+	for _, v := range []float64{10, 20, 30, 60} {
+		cpu.Add(v)
+		web.Add(v / 10)
 	}
-	if err := st.AddMetrics(ctx, t0.Add(time.Minute), map[string]float64{"h/vm/cpu": 5}); err != nil {
+	if err := st.AddMinute(ctx, t0, map[string]MetricSum{"h/vm/cpu": cpu, "c/vm/web/cpu": web}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddMinute(ctx, t0.Add(time.Minute), one("h/vm/cpu", 5)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -57,4 +59,70 @@ func TestMetrics(t *testing.T) {
 	if !slices.Equal(keys, []string{"h/vm/cpu"}) {
 		t.Fatalf("series que quedan = %v", keys)
 	}
+}
+
+func one(key string, v float64) map[string]MetricSum {
+	return map[string]MetricSum{key: {Sum: v, N: 1, Max: v}}
+}
+
+// TestRollup: los 10 min y la hora se escriben al cerrarse, dan lo mismo
+// que sumar cada muestra, y el tramo abierto sale de los minutos.
+func TestRollup(t *testing.T) {
+	ctx := context.Background()
+	st, _ := openTest(t)
+	t0 := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	stored := func(res int) (n int) {
+		t.Helper()
+		if err := st.db.QueryRow(`SELECT count(*) FROM metric_points WHERE res = ?`, res).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	check := func(what string, res int, want ...MetricPoint) {
+		t.Helper()
+		got, err := st.Metrics(ctx, []string{"h/vm/cpu"}, res, t0)
+		if err != nil || !slices.EqualFunc(got["h/vm/cpu"], want, func(a, b MetricPoint) bool {
+			return a.At.Equal(b.At) && a.Avg == b.Avg && a.Max == b.Max
+		}) {
+			t.Errorf("%s = %+v (%v), quería %+v", what, got["h/vm/cpu"], err, want)
+		}
+	}
+	for m := range 60 {
+		if m == 9 {
+			continue // llega tarde, abajo
+		}
+		if err := st.AddMinute(ctx, t0.Add(time.Duration(m)*time.Minute), one("h/vm/cpu", float64(m))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := stored(Res10Min); n != 5 {
+		t.Errorf("10 min guardados = %d, quería 5: el sexto sigue abierto", n)
+	}
+	if n := stored(ResHour); n != 0 {
+		t.Errorf("horas guardadas = %d, quería 0", n)
+	}
+	// Un minuto que llega tarde rehace su intervalo, ya cerrado.
+	if err := st.AddMinute(ctx, t0.Add(9*time.Minute), one("h/vm/cpu", 9)); err != nil {
+		t.Fatal(err)
+	}
+	var ten []MetricPoint
+	for i := range 6 {
+		ten = append(ten, MetricPoint{t0.Add(time.Duration(i) * 10 * time.Minute), float64(i)*10 + 4.5, float64(i)*10 + 9})
+	}
+	check("10 min", Res10Min, ten...)
+	check("hora abierta", ResHour, MetricPoint{t0, 29.5, 59})
+
+	// El hub estuvo apagado dos días: la hora se cierra igual, antes de que
+	// la compactación borre sus minutos.
+	if _, err := st.CompactMetrics(ctx, t0.Add(48*time.Hour), DefaultRetention); err != nil {
+		t.Fatal(err)
+	}
+	if n := stored(ResMinute); n != 0 {
+		t.Errorf("quedaron %d minutos", n)
+	}
+	check("hora cerrada", ResHour, MetricPoint{t0, 29.5, 59})
+	if err := st.AddMinute(ctx, t0.Add(48*time.Hour), one("h/vm/cpu", 1)); err != nil {
+		t.Fatal(err)
+	}
+	check("con la hora nueva", ResHour, MetricPoint{t0, 29.5, 59}, MetricPoint{t0.Add(48 * time.Hour), 1, 1})
 }

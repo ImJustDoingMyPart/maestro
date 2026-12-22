@@ -187,6 +187,8 @@ func runAgent(ctx context.Context, args []string, stderr io.Writer) error {
 	fs := flag.NewFlagSet("agent", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	listen := fs.String("listen", "127.0.0.1:9101", "address the agent listens on")
+	tlsCert := fs.String("tls-cert", "", "certificate (PEM) to serve over HTTPS; the hub pins it with cert_sha256")
+	tlsKey := fs.String("tls-key", "", "private key (PEM) of --tls-cert")
 	stacksDir := fs.String("stacks-dir", "", "folder with the compose stacks; without it the agent does not edit or start stacks")
 	gitAuthor := fs.String("git-author", stacks.DefaultAuthor, "author of the commits made when saving a stack file")
 	useDocker := fs.Bool("docker", true, "read Docker (containers, logs, stacks); false on a host without Docker")
@@ -200,6 +202,10 @@ func runAgent(ctx context.Context, args []string, stderr io.Writer) error {
 	vigilarIP := fs.String("vigilar-ip", "", "ip:port to connect to for --vigilar instead of what DNS returns (if the domain resolves to something else on this machine)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+
+	if (*tlsCert == "") != (*tlsKey == "") {
+		return errors.New("agent: --tls-cert and --tls-key go together")
 	}
 
 	// El token va por entorno y no por flag: los flags se ven en ps.
@@ -271,7 +277,7 @@ func runAgent(ctx context.Context, args []string, stderr io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("agent: %w", err)
 	}
-	return httpserver.Run(ctx, *listen, h, logger)
+	return httpserver.RunTLS(ctx, *listen, *tlsCert, *tlsKey, h, logger)
 }
 
 // currentVersion prefiere la versión de -ldflags; si no la hay (go run, go

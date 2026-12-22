@@ -27,8 +27,8 @@ func TestMigracionesYPragmas(t *testing.T) {
 	if err := s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 15 {
-		t.Errorf("user_version = %d, quería 15", version)
+	if version != 16 {
+		t.Errorf("user_version = %d, quería 16", version)
 	}
 	var mode string
 	if err := s.db.QueryRowContext(ctx, "PRAGMA journal_mode").Scan(&mode); err != nil {
@@ -81,11 +81,11 @@ func TestUsuariosYSesiones(t *testing.T) {
 	if err := s.CreateSession(ctx, tok, u.ID, now, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.SessionUser(ctx, tok, now.Add(time.Minute)); err != nil || got.ID != u.ID {
-		t.Errorf("SessionUser vigente = %+v, %v", got, err)
+	if got, err := s.Session(ctx, tok, now.Add(time.Minute), time.Time{}); err != nil || got.ID != u.ID {
+		t.Errorf("Session vigente = %+v, %v", got, err)
 	}
-	if _, err := s.SessionUser(ctx, tok, now.Add(time.Hour)); !errors.Is(err, ErrNotFound) {
-		t.Errorf("SessionUser vencida = %v, quería ErrNotFound", err)
+	if _, err := s.Session(ctx, tok, now.Add(time.Hour), time.Time{}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("Session vencida = %v, quería ErrNotFound", err)
 	}
 
 	// Cambiar la contraseña conserva el usuario y cierra sus sesiones.
@@ -96,7 +96,7 @@ func TestUsuariosYSesiones(t *testing.T) {
 	if u2.ID != u.ID || u2.PasswordHash != "hash2" {
 		t.Errorf("después de SetPassword: %+v", u2)
 	}
-	if _, err := s.SessionUser(ctx, tok, now); !errors.Is(err, ErrNotFound) {
+	if _, err := s.Session(ctx, tok, now, time.Time{}); !errors.Is(err, ErrNotFound) {
 		t.Error("la sesión sobrevivió al cambio de contraseña")
 	}
 
@@ -107,12 +107,12 @@ func TestUsuariosYSesiones(t *testing.T) {
 	if err := s.DeleteSession(ctx, tok); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SessionUser(ctx, tok, now); !errors.Is(err, ErrNotFound) {
+	if _, err := s.Session(ctx, tok, now, time.Time{}); !errors.Is(err, ErrNotFound) {
 		t.Error("la sesión sobrevivió al logout")
 	}
 	_ = s.CreateSession(ctx, []byte("vieja"), u.ID, now, now.Add(time.Minute))
 	_ = s.CreateSession(ctx, []byte("nueva"), u.ID, now, now.Add(time.Hour))
-	if n, err := s.DeleteExpiredSessions(ctx, now.Add(10*time.Minute)); err != nil || n != 1 {
+	if n, err := s.DeleteExpiredSessions(ctx, now.Add(10*time.Minute), time.Time{}); err != nil || n != 1 {
 		t.Errorf("DeleteExpiredSessions = %d, %v; quería 1", n, err)
 	}
 }

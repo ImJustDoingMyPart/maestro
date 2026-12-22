@@ -38,23 +38,18 @@ func newFailLimiter(max int, window time.Duration) *failLimiter {
 	return &failLimiter{max: max, window: window, now: time.Now, fails: map[string][]time.Time{}}
 }
 
-// Blocked dice si key está frenada y, si lo está, cuánto falta.
-func (l *failLimiter) Blocked(key string) (bool, time.Duration) {
+// Reserve anota un intento de key como si hubiera fallado, salvo que ya
+// esté frenada: entonces devuelve false y cuánto falta. Mirar y anotar es un
+// solo paso, para que los pedidos simultáneos también cuenten. Un intento
+// bueno se borra con Reset; uno que no llegó a verificarse, con Release.
+func (l *failLimiter) Reserve(key string) (ok bool, wait time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
 	f := l.recent(key, now)
-	if len(f) < l.max {
-		return false, 0
+	if len(f) >= l.max {
+		return false, f[0].Add(l.window).Sub(now)
 	}
-	return true, f[0].Add(l.window).Sub(now)
-}
-
-// Fail anota un intento fallido de key.
-func (l *failLimiter) Fail(key string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := l.now()
 	if len(l.fails) >= maxLimiterKeys {
 		for k := range l.fails {
 			l.recent(k, now)
@@ -64,6 +59,18 @@ func (l *failLimiter) Fail(key string) {
 		}
 	}
 	l.fails[key] = append(l.recent(key, now), now)
+	return true, 0
+}
+
+// Release saca el último intento anotado de key.
+func (l *failLimiter) Release(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if f := l.fails[key]; len(f) > 1 {
+		l.fails[key] = f[:len(f)-1]
+	} else {
+		delete(l.fails, key)
+	}
 }
 
 // Reset borra la cuenta de key (después de un intento bueno).

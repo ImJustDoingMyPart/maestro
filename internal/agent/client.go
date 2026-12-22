@@ -27,15 +27,20 @@ type Client struct {
 }
 
 // NewClient crea un cliente para el agent en baseURL (por ejemplo
-// "http://192.168.0.11:9101").
-func NewClient(baseURL, token string) *Client {
+// "http://192.168.0.11:9101"). fingerprint es la huella del certificado del
+// agent (ver ParseFingerprint); vacía, un https se valida con las CA.
+func NewClient(baseURL, token, fingerprint string) *Client {
+	var rt http.RoundTripper // nil: el de siempre
+	if fingerprint != "" {
+		rt = pinned(fingerprint)
+	}
 	return &Client{
 		baseURL: strings.TrimRight(baseURL, "/"),
 		token:   token,
-		http:    &http.Client{Timeout: 20 * time.Second},
+		http:    &http.Client{Timeout: 20 * time.Second, Transport: rt},
 		// http.Client.Timeout cuenta hasta terminar de leer el cuerpo, así
 		// que mataría un stream de logs a los 20 s.
-		stream: &http.Client{},
+		stream: &http.Client{Transport: rt},
 	}
 }
 

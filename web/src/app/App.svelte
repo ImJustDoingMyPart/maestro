@@ -17,6 +17,7 @@
   import Hardware from "./Hardware.svelte";
   import Servicio from "./Servicio.svelte";
   import Login from "./Login.svelte";
+  import Confirmar from "./Confirmar.svelte";
   import { iniciar, ruta as navegacion } from "$lib/ruta.svelte.ts";
 
   const raiz = document.getElementById("app");
@@ -50,6 +51,7 @@
   {#key navegacion.n}
     <ruta.pagina {demo} />
   {/key}
+  <Confirmar />
 {:else}
   <p class="p-4">{tr("That page does not exist.", "No existe esa página.")}</p>
 {/if}

@@ -103,6 +103,26 @@ func TestRecorderYRutaDeMetricas(t *testing.T) {
 	sys.At, sys.Metrics = now.Add(15*time.Second), &agent.HostMetrics{CPU: 30}
 	rec.Record(Snapshot{Systems: map[string]agent.System{"vm": sys}})
 
+	points := func() int {
+		got, err := st.Metrics(context.Background(), []string{"h/vm/cpu"}, store.ResMinute, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(got["h/vm/cpu"])
+	}
+	if points() != 0 {
+		t.Error("el minuto en curso no se escribe hasta que empieza el siguiente")
+	}
+	sys.At = now.Add(time.Minute)
+	rec.Record(Snapshot{Systems: map[string]agent.System{"vm": sys}})
+	if points() != 1 {
+		t.Error("al empezar el minuto siguiente se escribe el anterior")
+	}
+	rec.Close()
+	if points() != 2 {
+		t.Error("Close tiene que guardar el minuto en curso")
+	}
+
 	c := loggedIn(t, srv)
 	res, err := c.Get(srv.URL + "/data/metrics?range=1h&key=h/vm/cpu")
 	if err != nil {
@@ -113,7 +133,7 @@ func TestRecorderYRutaDeMetricas(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&d); err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("%d %v", res.StatusCode, err)
 	}
-	if len(d.T) != 1 || *d.Series[0].Avg[0] != 40 || *d.Series[0].Max[0] != 50 {
+	if len(d.T) != 2 || *d.Series[0].Avg[0] != 40 || *d.Series[0].Max[0] != 50 {
 		t.Fatalf("= %+v", d)
 	}
 	for _, bad := range []string{"/data/metrics?range=2h&key=h/vm/cpu", "/data/metrics?range=1h", "/data/metrics?key=x/y"} {

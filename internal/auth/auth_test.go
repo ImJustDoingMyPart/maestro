@@ -194,3 +194,24 @@ func TestSesionVencida(t *testing.T) {
 		t.Error("una sesión de hace más de 30 días sigue vigente")
 	}
 }
+
+// TestSesionSinUso: vence a los 7 días sin usarse, y usarla la renueva.
+func TestSesionSinUso(t *testing.T) {
+	s, _ := newSessions(t)
+	rec := httptest.NewRecorder()
+	if err := s.Login(context.Background(), rec, "admin", "secreta"); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(rec.Result().Cookies()[0])
+	start := time.Now()
+	for _, tt := range []struct {
+		days int
+		want bool
+	}{{6, true}, {12, true}, {20, false}} {
+		s.now = func() time.Time { return start.Add(time.Duration(tt.days) * 24 * time.Hour) }
+		if got := s.LoggedIn(req); got != tt.want {
+			t.Errorf("día %d: vigente = %v, quería %v", tt.days, got, tt.want)
+		}
+	}
+}

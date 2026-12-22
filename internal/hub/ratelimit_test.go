@@ -20,31 +20,58 @@ func TestFailLimiter(t *testing.T) {
 	l := newFailLimiter(3, 10*time.Minute)
 	l.now = func() time.Time { return now }
 
-	for i := 0; i < 3; i++ {
-		if b, _ := l.Blocked("a"); b {
-			t.Fatalf("frenada después de %d fallas", i)
+	for i := range 3 {
+		if ok, _ := l.Reserve("a"); !ok {
+			t.Fatalf("frenada después de %d intentos", i)
 		}
-		l.Fail("a")
 		now = now.Add(time.Minute)
 	}
-	b, wait := l.Blocked("a")
-	if !b || wait != 7*time.Minute {
-		t.Fatalf("Blocked = %v %v, quería true 7m (la primera falla sale a los 10 min)", b, wait)
+	ok, wait := l.Reserve("a")
+	if ok || wait != 7*time.Minute {
+		t.Fatalf("Reserve = %v %v, quería false 7m (el primer intento sale a los 10 min)", ok, wait)
 	}
-	if b, _ := l.Blocked("b"); b {
+	if ok, _ := l.Reserve("b"); !ok {
 		t.Error("otra IP no tiene que quedar frenada")
 	}
+	l.Release("b")
 	now = now.Add(7 * time.Minute)
-	if b, _ := l.Blocked("a"); b {
-		t.Error("con la primera falla fuera de la ventana ya no está frenada")
+	if ok, _ := l.Reserve("a"); !ok {
+		t.Error("con el primer intento fuera de la ventana ya no está frenada")
 	}
-	l.Fail("a")
-	if b, _ := l.Blocked("a"); !b {
-		t.Error("una falla más la vuelve a frenar")
+	if ok, _ := l.Reserve("a"); ok {
+		t.Error("ese intento la vuelve a frenar")
+	}
+	l.Release("a")
+	if ok, _ := l.Reserve("a"); !ok {
+		t.Error("Release tiene que devolver el intento")
 	}
 	l.Reset("a")
-	if b, _ := l.Blocked("a"); b || len(l.fails) != 0 {
+	if len(l.fails) != 0 {
 		t.Error("Reset tiene que borrar la cuenta")
+	}
+}
+
+// TestLoginSimultaneo: los pedidos a la vez también cuentan para el límite.
+func TestLoginSimultaneo(t *testing.T) {
+	srv := testServer(t, Snapshot{})
+	codes := make(chan int, 16)
+	for range cap(codes) {
+		go func() {
+			res, err := http.PostForm(srv.URL+"/login", url.Values{"username": {"admin"}, "password": {"mala"}})
+			if err != nil {
+				codes <- 0
+				return
+			}
+			res.Body.Close()
+			codes <- res.StatusCode
+		}()
+	}
+	got := map[int]int{}
+	for range cap(codes) {
+		got[<-codes]++
+	}
+	if got[http.StatusUnauthorized] != loginMaxFails || got[http.StatusTooManyRequests] != cap(codes)-loginMaxFails {
+		t.Errorf("respuestas = %v, quería %d 401 y el resto 429", got, loginMaxFails)
 	}
 }
 

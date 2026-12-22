@@ -222,7 +222,7 @@ func TestLogsErrorDeLectura(t *testing.T) {
 	fl := &fakeLogs{lines: testLines[:1], readErr: errors.New("docker se cayó")}
 	srv := newTestServer(t, fakeSource{logs: fl})
 
-	lines, err := NewClient(srv.URL, testToken).Logs(context.Background(), "a", LogOptions{Tail: 1})
+	lines, err := NewClient(srv.URL, testToken, "").Logs(context.Background(), "a", LogOptions{Tail: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestLogsErrorDeLectura(t *testing.T) {
 func TestClienteLogs(t *testing.T) {
 	fl := &fakeLogs{lines: testLines}
 	srv := newTestServer(t, fakeSource{logs: fl})
-	c := NewClient(srv.URL, testToken)
+	c := NewClient(srv.URL, testToken, "")
 
 	opts := LogOptions{Tail: 3, Since: time.Date(2026, 11, 10, 0, 0, 0, 1, time.UTC)}
 	lines, err := c.Logs(context.Background(), "media/jellyfin", opts)
@@ -265,12 +265,12 @@ func TestClienteLogs(t *testing.T) {
 	if _, err := c.Logs(context.Background(), "a", LogOptions{}); err != nil {
 		t.Errorf("segundo pedido: %v", err)
 	}
-	if _, err := NewClient(srv.URL, testToken).Logs(context.Background(), "a", LogOptions{Tail: -1}); err == nil || !strings.Contains(err.Error(), "400") {
+	if _, err := NewClient(srv.URL, testToken, "").Logs(context.Background(), "a", LogOptions{Tail: -1}); err == nil || !strings.Contains(err.Error(), "400") {
 		t.Errorf("tail negativo: err = %v, quería un 400", err)
 	}
 
 	sinLogs := newTestServer(t, fakeSource{})
-	if _, err := NewClient(sinLogs.URL, testToken).Logs(context.Background(), "x", LogOptions{}); !errors.Is(err, ErrContainerNotFound) {
+	if _, err := NewClient(sinLogs.URL, testToken, "").Logs(context.Background(), "x", LogOptions{}); !errors.Is(err, ErrContainerNotFound) {
 		t.Errorf("contenedor inexistente: err = %v, quería ErrContainerNotFound", err)
 	}
 }
@@ -281,7 +281,7 @@ func TestClienteLogsCorteDelRange(t *testing.T) {
 	fl := &fakeLogs{lines: testLines}
 	srv := newTestServer(t, fakeSource{logs: fl})
 
-	lines, err := NewClient(srv.URL, testToken).Logs(context.Background(), "a", LogOptions{Follow: true})
+	lines, err := NewClient(srv.URL, testToken, "").Logs(context.Background(), "a", LogOptions{Follow: true})
 	if err != nil {
 		t.Fatal(err)
 	}

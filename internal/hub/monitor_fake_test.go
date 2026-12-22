@@ -48,6 +48,9 @@ func (f *fakeMonitor) Push(token string, down bool, msg string) bool {
 func (f *fakeMonitor) History(ctx context.Context, id string, since time.Time) ([]store.CheckResult, []store.StateEvent, error) {
 	return f.results, f.events, nil
 }
+func (f *fakeMonitor) Events(ctx context.Context, id string, since time.Time) ([]store.StateEvent, error) {
+	return f.events, nil
+}
 func (f *fakeMonitor) RecentEvents(ctx context.Context, since time.Time) ([]store.StateEvent, error) {
 	var out []store.StateEvent
 	for _, e := range f.events {

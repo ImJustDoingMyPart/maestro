@@ -92,6 +92,7 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 
 	rec := newRecorder(st, logger)
 	go rec.Run(ctx)
+	defer rec.Close() // corre antes que st.Close: los defer van del último al primero
 
 	poller := NewPoller(cfg, logger)
 	poller.onPoll = func(snap Snapshot) {
@@ -166,6 +167,7 @@ type monitorView interface {
 	Status(id string) status.Status
 	Checks(id string) []CheckView
 	History(ctx context.Context, id string, since time.Time) ([]store.CheckResult, []store.StateEvent, error)
+	Events(ctx context.Context, id string, since time.Time) ([]store.StateEvent, error)
 	RecentEvents(ctx context.Context, since time.Time) ([]store.StateEvent, error)
 	Subscribe(id string) (<-chan store.StateEvent, func())
 	Push(token string, down bool, msg string) bool
@@ -325,8 +327,9 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	// levantarlo de nuevo.
 	private.HandleFunc("GET /stacks/{host}/{project}", s.stackPage)
 	private.HandleFunc("POST /stacks/{host}/{project}/files/{name}/check", s.checkStackFile)
-	private.HandleFunc("POST /stacks/{host}/{project}/files/{name}", s.saveStackFile)
-	private.HandleFunc("POST /stacks/{host}/{project}/actions/{action}", s.startAction)
+	private.HandleFunc("POST /stacks/{host}/{project}/files/{name}", s.confirmed(s.saveStackFile))
+	private.HandleFunc("POST /stacks/{host}/{project}/actions/{action}", s.confirmed(s.startAction))
+	private.HandleFunc("POST /confirm", s.confirm)
 	private.HandleFunc("GET /runs/{id}", s.streamRun)
 	mux.Handle("/", sessions.RequireLogin(private))
 
@@ -489,20 +492,20 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	username, password := r.PostFormValue("username"), r.PostFormValue("password")
 
 	ip := s.proxies.clientIP(r)
-	if blocked, wait := s.logins.Blocked(ip); blocked {
-		mins := int(wait/time.Minute) + 1
+	// El intento se anota antes de verificar: si se anotara después, muchos
+	// pedidos a la vez pasarían todos el límite.
+	if ok, wait := s.logins.Reserve(ip); !ok {
 		s.logger.Warn("login blocked after failed attempts", "user", username, "ip", ip)
 		w.Header().Set("Retry-After", fmt.Sprint(int(wait/time.Second)+1))
 		s.pages.renderCode(w, s.logger, http.StatusTooManyRequests, "login", pageData{Lang: string(i18n.Get()),
 			Title: i18n.T("Sign in", "Entrar"), Username: username,
-			Error: fmt.Sprintf(i18n.T("Too many failed attempts. Try again in %d %s.", "Demasiados intentos fallidos. Probá de nuevo en %d %s."), mins, map[bool]string{true: i18n.T("minute", "minuto"), false: i18n.T("minutes", "minutos")}[mins == 1]),
+			Error: tooManyAttempts(wait),
 		})
 		return
 	}
 
 	err := s.sessions.Login(r.Context(), w, username, password)
 	if errors.Is(err, auth.ErrBadCredentials) {
-		s.logins.Fail(ip)
 		// Queda en el log con la IP (detrás de Caddy, la de Caddy más el
 		// X-Forwarded-For), por si hace falta mirar intentos repetidos.
 		s.logger.Warn("failed login", "user", username, "remote", r.RemoteAddr,
@@ -513,6 +516,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
+		s.logins.Release(ip)
 		s.logger.Error("login", "err", err)
 		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return

@@ -18,6 +18,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
+	"github.com/ImJustDoingMyPart/maestro/internal/agent"
 	"github.com/ImJustDoingMyPart/maestro/internal/catalog"
 	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 )
@@ -96,6 +97,10 @@ const MinAPITokenLen = 32
 type Host struct {
 	Agent string `yaml:"agent"` // URL base del agent, http o https
 	Token string `yaml:"token"` // secreto: siempre de una variable ${...}
+	// CertSHA256 es la huella del certificado del agent (sha256 del DER, en
+	// hexadecimal, con o sin ":"). Con ella se acepta ese certificado y
+	// ningún otro, aunque sea autofirmado. Vacía: se valida con las CA.
+	CertSHA256 string `yaml:"cert_sha256"`
 }
 
 // String no muestra el token, para que un fmt.Println o un %v en un error
@@ -274,6 +279,13 @@ func (c *Config) validate() error {
 		h := c.Hosts[name]
 		if err := checkURL(h.Agent); err != nil {
 			add("hosts.%s.agent: %v", name, err)
+		}
+		if h.CertSHA256 != "" {
+			if _, err := agent.ParseFingerprint(h.CertSHA256); err != nil {
+				add("hosts.%s.cert_sha256: %v", name, err)
+			} else if !strings.HasPrefix(h.Agent, "https://") {
+				add(i18n.T("hosts.%s.cert_sha256: agent has to be an https:// URL", "hosts.%s.cert_sha256: agent tiene que ser una URL https://"), name)
+			}
 		}
 		if h.Token == "" {
 			add(i18n.T("hosts.%s.token: missing (it goes in an environment variable, ${...})", "hosts.%s.token: falta (va en una variable de entorno, ${...})"), name)

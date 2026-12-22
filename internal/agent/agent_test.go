@@ -105,7 +105,7 @@ func TestClienteContenedores(t *testing.T) {
 	}
 	srv := newTestServer(t, fakeSource{cs: want})
 
-	got, err := NewClient(srv.URL+"/", testToken).Containers(context.Background())
+	got, err := NewClient(srv.URL+"/", testToken, "").Containers(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestClienteContenedores(t *testing.T) {
 
 func TestClienteListaVacia(t *testing.T) {
 	srv := newTestServer(t, fakeSource{cs: nil})
-	got, err := NewClient(srv.URL, testToken).Containers(context.Background())
+	got, err := NewClient(srv.URL, testToken, "").Containers(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestClienteListaVacia(t *testing.T) {
 func TestClienteErrores(t *testing.T) {
 	srv := newTestServer(t, fakeSource{err: errors.New("docker caído")})
 
-	_, err := NewClient(srv.URL, testToken).Containers(context.Background())
+	_, err := NewClient(srv.URL, testToken, "").Containers(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "502") {
 		t.Errorf("con Docker caído: err = %v, quería un 502", err)
 	}
@@ -136,7 +136,7 @@ func TestClienteErrores(t *testing.T) {
 		t.Errorf("el detalle interno no tiene que salir del agent: %v", err)
 	}
 
-	_, err = NewClient(srv.URL, "otro-token-"+testToken).Containers(context.Background())
+	_, err = NewClient(srv.URL, "otro-token-"+testToken, "").Containers(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "401") {
 		t.Errorf("con token incorrecto: err = %v, quería un 401", err)
 	}

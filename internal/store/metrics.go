@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -15,8 +16,8 @@ const (
 	ResHour   = 3600
 )
 
-// resolutions son las que se guardan, de la más fina a la más gruesa.
-var resolutions = []int{ResMinute, Res10Min, ResHour}
+// rollups son las resoluciones que se calculan sumando minutos.
+var rollups = []int{Res10Min, ResHour}
 
 // MetricPoint es un intervalo de una serie.
 type MetricPoint struct {
@@ -24,39 +25,76 @@ type MetricPoint struct {
 	Avg, Max float64
 }
 
-// AddMetrics suma una muestra a todas las series de values, en las tres
-// resoluciones. Crea las series que no existen. Va todo en una
-// transacción: una vuelta del hub son unas cientos de series.
-func (s *Store) AddMetrics(ctx context.Context, at time.Time, values map[string]float64) error {
+// MetricSum son las muestras de una serie juntadas en un minuto.
+type MetricSum struct {
+	Sum float64
+	N   int64
+	Max float64
+}
+
+// Add suma una muestra.
+func (m *MetricSum) Add(v float64) {
+	if m.N == 0 || v > m.Max {
+		m.Max = v
+	}
+	m.Sum += v
+	m.N++
+}
+
+// AddMinute guarda un minuto entero de todas las series de values, y crea
+// las que no existen. Si el minuto ya estaba, suma. Los intervalos de 10
+// minutos y de una hora se escriben una sola vez, al cerrarse, sumando sus
+// minutos: escribirlos con cada muestra reescribía la base entera varias
+// veces por hora.
+func (s *Store) AddMinute(ctx context.Context, at time.Time, values map[string]MetricSum) error {
 	if len(values) == 0 {
 		return nil
 	}
+	at = at.Truncate(time.Minute)
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		getID, err := tx.PrepareContext(ctx, `
-			INSERT INTO metric_series (key) VALUES (?)
-			ON CONFLICT (key) DO UPDATE SET key = excluded.key
-			RETURNING id`)
+		prev, err := lastMinute(ctx, tx)
+		if err != nil {
+			return err
+		}
+		getID, err := tx.PrepareContext(ctx, `SELECT id FROM metric_series WHERE key = ?`)
 		if err != nil {
 			return err
 		}
 		defer getID.Close()
 		add, err := tx.PrepareContext(ctx, `
-			INSERT INTO metric_points (series, res, at, sum, n, max) VALUES (?, ?, ?, ?, 1, ?)
+			INSERT INTO metric_points (series, res, at, sum, n, max) VALUES (?, ?, ?, ?, ?, ?)
 			ON CONFLICT (series, res, at) DO UPDATE SET
-				sum = sum + excluded.sum, n = n + 1, max = max(max, excluded.max)`)
+				sum = sum + excluded.sum, n = n + excluded.n, max = max(max, excluded.max)`)
 		if err != nil {
 			return err
 		}
 		defer add.Close()
 		for key, v := range values {
 			var id int64
-			if err := getID.QueryRowContext(ctx, key).Scan(&id); err != nil {
+			err := getID.QueryRowContext(ctx, key).Scan(&id)
+			if errors.Is(err, sql.ErrNoRows) {
+				err = tx.QueryRowContext(ctx, `INSERT INTO metric_series (key) VALUES (?) RETURNING id`, key).Scan(&id)
+			}
+			if err != nil {
 				return fmt.Errorf("series %s: %w", key, err)
 			}
-			for _, res := range resolutions {
-				bucket := at.Truncate(time.Duration(res) * time.Second)
-				if _, err := add.ExecContext(ctx, id, res, ms(bucket), v, v); err != nil {
-					return err
+			if _, err := add.ExecContext(ctx, id, ResMinute, ms(at), v.Sum, v.N, v.Max); err != nil {
+				return err
+			}
+		}
+		// Se cierran el intervalo del minuto anterior, si este ya es de
+		// otro, y el de este, si llegó tarde a uno ya cerrado.
+		newest := at
+		if prev.After(at) {
+			newest = prev
+		}
+		for _, res := range rollups {
+			open := bucket(newest, res)
+			for _, b := range []time.Time{bucket(prev, res), bucket(at, res)} {
+				if !prev.IsZero() && b.Before(open) {
+					if err := rollup(ctx, tx, res, b); err != nil {
+						return err
+					}
 				}
 			}
 		}
@@ -64,23 +102,69 @@ func (s *Store) AddMetrics(ctx context.Context, at time.Time, values map[string]
 	})
 }
 
+func bucket(at time.Time, res int) time.Time {
+	return at.Truncate(time.Duration(res) * time.Second)
+}
+
+// lastMinute es el último minuto guardado; cero si no hay. Los intervalos
+// anteriores al suyo ya están cerrados.
+func lastMinute(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}) (time.Time, error) {
+	var at sql.NullInt64
+	err := q.QueryRowContext(ctx, `SELECT max(at) FROM metric_points WHERE res = ?`, ResMinute).Scan(&at)
+	if err != nil || !at.Valid {
+		return time.Time{}, err
+	}
+	return fromMS(at.Int64), nil
+}
+
+// rollup escribe el intervalo de resolución res que empieza en from con la
+// suma de sus minutos.
+func rollup(ctx context.Context, tx *sql.Tx, res int, from time.Time) error {
+	_, err := tx.ExecContext(ctx, `
+		INSERT OR REPLACE INTO metric_points (series, res, at, sum, n, max)
+		SELECT series, ?, ?, sum(sum), sum(n), max(max) FROM metric_points
+		WHERE res = ? AND at >= ? AND at < ? GROUP BY series`,
+		res, ms(from), ResMinute, ms(from), ms(from.Add(time.Duration(res)*time.Second)))
+	return err
+}
+
 // Metrics da los puntos de las series pedidas con resolución res desde
-// since, en orden. Las series sin puntos no aparecen en el mapa.
+// since, en orden. Las series sin puntos no aparecen en el mapa. El
+// intervalo que todavía no se cerró se calcula con los minutos que hay.
 func (s *Store) Metrics(ctx context.Context, keys []string, res int, since time.Time) (map[string][]MetricPoint, error) {
 	out := map[string][]MetricPoint{}
 	if len(keys) == 0 {
 		return out, nil
 	}
-	args := make([]any, 0, len(keys)+2)
-	args = append(args, res, ms(since))
-	for _, k := range keys {
-		args = append(args, k)
-	}
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT s.key, p.at, p.sum / p.n, p.max
+	in := `s.key IN (?` + strings.Repeat(", ?", len(keys)-1) + `)`
+	query := `SELECT s.key, p.at, p.sum / p.n, p.max
 		FROM metric_points p JOIN metric_series s ON s.id = p.series
-		WHERE p.res = ? AND p.at >= ? AND s.key IN (?`+strings.Repeat(", ?", len(keys)-1)+`)
-		ORDER BY s.key, p.at`, args...)
+		WHERE p.res = ? AND p.at >= ? AND ` + in
+	args := []any{res, ms(since)}
+	addKeys := func() {
+		for _, k := range keys {
+			args = append(args, k)
+		}
+	}
+	addKeys()
+	if res != ResMinute {
+		last, err := lastMinute(ctx, s.db)
+		if err != nil {
+			return nil, err
+		}
+		if open := bucket(last, res); !last.IsZero() && !open.Before(since) {
+			query += ` AND p.at < ?
+				UNION ALL
+				SELECT s.key, ?, sum(p.sum) / sum(p.n), max(p.max)
+				FROM metric_points p JOIN metric_series s ON s.id = p.series
+				WHERE p.res = ? AND p.at >= ? AND ` + in + ` GROUP BY s.key`
+			args = append(args, ms(open), ms(open), ResMinute, ms(open))
+			addKeys()
+		}
+	}
+	rows, err := s.db.QueryContext(ctx, query+` ORDER BY 1, 2`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -142,6 +226,19 @@ var DefaultRetention = MetricRetention{
 func (s *Store) CompactMetrics(ctx context.Context, now time.Time, r MetricRetention) (int64, error) {
 	var n int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		// El último intervalo puede haber quedado sin cerrar (el hub estuvo
+		// apagado): se escribe antes de borrar sus minutos.
+		last, err := lastMinute(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if !last.IsZero() {
+			for _, res := range rollups {
+				if err := rollup(ctx, tx, res, bucket(last, res)); err != nil {
+					return err
+				}
+			}
+		}
 		for _, d := range []struct {
 			res int
 			age time.Duration

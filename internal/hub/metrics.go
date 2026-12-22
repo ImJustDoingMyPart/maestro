@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"log/slog"
+	"maps"
 	"math"
 	"net/http"
 	"runtime/debug"
@@ -82,27 +83,33 @@ func systemValues(host string, sys agent.System) map[string]float64 {
 
 // metricsStore es lo que el registro y la ruta de datos usan de la base.
 type metricsStore interface {
-	AddMetrics(ctx context.Context, at time.Time, values map[string]float64) error
+	AddMinute(ctx context.Context, at time.Time, values map[string]store.MetricSum) error
 	Metrics(ctx context.Context, keys []string, res int, since time.Time) (map[string][]store.MetricPoint, error)
 	CompactMetrics(ctx context.Context, now time.Time, r store.MetricRetention) (int64, error)
 }
 
-// recorder guarda las muestras de los hosts. Cada muestra se guarda una
-// vez: el poller pide cada 15 s y el agent muestrea cada 15 s, pero no
+// recorder junta en memoria las muestras de los hosts y escribe un minuto
+// entero cuando empieza el siguiente: una escritura por minuto en vez de una
+// por host cada 15 s. Un corte pierde, como mucho, el minuto en curso; un
+// apagado ordenado lo guarda (Close). Cada muestra se cuenta una vez: el poller pide cada 15 s y el agent muestrea cada 15 s, pero no
 // están sincronizados, así que a veces llega la misma dos veces.
 type recorder struct {
 	store  metricsStore
 	logger *slog.Logger
 
-	mu     sync.Mutex
-	lastAt map[string]time.Time
+	mu      sync.Mutex
+	lastAt  map[string]time.Time
+	pending map[time.Time]map[string]store.MetricSum // por minuto
 }
+
+// maxPending es cuántos minutos se guardan en memoria si la base falla.
+const maxPending = 10
 
 func newRecorder(st metricsStore, logger *slog.Logger) *recorder {
-	return &recorder{store: st, logger: logger, lastAt: map[string]time.Time{}}
+	return &recorder{store: st, logger: logger, lastAt: map[string]time.Time{}, pending: map[time.Time]map[string]store.MetricSum{}}
 }
 
-// Record guarda las muestras nuevas de la foto.
+// Record suma las muestras nuevas de la foto y escribe los minutos cerrados.
 func (r *recorder) Record(snap Snapshot) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -116,12 +123,53 @@ func (r *recorder) Record(snap Snapshot) {
 			continue
 		}
 		r.lastAt[host] = sys.At
+		// En UTC: la clave del mapa compara también la zona, y cada agent
+		// manda la suya.
+		minute := sys.At.UTC().Truncate(time.Minute)
+		values := r.pending[minute]
+		if values == nil {
+			values = map[string]store.MetricSum{}
+			r.pending[minute] = values
+		}
+		for key, v := range systemValues(host, sys) {
+			sum := values[key]
+			sum.Add(v)
+			values[key] = sum
+		}
+	}
+	var newest time.Time
+	for minute := range r.pending {
+		if minute.After(newest) {
+			newest = minute
+		}
+	}
+	r.flushLocked(newest)
+}
+
+// Close guarda lo que quedó en memoria, al apagar el hub.
+func (r *recorder) Close() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.flushLocked(time.Time{})
+}
+
+// flushLocked escribe los minutos anteriores a before (todos, si es cero),
+// en orden. Uno que falla queda para la próxima. Con mu tomado.
+func (r *recorder) flushLocked(before time.Time) {
+	for _, minute := range slices.SortedFunc(maps.Keys(r.pending), time.Time.Compare) {
+		if !before.IsZero() && !minute.Before(before) {
+			break
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
-		err := r.store.AddMetrics(ctx, sys.At, systemValues(host, sys))
+		err := r.store.AddMinute(ctx, minute, r.pending[minute])
 		cancel()
 		if err != nil {
-			r.logger.Error("saving metrics", "host", host, "err", err)
+			r.logger.Error("saving metrics", "minute", minute, "err", err)
+			if len(r.pending) <= maxPending {
+				return
+			}
 		}
+		delete(r.pending, minute)
 	}
 }
 

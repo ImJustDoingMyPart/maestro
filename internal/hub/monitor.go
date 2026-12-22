@@ -481,8 +481,13 @@ func (m *Monitor) History(ctx context.Context, id string, since time.Time) ([]st
 	if err != nil {
 		return nil, nil, err
 	}
-	events, err := m.store.StateEvents(ctx, id, since, maxEvents)
+	events, err := m.Events(ctx, id, since)
 	return results, events, err
+}
+
+// Events da solo los cambios de estado de un servicio desde since.
+func (m *Monitor) Events(ctx context.Context, id string, since time.Time) ([]store.StateEvent, error) {
+	return m.store.StateEvents(ctx, id, since, maxEvents)
 }
 
 // RecentEvents da los cambios de estado de todos los servicios desde since.

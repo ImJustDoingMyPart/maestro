@@ -209,27 +209,51 @@ func (s *Store) HasUsers(ctx context.Context) (bool, error) {
 	return n > 0, err
 }
 
-// CreateSession guarda una sesión nueva.
+// Session es una sesión vigente y su usuario.
+type Session struct {
+	User
+	LastSeen    time.Time // último uso, con una hora de margen (TouchSession)
+	ConfirmedAt time.Time // última vez que se escribió la contraseña
+}
+
+// CreateSession guarda una sesión nueva. Se crea al escribir la contraseña:
+// nace confirmada.
 func (s *Store) CreateSession(ctx context.Context, tokenHash []byte, userID int64, now, expires time.Time) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)`,
-		tokenHash, userID, now.Unix(), expires.Unix())
+		`INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen, confirmed_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		tokenHash, userID, now.Unix(), expires.Unix(), now.Unix(), now.Unix())
 	return err
 }
 
-// SessionUser devuelve el usuario de una sesión vigente.
-func (s *Store) SessionUser(ctx context.Context, tokenHash []byte, now time.Time) (User, error) {
-	var u User
+// Session devuelve una sesión que no venció y se usó después de idleSince.
+func (s *Store) Session(ctx context.Context, tokenHash []byte, now, idleSince time.Time) (Session, error) {
+	var (
+		out             Session
+		seen, confirmed int64
+	)
 	err := s.db.QueryRowContext(ctx, `
-		SELECT u.id, u.username, u.password_hash
+		SELECT u.id, u.username, u.password_hash, s.last_seen, s.confirmed_at
 		FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token_hash = ? AND s.expires_at > ?`,
-		tokenHash, now.Unix(),
-	).Scan(&u.ID, &u.Username, &u.PasswordHash)
+		WHERE s.token_hash = ? AND s.expires_at > ? AND s.last_seen > ?`,
+		tokenHash, now.Unix(), idleSince.Unix(),
+	).Scan(&out.ID, &out.Username, &out.PasswordHash, &seen, &confirmed)
 	if errors.Is(err, sql.ErrNoRows) {
-		return User{}, ErrNotFound
+		return Session{}, ErrNotFound
 	}
-	return u, err
+	out.LastSeen, out.ConfirmedAt = time.Unix(seen, 0), time.Unix(confirmed, 0)
+	return out, err
+}
+
+// TouchSession anota que la sesión se usó.
+func (s *Store) TouchSession(ctx context.Context, tokenHash []byte, now time.Time) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE sessions SET last_seen = ? WHERE token_hash = ?`, now.Unix(), tokenHash)
+	return err
+}
+
+// ConfirmSession anota que se escribió la contraseña de nuevo.
+func (s *Store) ConfirmSession(ctx context.Context, tokenHash []byte, now time.Time) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE sessions SET confirmed_at = ? WHERE token_hash = ?`, now.Unix(), tokenHash)
+	return err
 }
 
 // DeleteSession borra una sesión (logout). Borrar una que no existe no es error.
@@ -238,9 +262,10 @@ func (s *Store) DeleteSession(ctx context.Context, tokenHash []byte) error {
 	return err
 }
 
-// DeleteExpiredSessions borra las sesiones vencidas y dice cuántas eran.
-func (s *Store) DeleteExpiredSessions(ctx context.Context, now time.Time) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now.Unix())
+// DeleteExpiredSessions borra las sesiones vencidas y las que no se usaron
+// desde idleSince, y dice cuántas eran.
+func (s *Store) DeleteExpiredSessions(ctx context.Context, now, idleSince time.Time) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ? OR last_seen <= ?`, now.Unix(), idleSince.Unix())
 	if err != nil {
 		return 0, err
 	}

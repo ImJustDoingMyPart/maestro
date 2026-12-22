@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -21,8 +22,22 @@ import (
 // CookieName es el nombre de la cookie de sesión.
 const CookieName = "maestro_session"
 
-// SessionTTL es cuánto dura una sesión.
-const SessionTTL = 30 * 24 * time.Hour
+const (
+	// SessionTTL es cuánto dura una sesión como mucho.
+	SessionTTL = 30 * 24 * time.Hour
+	// SessionIdle es cuánto dura sin usarse.
+	SessionIdle = 7 * 24 * time.Hour
+	// ConfirmTTL es cuánto vale haber escrito la contraseña para lo que la
+	// pide de nuevo (RequireConfirmed).
+	ConfirmTTL = 15 * time.Minute
+	// touchEvery es cada cuánto se anota el uso de una sesión: anotarlo en
+	// cada pedido sería una escritura a disco por pedido.
+	touchEvery = time.Hour
+)
+
+// maxHashing es cuántas contraseñas se verifican a la vez: cada argon2id
+// ocupa 64 MiB, y sin tope unos cientos de logins juntos agotan la memoria.
+const maxHashing = 2
 
 // ErrBadCredentials sale de Login si el usuario no existe o la contraseña no
 // coincide. No distingue los dos casos a propósito.
@@ -31,13 +46,16 @@ var ErrBadCredentials = i18n.NewError("wrong username or password", "usuario o c
 // dummyHash se verifica cuando el usuario no existe, para que esa respuesta
 // tarde lo mismo que la de una contraseña incorrecta y el tiempo no diga qué
 // usuarios hay.
-var dummyHash = func() string {
+//
+// Se calcula la primera vez que hace falta (sync.OnceValue, el LazyLock de
+// Rust): al arrancar le costaba 64 MiB a cualquier comando.
+var dummyHash = sync.OnceValue(func() string {
 	h, err := HashPassword("contraseña-que-nadie-usa")
 	if err != nil {
 		panic(err)
 	}
 	return h
-}()
+})
 
 // Sessions maneja login, logout y la cookie.
 type Sessions struct {
@@ -45,12 +63,37 @@ type Sessions struct {
 	secure bool // cookie Secure: false solo en --dev, sin HTTPS
 	logger *slog.Logger
 	now    func() time.Time
+	// hashing es un semáforo: mandar ocupa un lugar y recibir lo libera.
+	hashing chan struct{}
 }
 
 // NewSessions crea el manejador. secure debe ser true salvo en desarrollo
 // local por HTTP.
 func NewSessions(st *store.Store, secure bool, logger *slog.Logger) *Sessions {
-	return &Sessions{store: st, secure: secure, logger: logger, now: time.Now}
+	return &Sessions{store: st, secure: secure, logger: logger, now: time.Now, hashing: make(chan struct{}, maxHashing)}
+}
+
+// verify es VerifyPassword con el tope de maxHashing a la vez. El que
+// espera deja de esperar si se cancela ctx (el cliente se fue).
+func (s *Sessions) verify(ctx context.Context, password, hash string) (bool, error) {
+	select {
+	case s.hashing <- struct{}{}:
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+	defer func() { <-s.hashing }()
+	return VerifyPassword(password, hash)
+}
+
+// hash es HashPassword con el mismo tope.
+func (s *Sessions) hash(ctx context.Context, password string) (string, error) {
+	select {
+	case s.hashing <- struct{}{}:
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	defer func() { <-s.hashing }()
+	return HashPassword(password)
 }
 
 // Login verifica las credenciales y, si están bien, crea la sesión y pone la
@@ -59,12 +102,12 @@ func (s *Sessions) Login(ctx context.Context, w http.ResponseWriter, username, p
 	u, err := s.store.UserByName(ctx, username)
 	hash := u.PasswordHash
 	if errors.Is(err, store.ErrNotFound) {
-		hash = dummyHash
+		hash = dummyHash()
 	} else if err != nil {
 		return err
 	}
 
-	ok, err := VerifyPassword(password, hash)
+	ok, err := s.verify(ctx, password, hash)
 	if err != nil {
 		return err
 	}
@@ -81,7 +124,7 @@ func (s *Sessions) Login(ctx context.Context, w http.ResponseWriter, username, p
 		return err
 	}
 	// Barrer las vencidas al entrar alcanza: los logins son pocos.
-	if _, err := s.store.DeleteExpiredSessions(ctx, now); err != nil {
+	if _, err := s.store.DeleteExpiredSessions(ctx, now, now.Add(-SessionIdle)); err != nil {
 		s.logger.Warn("deleting expired sessions", "err", err)
 	}
 
@@ -117,7 +160,7 @@ func (s *Sessions) Setup(ctx context.Context, w http.ResponseWriter, username, p
 	} else if has {
 		return ErrSetupDone
 	}
-	hash, err := HashPassword(password)
+	hash, err := s.hash(ctx, password)
 	if err != nil {
 		return err
 	}
@@ -146,12 +189,35 @@ func (s *Sessions) Logout(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-type userKey struct{}
+type sessionKey struct{}
 
 // UserFrom devuelve el usuario que RequireLogin puso en el contexto.
 func UserFrom(ctx context.Context) (store.User, bool) {
-	u, ok := ctx.Value(userKey{}).(store.User)
-	return u, ok
+	ses, ok := ctx.Value(sessionKey{}).(store.Session)
+	return ses.User, ok
+}
+
+// Confirmed dice si la contraseña se escribió hace menos de ConfirmTTL. ctx
+// es el de un pedido que pasó por RequireLogin.
+func (s *Sessions) Confirmed(ctx context.Context) bool {
+	ses, ok := ctx.Value(sessionKey{}).(store.Session)
+	return ok && s.now().Sub(ses.ConfirmedAt) < ConfirmTTL
+}
+
+// Confirm verifica de nuevo la contraseña del usuario de la sesión y la
+// deja confirmada. Devuelve ErrBadCredentials si no coincide.
+func (s *Sessions) Confirm(r *http.Request, password string) error {
+	ses, ok := r.Context().Value(sessionKey{}).(store.Session)
+	c, err := r.Cookie(CookieName)
+	if !ok || err != nil {
+		return ErrBadCredentials
+	}
+	if ok, err := s.verify(r.Context(), password, ses.PasswordHash); err != nil {
+		return err
+	} else if !ok {
+		return ErrBadCredentials
+	}
+	return s.store.ConfirmSession(r.Context(), hashToken(c.Value), s.now())
 }
 
 // RequireLogin deja pasar solo peticiones con una sesión vigente. Al resto
@@ -159,7 +225,7 @@ func UserFrom(ctx context.Context) (store.User, bool) {
 // que terminó en /login y va ahí).
 func (s *Sessions) RequireLogin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		u, err := s.userFromRequest(r)
+		ses, err := s.fromRequest(r)
 		if err != nil {
 			if !errors.Is(err, store.ErrNotFound) {
 				s.logger.Error("reading session", "err", err)
@@ -169,22 +235,29 @@ func (s *Sessions) RequireLogin(next http.Handler) http.Handler {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, u)))
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, ses)))
 	})
 }
 
 // LoggedIn dice si la petición trae una sesión vigente.
 func (s *Sessions) LoggedIn(r *http.Request) bool {
-	_, err := s.userFromRequest(r)
+	_, err := s.fromRequest(r)
 	return err == nil
 }
 
-func (s *Sessions) userFromRequest(r *http.Request) (store.User, error) {
+func (s *Sessions) fromRequest(r *http.Request) (store.Session, error) {
 	c, err := r.Cookie(CookieName)
 	if err != nil || c.Value == "" {
-		return store.User{}, store.ErrNotFound
+		return store.Session{}, store.ErrNotFound
 	}
-	return s.store.SessionUser(r.Context(), hashToken(c.Value), s.now())
+	now, hash := s.now(), hashToken(c.Value)
+	ses, err := s.store.Session(r.Context(), hash, now, now.Add(-SessionIdle))
+	if err == nil && now.Sub(ses.LastSeen) >= touchEvery {
+		if err := s.store.TouchSession(r.Context(), hash, now); err != nil {
+			s.logger.Warn("saving the session's last use", "err", err)
+		}
+	}
+	return ses, err
 }
 
 func (s *Sessions) cookie(value string, maxAge int) *http.Cookie {

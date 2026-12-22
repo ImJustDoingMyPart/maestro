@@ -268,7 +268,7 @@ func (s *server) waitStart(ctx context.Context, tl *timeline, id, filter string,
 // stateEvents lee los cambios de estado de un servicio desde from. Si la
 // base falla, la línea de tiempo sigue sin ellos.
 func (s *server) stateEvents(ctx context.Context, id string, from time.Time) []store.StateEvent {
-	_, events, err := s.mon.History(ctx, id, from)
+	events, err := s.mon.Events(ctx, id, from)
 	if err != nil {
 		s.logger.Warn("reading state changes", "service", id, "err", err)
 	}

@@ -59,7 +59,7 @@ func newStackClient(t *testing.T, st StackSource) *Client {
 	}
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	return NewClient(srv.URL, testToken)
+	return NewClient(srv.URL, testToken, "")
 }
 
 func TestStacksIdaYVuelta(t *testing.T) {

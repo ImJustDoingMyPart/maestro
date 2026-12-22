@@ -327,3 +327,35 @@ func TestPollerArranque(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// slowAgent tarda en contestar hasta que se cierra gate.
+type slowAgent struct {
+	fakeAgent
+	gate chan struct{}
+}
+
+func (s *slowAgent) Containers(ctx context.Context) ([]agent.Container, error) {
+	<-s.gate
+	return nil, errors.New("timeout")
+}
+
+// TestSnapshotNoEspera: un host apagado no deja las páginas esperando.
+func TestSnapshotNoEspera(t *testing.T) {
+	slow := &slowAgent{gate: make(chan struct{})}
+	p := newPoller(map[string]agentClient{"vm": &fakeAgent{}, "apagado": slow}, nil, slog.New(slog.DiscardHandler))
+	polled := make(chan struct{})
+	go func() { p.poll(context.Background()); close(polled) }()
+	got := make(chan struct{})
+	go func() {
+		time.Sleep(50 * time.Millisecond) // la vuelta ya está esperando al lento
+		p.Snapshot()
+		close(got)
+	}()
+	select {
+	case <-got:
+	case <-time.After(5 * time.Second):
+		t.Error("Snapshot espera al agent que no contesta")
+	}
+	close(slow.gate)
+	<-polled
+}

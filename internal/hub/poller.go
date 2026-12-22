@@ -125,7 +125,7 @@ type Poller struct {
 func NewPoller(cfg *config.Config, logger *slog.Logger) *Poller {
 	agents := make(map[string]agentClient, len(cfg.Hosts))
 	for name, h := range cfg.Hosts {
-		agents[name] = agent.NewClient(h.Agent, h.Token)
+		agents[name] = agent.NewClient(h.Agent, h.Token, h.CertSHA256)
 	}
 	p := newPoller(agents, cfg.FileServices(), logger)
 	p.layout = fileLayout{Stacks: cfg.Stacks, Groups: cfg.Groups}
@@ -331,11 +331,18 @@ func (p *Poller) poll(ctx context.Context) {
 		}()
 	}
 
+	// Se espera a todos antes de tomar mu: con el lock tomado, un host
+	// apagado dejaría a Snapshot (o sea, a todas las páginas) esperando
+	// hasta el timeout.
+	got := make([]result, 0, len(p.agents))
+	for range p.agents {
+		got = append(got, <-results)
+	}
+
 	now := p.now()
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for range p.agents {
-		r := <-results
+	for _, r := range got {
 		h := p.hosts[r.host]
 		wasFailing := h.status.Err != ""
 		if r.err != nil {
