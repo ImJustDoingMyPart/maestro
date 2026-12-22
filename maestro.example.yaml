@@ -32,8 +32,12 @@ hosts:
     agent: http://192.168.0.11:9101
     token: ${MAESTRO_TOKEN_VM}
   adguard:
-    agent: http://192.168.0.12:9101
+    # Over HTTPS with a self-signed certificate: cert_sha256 is its
+    # fingerprint, and the hub accepts no other. See "HTTPS between hub and
+    # agent" in the README.
+    agent: https://192.168.0.12:9101
     token: ${MAESTRO_TOKEN_ADGUARD}
+    cert_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
 
 services:
   # A key without "/": a service of your own. With unit it is a systemd unit

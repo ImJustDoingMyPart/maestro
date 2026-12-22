@@ -2,8 +2,8 @@
 #
 # Next to this file go:
 #   maestro.yaml  hosts and services (see maestro.example.yaml); the local
-#                 host points to the agent's LAN IP, for instance
-#                 agent: http://192.168.0.11:9101
+#                 host points to the gateway of caddy_net, where the agent
+#                 listens: agent: http://172.22.0.1:9101
 #   .env          MAESTRO_AGENT_TOKEN, MAESTRO_TOKEN_VM (same value),
 #                 AGENT_LISTEN, DOCKER_GID, STACKS_DIR and STACKS_UID
 #
@@ -26,9 +26,13 @@ services:
       MAESTRO_TELEGRAM_CHAT: ${MAESTRO_TELEGRAM_CHAT:-}
       # The time shown in alerts: without TZ, the container is on UTC.
       TZ: America/Argentina/Buenos_Aires
+      # Go frees memory before reaching mem_limit.
+      GOMEMLIMIT: 400MiB
     volumes:
       - ./maestro.yaml:/config/maestro.yaml:ro
       - maestro-data:/data
+    # A login takes 64 MiB while it checks the password (two at a time at most).
+    mem_limit: 512m
     networks:
       - caddy_net        # Caddy publishes port 8090; nothing else is exposed
     read_only: true
@@ -42,11 +46,11 @@ services:
       target: agent
     image: maestro-agent:dev
     restart: unless-stopped
-    # Host network: needed to read the host network metrics and for the hub, on caddy_net, to reach it through the LAN IP.
+    # Host network: needed to read the host network metrics and for the hub, on caddy_net, to reach it through the network's gateway.
     network_mode: host
     command:
       - agent
-      - --listen=${AGENT_LISTEN:?missing in .env, e.g. 192.168.0.11:9101}
+      - --listen=${AGENT_LISTEN:?missing in .env, the gateway of caddy_net, e.g. 172.22.0.1:9101}
       - --stacks-dir=${STACKS_DIR:?missing in .env, e.g. /home/anon/docker}
       - --hostfs=/hostfs
     environment:

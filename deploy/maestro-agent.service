@@ -5,12 +5,15 @@
 #   install -d -m 700 /etc/maestro
 #   printf 'MAESTRO_AGENT_TOKEN=%s\n' "$(openssl rand -hex 32)" > /etc/maestro/agent.env
 #   chmod 600 /etc/maestro/agent.env
+#   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
+#     -subj /CN=maestro-agent -keyout /etc/maestro/agent.key -out /etc/maestro/agent.crt
 #   cp maestro-agent.service /etc/systemd/system/ && systemctl daemon-reload
 #   systemctl enable --now maestro-agent
 #
-# Then, in the hub's maestro.yaml, add the host with this machine's IP and
-# the same token (through a hub environment variable, never written in the
-# file).
+# Then, in the hub's maestro.yaml, add the host with https:// and this
+# machine's IP, the same token (through a hub environment variable, never
+# written in the file) and, as cert_sha256, the certificate's fingerprint:
+#   openssl x509 -in /etc/maestro/agent.crt -noout -fingerprint -sha256
 #
 # On the Proxmox host add --proxmox and --smart to ExecStart (that is why it
 # runs as root). In an LXC --docker=false is enough: it reads its own /proc
@@ -26,7 +29,7 @@ Wants=network-online.target
 EnvironmentFile=/etc/maestro/agent.env
 # Replace the IP with this host's (the one the hub sees). Do not expose it
 # outside the LAN: the token is what protects it.
-ExecStart=/usr/local/bin/maestro agent --listen 192.168.0.X:9101 --docker=false
+ExecStart=/usr/local/bin/maestro agent --listen 192.168.0.X:9101 --tls-cert /etc/maestro/agent.crt --tls-key /etc/maestro/agent.key --docker=false
 Restart=on-failure
 RestartSec=5s
 # Read-only. ProtectSystem=full leaves /usr, /boot and /etc read-only; strict

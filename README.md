@@ -133,7 +133,7 @@ The agent takes a sample every 15 seconds and the hub stores each one (only once
 - A chart has at most eight lines, one per color of a fixed palette validated for color blindness (with its own shades for the dark theme). The legend shows the last value of each line and, on hover, the value at that moment.
 - **Metrics** (tab on a Docker service page, `/metrics/<id>`): CPU, memory, network and disk per container, one line per replica. The numbers are those of `docker stats`: CPU as a percentage of one core (200 % is two full cores) and memory without the inactive file cache.
 - Charts are [uPlot](https://github.com/leeoniya/uPlot); the range (1 h to 1 year) is picked at the top, applies to the whole page and is remembered by the browser. They refresh every minute. A gap in the data (agent down) breaks the line instead of joining the ends. `GET /data/metrics?range=24h&key=…` returns the data, with a session.
-- Each sample is added at three resolutions: 1 minute (kept 26 hours), 10 minutes (15 days) and 1 hour (400 days; 90 for containers, which are many more series). Up to 24 h is drawn per minute, 7 days every 10 minutes and longer ranges per hour; each point is the average of the interval (the maximum is stored too).
+- Samples are gathered in memory and written once a minute, at three resolutions: 1 minute (kept 26 hours), 10 minutes (15 days) and 1 hour (400 days; 90 for containers, which are many more series). Up to 24 h is drawn per minute, 7 days every 10 minutes and longer ranges per hour; each point is the average of the interval (the maximum is stored too).
 - The network interfaces Docker and Proxmox create for each container or guest (`veth`, `tap`, `fwbr`, `docker0`, `br-…`) are not shown, since they come and go and their traffic already crosses the physical interface or the main bridge. File systems are the on-disk ones (ext4, xfs, btrfs, zfs…), one per device. Two sensors with the same chip and name (two identical RAM modules) get " (2)".
 - **Proxmox storage** (`--proxmox`): the shared spaces (LVM-thin, ZFS) show their size, what is really used and what is assigned to VMs and LXCs; each physical disk shows its capacity and, if it was passed through whole, to which VM. Inside that VM, a disk that really is virtual is marked as such (the VM is recognized by its name).
 - **SMART** (`--smart`, as root): `smartctl -n standby` every 10 minutes, so a sleeping disk is not woken up to be read. It shows the self-assessment, temperature, power-on hours and reallocated, pending and uncorrectable sectors (on NVMe, media errors); a disk with bad sectors shows as degraded even if the self-assessment passes. A VM cannot see the SMART of physical disks; the agent on the Proxmox host reads it.
@@ -219,7 +219,7 @@ docker compose run --rm hub telegram-test --config /config/maestro.yaml
 - **While you edit**, after a second without typing, the file is checked with the same validation (nothing is written). Problems are underlined on their line, with a dot in the margin, and listed below the editor with a plain explanation and compose's original message. They are errors (red: compose rejects the file) or warnings (amber: compose accepts it, but something will not work as it looks, such as a variable missing from `.env` that ends up empty, or a `$` inside a password, which compose reads as a variable and must be written `$$`). Indentation tabs in pasted text are turned into spaces.
 - **Saving** first validates with `docker compose config` on a temporary copy next to the file (so relative paths resolve the same way). If it fails, nothing is written and the errors stay marked in the editor. If it passes, you see the diff, with warnings if any, and confirm.
 - The write is atomic (a temporary file in the same folder and a `rename`) and keeps permissions and owner; a new `.env` is created with `0600`. If the file changed on disk since the page was opened, it is not overwritten and you are told.
-- After writing, if the folder belongs to a git repository and the file is not ignored, **only that file** is committed, with the author from `--git-author`. No push. Without a repository, or with the file in `.gitignore` (the usual case for `.env`), it is saved anyway and you are told.
+- After writing, if the folder belongs to a git repository and the file is not ignored, **only that file** is committed (never a `.env`, ignored or not), with the author from `--git-author`. No push. Without a repository, or with the file in `.gitignore` (the usual case for `.env`), it is saved anyway and you are told.
 - **Actions**: `up` (`up -d`), `down` (asks for confirmation), `restart` and `pull`, on the whole stack. The output streams live into the same viewer as the logs. There is one operation per stack at a time; another action or a save in the meantime is rejected.
 - An action is not cut off if the page is closed, since a half-done `up` leaves the stack broken. The hub keeps reading the output and stores it for an hour; coming back to the page within the next 10 minutes shows it.
 - `docker compose` runs with the agent's environment minus the `MAESTRO_*` variables, so the token is out of reach of interpolation.
@@ -237,9 +237,9 @@ curl -H "Authorization: Bearer $MAESTRO_API_TOKEN" https://<maestro>/api/service
 
 **Secrets are always redacted** (there is no unredacted mode, since the report is meant to leave the server; the real value is visible in the Compose tab, with a session). They are replaced with `[redacted]`:
 
-- in `.env`, the value of every variable whose name looks like a secret: it contains `password`, `passwd`, `passphrase`, `secret`, `token`, `credential`, `private` or `apikey`, or has a word `pass`, `pwd`, `key`, `auth` or `salt` (`DB_PASS`, `homepage.widget.key`, `apiKey`). Those ending in `_FILE` are paths and stay. `true`, `false`, `yes`, `no`, `0` and `1` stay too (`WEBUI_AUTH=true` hides nothing);
+- in `.env`, the value of every variable whose name looks like a secret: it contains `password`, `passwd`, `passphrase`, `secret`, `token`, `credential`, `private` or `apikey`, or has a word `pass`, `pwd`, `pw`, `key`, `auth` or `salt` (`DB_PASS`, `homepage.widget.key`, `apiKey`). Those ending in `_FILE` are paths and stay. `true`, `false`, `yes`, `no`, `0` and `1` stay too (`WEBUI_AUTH=true` hides nothing);
 - in compose, the same for `KEY: value` and `- KEY=value` (a whole `|` block), unless the value is only a reference (`${VAR}`, `${VAR:?message}`), which reveals nothing; and the default in `${VAR:-default}` if the variable looks secret or is redacted in `.env`;
-- across the whole report (compose, logs, reasons, check URLs): every redacted `.env` value (4 characters or more) wherever it shows up, the password in `scheme://user:password@` and the user in `scheme://token@`, query parameters with secret names, `Bearer` and `Basic` tokens and `password=…`, `"token":"…"` assignments.
+- across the whole report (compose, logs, reasons, check URLs): every redacted `.env` value (4 characters or more) wherever it shows up, the password in `scheme://user:password@` and the user in `scheme://token@`, query parameters with secret names, `Bearer` and `Basic` tokens, `password=…` and `"token":"…"` assignments, arguments (`--password …`, on one line or as list items), cookies and any JWT.
 
 Redaction errs on the side of covering: `cache key: users:42` or `10-vnc-password.sh: executing` get redacted too. It was tested against the compose files, `.env` files and last 200 log lines of every stack on a real server, with no value slipping through.
 
@@ -290,7 +290,7 @@ See [`maestro.example.yaml`](maestro.example.yaml). It has these keys and sectio
 - `api_token`: optional, the token to call the API without a session (see "AI report").
 - `telegram`: optional, the alerts bot: `token` (the one from BotFather), `chat` (one or more `chat_id` separated by spaces or commas, like the `TELEGRAM_CHATID` of a `notify.sh`; negative in groups and channels) and `api` (optional, your own Bot API server). Token and chat go in `${...}` variables.
 - `public_url`: optional, the address of the hub from outside (`https://maestro.example.org`), for the links in alerts.
-- `hosts`: each host with an agent, with `agent` (URL) and `token`.
+- `hosts`: each host with an agent, with `agent` (URL) and `token`, and optionally `cert_sha256`, the fingerprint of the agent's certificate (see "HTTPS between hub and agent").
 - `services`: a `<project>/<service>` key overrides values of a discovered service; a key without `/` declares one of your own, which is a systemd unit if it has `unit` (and then needs `host`) or an external service if not.
 - `stacks`: with a `<host>/<project>` key, `name`, `group` and `hidden` of a stack's card. The host has to be in `hosts`.
 - `groups`: list with the order of the home page groups. "Other" is left out, since it always goes last.
@@ -331,6 +331,7 @@ The binary is static: copy it to the host and run it as a systemd service, witho
 | Option | Default | What it does |
 |---|---|---|
 | `--listen` | `127.0.0.1:9101` | where it listens |
+| `--tls-cert`, `--tls-key` | | certificate and private key (PEM) to serve over HTTPS |
 | `--docker` | `true` | reads Docker (containers, logs, stats and stacks); `false` on a host without Docker |
 | `--stacks-dir`, `--git-author` | | compose stacks (needs Docker) |
 | `--systemd` | `true` | services and timers over the system bus; in a container, mount `/run/dbus/system_bus_socket` |
@@ -346,10 +347,23 @@ If the hub's machine goes down, the hub goes with it and alerts nothing. That is
 
 The token always goes in `MAESTRO_AGENT_TOKEN` (not in a flag, which would show in `ps`). On the hub, each host is an entry under `hosts:` with the URL and the token.
 
+### HTTPS between hub and agent
+
+Over `http://`, the token crosses the network in the clear. On the hub's own machine, have the agent listen on the gateway of the proxy's Docker network (`docker network inspect caddy_net`), so nothing goes out to the LAN. On another host, give the agent a self-signed certificate:
+
+```sh
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
+  -subj /CN=maestro-agent -keyout /etc/maestro/agent.key -out /etc/maestro/agent.crt
+openssl x509 -in /etc/maestro/agent.crt -noout -fingerprint -sha256
+```
+
+Start it with `--tls-cert` and `--tls-key`, and in `maestro.yaml` use an `https://` URL and that fingerprint as `cert_sha256`. The hub accepts that certificate and no other, without looking at its name or expiry.
+
 ## Security
 
-- Login since the first version, with a limit of 10 failed attempts every 15 minutes per IP (the connection's, or the last one in `X-Forwarded-For` if the request comes from a proxy named with `--trusted-proxy`).
-- `Content-Security-Policy`: JavaScript comes only from `/static`, with nothing inline and no `eval`. Passwords are stored as argon2id hashes. The session is a random token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie, and the database keeps only its hash.
+- Login since the first version, with a limit of 10 failed attempts every 15 minutes per IP, simultaneous ones included (the connection's, or the last one in `X-Forwarded-For` if the request comes from a proxy named with `--trusted-proxy`).
+- `Content-Security-Policy`: JavaScript comes only from `/static`, with nothing inline and no `eval`. Passwords are stored as argon2id hashes. The session is a random token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie, and the database keeps only its hash. It lasts 30 days, or 7 without use.
+- Saving a file of a stack or running an action asks for the password again if it was not typed in the last 15 minutes, so a stolen cookie is not enough to run something on the host.
 - Cross-origin POSTs are rejected with `http.CrossOriginProtection`.
 - The agent is not published and requires a Bearer token. The token is compared in constant time and never shown in logs.
 - Mounting the socket `:ro` does not make the Docker API read-only. The agent brings stacks up and down and edits their compose files, so whoever controls the agent (or the hub, which holds its token) has the equivalent of root on that host. Hence the login, the unpublished agent and access only behind the proxy.
@@ -359,7 +373,7 @@ The token always goes in `MAESTRO_AGENT_TOKEN` (not in a flag, which would show 
 - The `.env` travels from the agent to the browser to be edited; it holds secrets, so that page exists only with a session.
 - The AI report is always redacted. With the API token it can be requested without a session; the token is compared in constant time and a wrong one is logged with the IP.
 - Log lines are inserted as text, never as HTML, so a container cannot put markup into the page.
-- `/push/<token>` asks for no login, since the token is the credential. It is compared in constant time against every token, without stopping at the first, and the answer is the same whether it exists or not. The token travels in the URL, so it ends up in the proxy's access log if that is enabled.
+- `/push/<token>` asks for no login, since the token is the credential. It is compared in constant time against every token, without stopping at the first, and the answer is the same whether it exists or not. The token travels in the URL, so it ends up in the proxy's access log if that is enabled. In Caddy, `format filter { request>uri regexp /push/[^?]+ /push/REDACTED }` inside `log` keeps it out.
 
 ## License
 
