@@ -78,6 +78,18 @@ func TestCommit(t *testing.T) {
 		}
 	})
 
+	t.Run(".env sin ignorar", func(t *testing.T) {
+		m, _ := setup(t)
+		git := gitRepo(t, m)
+		must(t, os.WriteFile(filepath.Join(m.root, ".gitignore"), nil, 0o644))
+		head := git("rev-parse", "HEAD")
+		res, err := m.Write(ctx, "demo", agent.FileEnv, []byte("X=2\n"), hash([]byte("X=1\n")))
+		must(t, err)
+		if res.Commit != "" || !strings.Contains(res.Notice, "nunca commitea") || git("rev-parse", "HEAD") != head || git("ls-files", "demo/.env") != "" {
+			t.Errorf("Commit = %q, Notice = %q: un .env no se commitea ni se agrega al índice", res.Commit, res.Notice)
+		}
+	})
+
 	t.Run("sin repo", func(t *testing.T) {
 		m, _ := setup(t)
 		res, err := m.Write(ctx, "demo", agent.FileEnv, []byte("X=2\n"), hash([]byte("X=1\n")))

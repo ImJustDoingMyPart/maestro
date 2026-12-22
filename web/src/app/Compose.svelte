@@ -128,7 +128,7 @@
     <dialog class="diff-dialog {dialogo}">
       <div class="flex flex-col gap-4">
         <h2 class="font-medio">{tr("Save", "Guardar")} <span class="diff-file"></span></h2>
-        <p class="text-muted-foreground text-chico">{tr("It was validated with docker compose config before writing. If the folder is a git repository, only this file is committed.", "Antes de escribir se validó con docker compose config. Si la carpeta es un repo de git, se hace un commit solo de este archivo.")}</p>
+        <p class="text-muted-foreground text-chico">{tr("It was validated with docker compose config before writing. If the folder is a git repository, only this file is committed (never the .env).", "Antes de escribir se validó con docker compose config. Si la carpeta es un repo de git, se hace un commit solo de este archivo (nunca del .env).")}</p>
         <div class="diff-warnings {problemas}" hidden>
           <TriangleAlert class="text-aviso size-4 shrink-0 group-data-[estado=down]:hidden" />
           <CircleAlert class="text-mal hidden size-4 shrink-0 group-data-[estado=down]:block" />

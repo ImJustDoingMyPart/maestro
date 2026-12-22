@@ -23,7 +23,7 @@ func parseAuthor(s string) (name, email string, err error) {
 }
 
 // commit hace un commit solo de path, si su carpeta es parte de un repo y
-// el archivo no está ignorado. Devuelve el hash corto, o un aviso de por qué
+// el archivo no está ignorado ni es un .env. Devuelve el hash corto, o un aviso de por qué
 // no hubo commit. Un fallo de git no es un error: el archivo ya se guardó.
 func (m *Manager) commit(ctx context.Context, project, path string) (hash, notice string) {
 	dir, base := filepath.Split(path)
@@ -52,6 +52,11 @@ func (m *Manager) commit(ctx context.Context, project, path string) (hash, notic
 		return fail("check-ignore", out, err)
 	case code == 0:
 		return "", fmt.Sprintf(i18n.T("Saved without a commit: %s is in the repository's .gitignore.", "Se guardó sin commit: %s está en el .gitignore del repo."), base)
+	}
+	// Ni aunque el .gitignore se lo haya olvidado: un secreto commiteado
+	// queda en el historial y sale con el primer push.
+	if base == ".env" {
+		return "", i18n.T("Saved without a commit: Maestro never commits a .env. This one is not in the repository's .gitignore: add it.", "Se guardó sin commit: Maestro nunca commitea un .env. Este no está en el .gitignore del repo: agregalo.")
 	}
 	if out, code, err := git("add", "--", base); err != nil || code != 0 {
 		return fail("add", out, err)
