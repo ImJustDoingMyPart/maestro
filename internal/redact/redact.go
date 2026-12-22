@@ -37,8 +37,8 @@ type Redactor struct {
 
 // SecretName dice si el nombre de una variable, clave o parámetro parece de
 // un secreto: contiene password, passwd, passphrase, secret, token,
-// credential, private o apikey, o tiene una palabra pass, pwd, key, auth o
-// salt (las palabras se separan por _, ., -, espacios y mayúsculas:
+// credential, private, apikey o requirepass, o tiene una palabra pass, pwd,
+// pw, key, auth o salt (las palabras se separan por _, ., -, espacios y mayúsculas:
 // "DB_PASS", "homepage.widget.key", "apiKey"). Los que terminan en _FILE
 // son rutas (la convención de Docker para los secretos en archivo), no
 // secretos.
@@ -47,14 +47,14 @@ func SecretName(name string) bool {
 	if strings.HasSuffix(lower, "_file") {
 		return false
 	}
-	for _, s := range []string{"password", "passwd", "passphrase", "secret", "token", "credential", "private", "apikey"} {
+	for _, s := range []string{"password", "passwd", "passphrase", "secret", "token", "credential", "private", "apikey", "requirepass"} {
 		if strings.Contains(lower, s) {
 			return true
 		}
 	}
 	for _, w := range words(name) {
 		switch w {
-		case "pass", "pwd", "key", "auth", "salt":
+		case "pass", "pwd", "pw", "key", "auth", "salt":
 			return true
 		}
 	}
@@ -246,7 +246,8 @@ var (
 //   - todo lo que tapa Text.
 func (r *Redactor) Compose(content string) string {
 	lines := strings.Split(content, "\n")
-	blockIndent := -1 // indentación de la clave cuyo bloque se está tapando
+	secretNext := false // la línea anterior es un flag de secreto suelto en una lista
+	blockIndent := -1   // indentación de la clave cuyo bloque se está tapando
 	for i, line := range lines {
 		if blockIndent >= 0 {
 			if strings.TrimSpace(line) == "" || indent(line) > blockIndent {
@@ -256,6 +257,22 @@ func (r *Redactor) Compose(content string) string {
 				continue
 			}
 			blockIndent = -1
+		}
+		if m := listItemRe.FindStringSubmatch(line); m != nil {
+			value := strings.TrimSpace(stripComment(m[2]))
+			bare := unquote(value)
+			wasNext := secretNext
+			secretNext = flagRe.MatchString(bare) && SecretName(bare)
+			if wasNext && !secretNext && !reference(bare) && !harmless(bare) {
+				q := ""
+				if c := quote(value); c != 0 {
+					q = string(c)
+				}
+				lines[i] = m[1] + q + Mark() + q
+				continue
+			}
+		} else if strings.TrimSpace(line) != "" {
+			secretNext = false
 		}
 		if m := composeList.FindStringSubmatch(line); m != nil && (SecretName(m[3]) || RandomValue(unquote(strings.TrimSpace(m[4])))) {
 			q, value := m[2], strings.TrimSpace(m[4])
@@ -343,6 +360,20 @@ var (
 	queryRe = regexp.MustCompile(`([?&;])([^=&\s?#]+)=([^&\s#"']+)`)
 	// Authorization: Bearer xxx / Basic xxx
 	bearerRe = regexp.MustCompile(`(?i)\b(bearer|basic)(\s+)([A-Za-z0-9._~+/=\-]{8,})`)
+	// --nombre valor y "--nombre", "valor". El valor no empieza con "-" (otro
+	// flag) ni con "$" o "[", como en assignRe.
+	flagValueRe = regexp.MustCompile(`(--?[A-Za-z][A-Za-z0-9_.\-]*)(["']?\s*,\s*["']?|["']?\s+["']?)([^\s"',\-$\[][^\s"',\]]*)`)
+	// Un elemento de una lista de YAML, y uno que es solo un flag.
+	listItemRe = regexp.MustCompile(`^(\s*-\s+)(.*)$`)
+	flagRe     = regexp.MustCompile(`^--?[A-Za-z][A-Za-z0-9_.\-]*$`)
+	// Un JWT suelto: el encabezado en base64 siempre empieza con eyJ ("{\"").
+	jwtRe = regexp.MustCompile(`\beyJ[A-Za-z0-9_\-]{8,}(?:\.[A-Za-z0-9_\-]*)*`)
+	// Cookie: a=1; b=2 y Set-Cookie: a=1; Path=/ (hasta la comilla o el fin
+	// de la línea), y cada par de adentro.
+	cookieRe     = regexp.MustCompile(`(?i)\b((?:set-)?cookie["']?\s*[:=]\s*\[?["']?)([^"'\n]+)`)
+	cookiePairRe = regexp.MustCompile(`([^=;\s]+)=([^;\s]+)`)
+	// nombre="valor con espacios" y "nombre": "valor".
+	quotedRe = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_.\-]*)("?\s*[=:]\s*)"([^"$\[][^"]*)"`)
 	// nombre=valor, nombre: valor, "nombre":"valor". El valor no empieza
 	// con "$" (una referencia), "[" (ya censurado) ni "-", "?", "=" o "+"
 	// (el resto de ${VAR:-…} o ${VAR:?…}).
@@ -352,7 +383,8 @@ var (
 // Text censura texto libre (una línea de log, un motivo, una URL): los
 // valores secretos que aprendió Env, credenciales en URLs, parámetros de
 // query y asignaciones con nombre de secreto (password=…, "token":"…"),
-// valores por defecto secretos de ${VAR:-…} y tokens de Authorization.
+// argumentos (--password …), valores por defecto secretos de ${VAR:-…},
+// tokens de Authorization, JWT y cookies.
 func (r *Redactor) Text(s string) string {
 	for _, v := range r.known {
 		s = strings.ReplaceAll(s, v, Mark())
@@ -384,7 +416,26 @@ func (r *Redactor) Text(s string) string {
 		}
 		return m
 	})
+	s = jwtRe.ReplaceAllLiteralString(s, Mark())
 	s = bearerRe.ReplaceAllString(s, "${1}${2}"+Mark())
+	s = cookieRe.ReplaceAllStringFunc(s, func(m string) string {
+		sub := cookieRe.FindStringSubmatch(m)
+		return sub[1] + cookiePairRe.ReplaceAllString(sub[2], "${1}="+Mark())
+	})
+	s = flagValueRe.ReplaceAllStringFunc(s, func(m string) string {
+		sub := flagValueRe.FindStringSubmatch(m)
+		if SecretName(sub[1]) && !harmless(sub[3]) {
+			return sub[1] + sub[2] + Mark()
+		}
+		return m
+	})
+	s = quotedRe.ReplaceAllStringFunc(s, func(m string) string {
+		sub := quotedRe.FindStringSubmatch(m)
+		if SecretName(sub[1]) && !harmless(sub[3]) {
+			return sub[1] + sub[2] + `"` + Mark() + `"`
+		}
+		return m
+	})
 	s = assignRe.ReplaceAllStringFunc(s, func(m string) string {
 		sub := assignRe.FindStringSubmatch(m)
 		if SecretName(sub[1]) && !harmless(sub[3]) {
