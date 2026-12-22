@@ -126,3 +126,39 @@ func TestRollup(t *testing.T) {
 	}
 	check("con la hora nueva", ResHour, MetricPoint{t0, 29.5, 59}, MetricPoint{t0.Add(48 * time.Hour), 1, 1})
 }
+
+// TestEscriturasALaVez: guardar un minuto lee antes de escribir; con otra
+// escritura en el medio tiene que esperar su turno y no fallar con
+// SQLITE_BUSY.
+func TestEscriturasALaVez(t *testing.T) {
+	ctx := context.Background()
+	st, _ := openTest(t)
+	t0 := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	errs := make(chan error, 3)
+	go func() {
+		var err error
+		for m := 0; m < 150 && err == nil; m++ {
+			err = st.AddMinute(ctx, t0.Add(time.Duration(m)*time.Minute), one("h/vm/cpu", 1))
+		}
+		errs <- err
+	}()
+	go func() {
+		var err error
+		for i := 0; i < 150 && err == nil; i++ {
+			err = st.Hide(ctx, "service:a", t0)
+		}
+		errs <- err
+	}()
+	go func() {
+		var err error
+		for i := 0; i < 50 && err == nil; i++ {
+			_, err = st.CompactMetrics(ctx, t0, DefaultRetention)
+		}
+		errs <- err
+	}()
+	for range cap(errs) {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+}

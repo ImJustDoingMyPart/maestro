@@ -40,8 +40,11 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	}
 	// WAL deja leer mientras otro escribe; busy_timeout espera un lock en
 	// vez de fallar enseguida; foreign_keys no viene activado por defecto.
+	// _txlock=immediate: las transacciones son todas de escritura y toman el
+	// turno al empezar. Con el BEGIN común, una que lee y después escribe
+	// falla con SQLITE_BUSY sin esperar si otra escribió en el medio.
 	dsn := path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)" +
-		"&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)"
+		"&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
