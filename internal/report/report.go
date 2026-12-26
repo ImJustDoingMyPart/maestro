@@ -48,12 +48,44 @@ type Report struct {
 	Logs     []LogLine
 	LogsTail int
 	LogsNote string
+	// LogsSearch es el texto por el que se filtraron las líneas; vacío, todas.
+	LogsSearch string
 
 	// Files son el compose y el .env, en ese orden. FilesNote dice por qué
 	// no se pudieron leer; si Files y FilesNote están vacíos (un servicio
 	// que no es de compose), no hay sección de archivos.
 	Files     []File
 	FilesNote string
+
+	// Failed es el último comando que se corrió desde Maestro en el stack, si
+	// falló; nil si no.
+	Failed *Command
+	// Proposals son las últimas propuestas del stack, de la más nueva a la
+	// más vieja.
+	Proposals []Proposal
+
+	compact bool // los logs están achicados (Fit)
+	leftOut int  // y estas líneas no entraron
+}
+
+// Command es un comando de compose que terminó.
+type Command struct {
+	Name   string // "up"
+	At     time.Time
+	Result string // en palabras
+	Output string // el final de la salida
+}
+
+// Proposal es una propuesta anterior de un agente.
+type Proposal struct {
+	ID     int64
+	At     time.Time
+	Kind   string // en palabras: "cambio en el compose"
+	State  string // en palabras: "Rechazada"
+	Detail string // por qué terminó así
+	Reason string // lo que dijo el agente
+	Change string // las líneas que cambiaba, con + y -
+	Output string // el final de la salida, si falló
 }
 
 // Container es una réplica del servicio.
@@ -65,6 +97,8 @@ type Container struct {
 	ExitCode  *int   // el último exit code conocido; nil si no se sabe
 	StartedAt time.Time
 	Restarts  int
+	Error     string // por qué Docker no lo pudo arrancar
+	OOMKilled bool   // lo mataron por falta de memoria
 }
 
 // Check es un check del servicio, con su historial en la ventana. Los
@@ -101,6 +135,10 @@ type LogLine struct {
 	Container string    // vacío si el servicio tiene un solo contenedor
 	Level     loglevel.Level
 	Text      string
+	// Count y Since son cuántas líneas casi iguales junta esta, que es la
+	// última, y la hora de la primera (Fit). Con 0 o 1, es una sola.
+	Count int
+	Since time.Time
 }
 
 // File es el compose o el .env de un stack.
@@ -170,6 +208,50 @@ func Render(r Report) string {
 			rows = append(rows, []string{c.Name, c.Image, c.State, c.Health, exit, started, fmt.Sprint(c.Restarts)})
 		}
 		add(table(rows))
+		var notes []string
+		for _, c := range r.Containers {
+			if c.Error != "" {
+				notes = append(notes, "- "+c.Name+i18n.T(": Docker could not start it: ", ": Docker no lo pudo arrancar: ")+c.Error)
+			}
+			if c.OOMKilled {
+				notes = append(notes, "- "+c.Name+i18n.T(": killed because it ran out of memory (OOM)", ": lo mataron por falta de memoria (OOM)"))
+			}
+		}
+		if len(notes) > 0 {
+			add(strings.Join(notes, "\n"))
+		}
+	}
+	if c := r.Failed; c != nil {
+		add(i18n.T("### Last command run from Maestro: ", "### Último comando corrido desde Maestro: ") + c.Name)
+		add(fmtTime(c.At) + " · " + c.Result)
+		if c.Output != "" {
+			add(codeBlock("text", strings.TrimRight(c.Output, "\n")+"\n"))
+		}
+	}
+
+	// Propuestas
+	if len(r.Proposals) > 0 {
+		add(i18n.T("## Earlier proposals for this stack", "## Propuestas anteriores de este stack"))
+		for _, p := range r.Proposals {
+			head := fmt.Sprintf("### #%d · %s · %s · %s", p.ID, fmtTime(p.At), p.Kind, p.State)
+			add(head)
+			var items []string
+			if p.Detail != "" {
+				items = append(items, i18n.T("- **Result**: ", "- **Resultado**: ")+p.Detail)
+			}
+			if p.Reason != "" {
+				items = append(items, i18n.T("- **Reason the agent gave**: ", "- **Motivo que dio el agente**: ")+p.Reason)
+			}
+			if len(items) > 0 {
+				add(strings.Join(items, "\n"))
+			}
+			if p.Change != "" {
+				add(codeBlock("diff", strings.TrimRight(p.Change, "\n")+"\n"))
+			}
+			if p.Output != "" {
+				add(codeBlock("text", strings.TrimRight(p.Output, "\n")+"\n"))
+			}
+		}
 	}
 
 	// Checks
@@ -227,6 +309,9 @@ func Render(r Report) string {
 		add(r.LogsNote)
 	} else {
 		prefix := fmt.Sprintf(i18n.T("Last %d lines of each container: ", "Últimas %d líneas de cada contenedor: "), r.LogsTail)
+		if r.LogsSearch != "" {
+			prefix = fmt.Sprintf(i18n.T("Lines with \"%s\" among the last %d of each container: ", "Líneas con «%s» entre las últimas %d de cada contenedor: "), r.LogsSearch, r.LogsTail)
+		}
 		if len(r.Logs) == 0 {
 			add(prefix + i18n.T("none.", "ninguna."))
 		} else {
@@ -249,13 +334,27 @@ func Render(r Report) string {
 				if l.Container != "" {
 					sb.WriteString("[" + l.Container + "] ")
 				}
-				sb.WriteString(strings.ReplaceAll(l.Text, "\n", " ") + "\n")
+				sb.WriteString(strings.ReplaceAll(l.Text, "\n", " "))
+				if l.Count > 1 {
+					fmt.Fprintf(&sb, " (×%d", l.Count)
+					if !l.Since.IsZero() {
+						sb.WriteString(i18n.T(" since ", " desde ") + fmtTime(l.Since))
+					}
+					sb.WriteString(")")
+				}
+				sb.WriteString("\n")
 			}
 			count := i18n.T("no errors or warnings", "sin errores ni avisos")
 			if errs > 0 || warns > 0 {
 				count = plural(errs, i18n.T("error", "error"), i18n.T("errors", "errores")) + i18n.T(" and ", " y ") + plural(warns, i18n.T("warning", "aviso"), i18n.T("warnings", "avisos"))
 			}
 			add(prefix + count + i18n.T(". `E` marks errors and `W` warnings.", ". `E` marca los errores y `W` los avisos."))
+			if r.compact {
+				add(i18n.T("Lines that differ only in numbers or ids are shown once, the last one, with `(×N since …)`. Very long lines are cut in the middle.", "Las líneas que solo difieren en números o identificadores salen una vez, la última, con `(×N desde …)`. Las larguísimas van cortadas en el medio."))
+			}
+			if r.leftOut > 0 {
+				add(fmt.Sprintf(i18n.T("%d lines did not fit and were left out, the oldest first.", "%d líneas no entraron y quedaron afuera, empezando por las más viejas."), r.leftOut))
+			}
 			add(codeBlock("text", sb.String()))
 		}
 	}

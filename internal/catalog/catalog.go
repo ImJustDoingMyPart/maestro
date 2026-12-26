@@ -33,6 +33,9 @@ type Container struct {
 	// LastExitRequested: esa salida la pidió alguien (docker stop, un
 	// restart, el apagado del daemon); no fue una caída.
 	LastExitRequested bool
+	Error             string // por qué Docker no lo pudo arrancar
+	OOMKilled         bool   // lo mató el kernel por falta de memoria
+	Self              bool   // corre en él el hub o el agent de su host
 	Labels            map[string]string
 }
 

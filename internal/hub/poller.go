@@ -18,6 +18,7 @@ import (
 	"github.com/ImJustDoingMyPart/maestro/internal/catalog"
 	"github.com/ImJustDoingMyPart/maestro/internal/config"
 	"github.com/ImJustDoingMyPart/maestro/internal/journal"
+	"github.com/ImJustDoingMyPart/maestro/internal/selfid"
 )
 
 // agentClient es lo que el hub necesita de un agent. Lo cumple
@@ -409,6 +410,7 @@ func (p *Poller) rebuildLocked(at time.Time) {
 				State: c.State, Health: c.Health, Restarts: c.Restarts,
 				ExitCode: c.ExitCode, StartedAt: c.StartedAt, Labels: c.Labels,
 				LastExitCode: c.LastExitCode, LastExitAt: c.LastExitAt, LastExitRequested: c.LastExitRequested,
+				Error: c.Error, OOMKilled: c.OOMKilled, Self: c.Self || (c.ID != "" && c.ID == selfid.ID()),
 			})
 		}
 	}

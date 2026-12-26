@@ -15,6 +15,7 @@ import (
 	"github.com/moby/moby/client"
 
 	"github.com/ImJustDoingMyPart/maestro/internal/agent"
+	"github.com/ImJustDoingMyPart/maestro/internal/selfid"
 )
 
 // Client lee Docker: contenedores, logs y la última salida de cada uno.
@@ -226,6 +227,16 @@ func exitFromEvent(m events.Message) (string, exitInfo, bool) {
 	return m.Actor.ID, exitInfo{code: code, at: eventTime(m)}, true
 }
 
+// maxError acota el error de Docker, que puede repetir el comando entero.
+const maxError = 2000
+
+func clip(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return strings.ToValidUTF8(s[:n], "") + "…"
+}
+
 // fromSummary pasa del tipo del SDK al que viaja al hub. st es el estado
 // del inspect (puede ser nil): de ahí salen el exit code y la hora de
 // arranque, que el listado no trae.
@@ -245,10 +256,14 @@ func fromSummary(s container.Summary, st *container.State, restarts int) agent.C
 		State:    string(s.State),
 		Health:   health,
 		Restarts: restarts,
+		Self:     s.ID != "" && s.ID == selfid.ID(),
 		Labels:   s.Labels,
 	}
 	if st != nil {
 		c.ExitCode = st.ExitCode
+		if s.State != container.StateRunning {
+			c.Error, c.OOMKilled = clip(st.Error, maxError), st.OOMKilled
+		}
 		// Un contenedor que nunca arrancó tiene "0001-01-01T00:00:00Z", que
 		// parsea al tiempo cero: queda igual que si no viniera.
 		if t, err := time.Parse(time.RFC3339Nano, st.StartedAt); err == nil && !t.IsZero() {

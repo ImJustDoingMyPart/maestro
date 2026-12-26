@@ -39,8 +39,15 @@ type Container struct {
 	// LastExitRequested es si esa salida la pidió alguien (un evento
 	// "kill" antes del "die": docker stop, un restart, el apagado del
 	// daemon) y no fue una caída.
-	LastExitRequested bool              `json:"last_exit_requested,omitempty"`
-	Labels            map[string]string `json:"labels"`
+	LastExitRequested bool `json:"last_exit_requested,omitempty"`
+	// Error es por qué Docker no lo pudo arrancar (un puerto ocupado, un
+	// montaje que no existe), y OOMKilled, que lo mató por falta de memoria.
+	// Vacíos mientras corre.
+	Error     string `json:"error,omitempty"`
+	OOMKilled bool   `json:"oom_killed,omitempty"`
+	// Self es si el que contesta corre en este contenedor.
+	Self   bool              `json:"self,omitempty"`
+	Labels map[string]string `json:"labels"`
 }
 
 // ContainersResponse es el cuerpo de GET /v1/containers. Va envuelto en un
