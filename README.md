@@ -200,7 +200,7 @@ A host with `personal: true` is a computer that gets switched off, suspended and
 - An NVMe disk that publishes its limit follows that rule instead of the disk temperature one.
 - The alarms of its temperature sensors (CPU, graphics card, memory, board and NVMe) stay in the bell and do not go to Telegram.
 
-Disk space, SMART, bad sectors and the temperature of other disks alert as on a server. The limits come from the agent, so it has to be as recent as the hub; an older one makes every sensor use 105 °C.
+Disk space, SMART, bad sectors and the temperature of other disks alert as on a server, removable drives included: a full USB stick goes to Telegram, and unplugging it closes the alarm. The limits come from the agent, so it has to be as recent as the hub; an older one makes every sensor use 105 °C.
 
 ## Telegram alerts
 

@@ -200,7 +200,7 @@ Un host con `personal: true` es una computadora que se apaga, se suspende y se e
 - Un disco NVMe que publica su límite sigue esa regla en lugar de la de temperatura de disco.
 - Las alarmas de sus sensores de temperatura (CPU, placa de video, memoria, placa madre y NVMe) quedan en la campanita y no van a Telegram.
 
-El espacio, SMART, los sectores malos y la temperatura de los demás discos avisan como en un servidor. Los límites los manda el agent, así que tiene que ser tan nuevo como el hub; con uno anterior, todos los sensores usan 105 °C.
+El espacio, SMART, los sectores malos y la temperatura de los demás discos avisan como en un servidor, también en las unidades extraíbles: un pendrive lleno va a Telegram, y sacarlo cierra la alarma. Los límites los manda el agent, así que tiene que ser tan nuevo como el hub; con uno anterior, todos los sensores usan 105 °C.
 
 ## Avisos a Telegram
 
