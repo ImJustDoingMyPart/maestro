@@ -231,6 +231,16 @@ func TestRisks(t *testing.T) {
 			t.Errorf("%s: %+v, quería %+v", c.name, got, c.want)
 		}
 	}
+	// Sacar una protección también es un riesgo; cambiar de usuario, no.
+	const safe = "services:\n  a:\n    user: \"1000\"\n    read_only: true\n    cap_drop: [ALL]\n"
+	if got, want := Risks(safe, "services:\n  a: {user: \"0\"}\n"), []Risk{
+		{RiskRoot, "a", "0"}, {RiskLoosened, "a", "user"}, {RiskLoosened, "a", "read_only"}, {RiskLoosened, "a", "cap_drop: ALL"},
+	}; !slices.Equal(got, want) {
+		t.Errorf("sin protecciones: %+v", got)
+	}
+	if got := Risks(safe, strings.Replace(safe, "1000", "1001", 1)); len(got) != 0 {
+		t.Errorf("otro usuario: %+v", got)
+	}
 	if got := Risks(base, "services: {}\n"); !slices.Contains(got, Risk{RiskRemoved, "a", ""}) {
 		t.Errorf("servicio que se saca: %+v", got)
 	}

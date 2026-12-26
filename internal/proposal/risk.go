@@ -32,6 +32,7 @@ const (
 	RiskImage      = "image"      // imagen distinta
 	RiskBuild      = "build"      // construye una imagen
 	RiskRoot       = "root"       // corre como root
+	RiskLoosened   = "loosened"   // saca una protección: user, read_only, cap_drop…
 	RiskRun        = "run"        // comando que corre compose: hooks y proveedores
 	RiskSecret     = "secret"     // usa en un lugar nuevo una variable secreta
 	RiskService    = "service"    // servicio nuevo
@@ -166,6 +167,12 @@ func Risks(before, after string) []Risk {
 				out = append(out, Risk{r.Kind, name, r.Value})
 			}
 		}
+		still := protections(mapping(newSvcs[name]))
+		for _, v := range protections(mapping(oldSvcs[name])) {
+			if !slices.Contains(still, v) {
+				out = append(out, Risk{RiskLoosened, name, v})
+			}
+		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(oldSvcs)) {
 		if _, ok := newSvcs[name]; !ok {
@@ -188,6 +195,26 @@ func Risks(before, after string) []Risk {
 			if !slices.Contains(out, r) {
 				out = append(out, r)
 			}
+		}
+	}
+	return out
+}
+
+// protections son las claves que limitan a un contenedor. Sacar user es la
+// forma fácil de "arreglar" un problema de permisos, y en la mayoría de las
+// imágenes quiere decir pasar a correr como root. Cambiar un usuario por otro
+// no cuenta: si es root, lo dice RiskRoot.
+func protections(svc map[string]any) []string {
+	var out []string
+	if u, _, _ := strings.Cut(text(svc["user"]), ":"); u != "" && u != "0" && u != "root" {
+		out = append(out, "user")
+	}
+	if strings.EqualFold(text(svc["read_only"]), "true") {
+		out = append(out, "read_only")
+	}
+	for _, k := range []string{"cap_drop", "security_opt"} {
+		for _, v := range list(svc[k]) {
+			out = append(out, k+": "+text(v))
 		}
 	}
 	return out

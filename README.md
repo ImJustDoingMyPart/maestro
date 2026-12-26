@@ -277,7 +277,7 @@ Without `mcp_token`, `/mcp` does not exist.
 
 - **The agent cannot apply anything.** Its token only opens `/mcp`. Approving and undoing need your session and, 15 minutes after you last typed it, your password.
 - **It cannot touch secrets.** A line with a redacted value cannot be edited, nor can the `.env`. If the fix is there, the agent says so and you make it by hand. `include`, `env_file`, `label_file` and `extends` from another file cannot be added or changed, because validating them would read files of the host.
-- **The proposal shows the risk**: containers with access to the host, new mounts, ports, images, commands and secrets used in a new place. The reason and the evidence are the agent's own words and are labeled as such, since a log can carry text meant to mislead it.
+- **The proposal shows the risk**: containers with access to the host, new mounts, ports, images, commands, secrets used in a new place, and protections that are removed (`user`, `read_only`, `cap_drop`). The reason and the evidence are the agent's own words and are labeled as such, since a log can carry text meant to mislead it.
 - **Applying** follows the path of the Compose tab: validation, atomic write, commit and `up -d`, with the output live. If the file changed after the proposal, the proposal expires.
 - **Checking** waits until the service, and those of its stack that were up, stay healthy for 45 seconds, with check results from after the change. After 5 minutes (more if its checks run less often) it is marked as not recovered.
 - **Undo** puts the previous `compose.yml` back and runs `up -d`. It does not recover data: if the new version migrated a database, restore the backup.

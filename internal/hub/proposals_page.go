@@ -135,6 +135,8 @@ func riskText(r proposal.Risk) string {
 		t = i18n.T("Builds an image on the host", "Construye una imagen en el host")
 	case proposal.RiskRoot:
 		t = i18n.T("Runs as root inside the container", "Corre como root adentro del contenedor")
+	case proposal.RiskLoosened:
+		t = i18n.T("Removes a protection (without user, most images run as root)", "Saca una protección (sin user, casi todas las imágenes corren como root)")
 	case proposal.RiskRun:
 		t = i18n.T("Runs a command when starting or stopping", "Corre un comando al arrancar o al parar")
 	case proposal.RiskSecret:
