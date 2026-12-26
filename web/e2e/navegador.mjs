@@ -149,6 +149,11 @@ try {
   await page.goto(DEMO + "/");
   await page.getByRole("button", { name: "Services of Frigate" }).click();
   await verTexto("stack detenido en el celular", "camera-watch");
+  // Los que fallan salen una sola vez en Todos, y en su pestaña lo peor va primero.
+  if ((await page.getByText("Paperless", { exact: true }).count()) !== 1) falla("celular: Paperless no sale una sola vez");
+  await page.getByRole("tab", { name: /With problems/ }).click();
+  const orden = await page.locator("[data-key]").allInnerTexts();
+  if (orden.length !== 5 || !orden[4].includes("Immich")) falla("con problemas: Immich, degradado, no va después de los caídos: " + JSON.stringify(orden));
   if (tamaño) await page.setViewportSize(tamaño);
 
   // Una propuesta se lee sin abrir nada: el cambio va plegado, y el motivo

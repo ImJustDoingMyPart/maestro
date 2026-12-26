@@ -6,15 +6,16 @@
   - Por defecto las filas van por grupo, en el orden guardado. Ordenar por
     una columna las junta en una sola lista; el tercer clic en la misma
     columna vuelve a los grupos.
-  - Pestañas Todos y Con problemas, búsqueda y filtros de estado y grupo.
+  - Pestañas: Todos muestra cada servicio una vez, en su grupo; Con problemas,
+    los que necesitan atención en una sola lista, los caídos primero. Las dos
+    usan las mismas filas, con búsqueda y filtros.
   - Editar es un interruptor: muestra las manijas para arrastrar filas
     (dentro de un grupo y entre grupos) y grupos, y los botones de cada
     grupo. Mientras se edita no hay filtros, porque lo que se arrastra se
     guarda contra la lista entera.
   - El menú de cada servicio es la última columna. Tocar una fila abre el
     detalle en una hoja.
-  - En el teléfono, una lista: los que andan mal arriba y el resto por
-    grupo. Ahí no se arrastra; se mueve con tr("Move to group", "Mover a grupo").
+  - En el teléfono, la misma lista por grupo, sin columnas. Ahí no se arrastra; se mueve con tr("Move to group", "Mover a grupo").
 -->
 <script lang="ts">
   import { tr } from "$lib/i18n.ts";
@@ -23,6 +24,7 @@
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
   import CloudOff from "@lucide/svelte/icons/cloud-off";
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import ListFilter from "@lucide/svelte/icons/list-filter";
@@ -110,19 +112,19 @@
     return (
       (vista !== "problemas" || conProblemas(c)) &&
       (!q || [c.name, c.description, c.reason, c.host].join(" ").toLowerCase().includes(q)) &&
-      (!estados.length || estados.includes(c.state)) &&
+      (vista === "problemas" || !estados.length || estados.includes(c.state)) &&
       (!filtroGrupos.length || filtroGrupos.includes(g.name))
     );
   };
   // bloques son las filas a dibujar: por grupo, o una sola lista ordenada.
   const bloques = $derived.by(() => {
-    if (!orden.col) {
+    if (!orden.col && vista !== "problemas") {
       return grupos
         .map((g) => ({ g, filas: g.cards.filter((c) => pasa(c, g)) }))
         .filter((b) => b.filas.length || (editando && !filtrando));
     }
     const filas = grupos.flatMap((g) => g.cards.filter((c) => pasa(c, g)));
-    const k = orden.col;
+    const k = orden.col || "estado";
     const val = (c: ApiCard): string | number =>
       k === "nombre" ? c.name.toLowerCase() : k === "estado" ? peso(c.state) : k === "cpu" ? (c.cpu ?? -1) : (c.mem ?? -1);
     filas.sort((a, b) => {
@@ -133,6 +135,7 @@
     });
     return [{ g: null, filas }];
   });
+  const ordenBase = $derived(vista === "problemas" ? tr("Worst first", "Lo peor primero") : tr("By group", "Por grupo"));
   const visibles = $derived(bloques.reduce((n, b) => n + b.filas.length, 0));
 
   function ordenar(col: Exclude<Columna, "">) {
@@ -349,11 +352,19 @@
 
 {#snippet vacio()}
   <Empty.Root>
+    {#if vista === "problemas" && !problemas}
+      <Empty.Header>
+        <Empty.Media variant="icon"><CircleCheck /></Empty.Media>
+        <Empty.Title>{tr("No problems", "Sin problemas")}</Empty.Title>
+        <Empty.Description>{tr("No service is down or degraded.", "Ningún servicio está caído ni degradado.")}</Empty.Description>
+      </Empty.Header>
+    {:else}
     <Empty.Header>
       <Empty.Media variant="icon"><SearchX /></Empty.Media>
       <Empty.Title>{tr("Nothing matches that filter", "Nada con ese filtro")}</Empty.Title>
       <Empty.Description>{tr("Try another name or remove a filter.", "Probá con otro nombre o sacá algún filtro.")}</Empty.Description>
     </Empty.Header>
+    {/if}
   </Empty.Root>
 {/snippet}
 
@@ -431,12 +442,14 @@
               <InputGroup.Input placeholder={tr("Filter services", "Filtrar servicios")} bind:value={busqueda} />
               <InputGroup.Addon><Search /></InputGroup.Addon>
             </InputGroup.Root>
-            {@render filtro(
-              tr("Status", "Estado"),
-              ["down", "degraded", "unknown", "stopped", "up"].map((e) => ({ v: e, t: stateLabel(e), estado: e })),
-              estados,
-              (v) => (estados = alternar(estados, v)),
-            )}
+            {#if vista !== "problemas"}
+              {@render filtro(
+                tr("Status", "Estado"),
+                ["down", "degraded", "unknown", "stopped", "up"].map((e) => ({ v: e, t: stateLabel(e), estado: e })),
+                estados,
+                (v) => (estados = alternar(estados, v)),
+              )}
+            {/if}
             {@render filtro(
               tr("Group", "Grupo"),
               grupos.map((g) => ({ v: g.name, t: g.name })),
@@ -447,11 +460,11 @@
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger>
                   {#snippet child({ props })}
-                    <Button {...props} variant="outline" size="sm" class="ms-auto border-dashed"><ArrowUpDown />{orden.col ? columnas.find((c) => c[0] === orden.col)?.[1] : tr("By group", "Por grupo")}</Button>
+                    <Button {...props} variant="outline" size="sm" class="ms-auto border-dashed"><ArrowUpDown />{orden.col ? columnas.find((c) => c[0] === orden.col)?.[1] : ordenBase}</Button>
                   {/snippet}
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Content align="end">
-                  <DropdownMenu.CheckboxItem checked={!orden.col} onCheckedChange={() => (orden = { col: "", asc: true })}>{tr("By group", "Por grupo")}</DropdownMenu.CheckboxItem>
+                  <DropdownMenu.CheckboxItem checked={!orden.col} onCheckedChange={() => (orden = { col: "", asc: true })}>{ordenBase}</DropdownMenu.CheckboxItem>
                   {#each columnas as [c, t] (c)}
                     <DropdownMenu.CheckboxItem checked={orden.col === c} onCheckedChange={() => (orden = { col: c, asc: c === "nombre" || c === "estado" })}>{t}</DropdownMenu.CheckboxItem>
                   {/each}
@@ -559,25 +572,6 @@
         </Table.Root>
       </div>
     {:else}
-      {@const mal = !orden.col && !filtrando && !editando ? todas.filter(conProblemas) : []}
-      {#if mal.length}
-        <section class="flex flex-col gap-2">
-          <h2 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">{tr("Need attention", "Necesitan atención")}</h2>
-          {#each mal as c (c.key)}
-            <!-- Un stack se despliega acá mismo; uno solo no tiene qué. -->
-            <div class={cn("overflow-hidden rounded-caja ring-1", c.state === "down" ? "ring-mal" : "ring-aviso")}>
-              <div class="flex items-center gap-2 pe-2">
-                <button class="flex min-w-0 flex-1 items-center gap-3 p-3 text-start" onclick={() => (elegida = c.key)}>
-                  <Sigla nombre={c.name} logo={c.logo} icono={c.icon} estado={c.state} />
-                  {@render nombreYMotivo(c)}
-                </button>
-                {@render botonDesplegar(c)}
-              </div>
-              {#if desplegado(c)}<div class="border-t"><ServiciosStack card={c} act={live ? act : undefined} /></div>{/if}
-            </div>
-          {/each}
-        </section>
-      {/if}
       <!-- En modo edición, la lista del teléfono se ordena como la tabla:
            los servicios por su manija (también a otro grupo) y los grupos
            por la suya. -->
@@ -593,7 +587,7 @@
         )}
       >
         {#each bloques as b (b.g?.name ?? "")}
-          {@const filas = b.filas.filter((c) => !mal.includes(c))}
+          {@const filas = b.filas}
           {#if filas.length || editando}
             <section class="flex flex-col gap-2" data-grupo={b.g?.name} data-otros={b.g?.otros || undefined}>
               {#if b.g}
