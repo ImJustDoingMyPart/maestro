@@ -190,6 +190,18 @@ Las alarmas salen de las muestras de los agents. Un **aviso** queda en la campan
 
 Los sectores malos avisan cuando el contador sube, no por su valor: suben los reasignados (aviso), los pendientes o los incorregibles (crítica). Con un agent sin responder, las demás alarmas de ese host quedan como estaban hasta tener datos.
 
+### Computadoras personales
+
+Un host con `personal: true` es una computadora que se apaga, se suspende y se exige a propósito. Se diferencia de un servidor en esto:
+
+- Si no responde no hay alarma y la portada no marca ningún problema. Hardware la muestra como "Apagada o sin conexión", con la hora de su último dato.
+- No hay alarma de memoria.
+- Cada sensor de temperatura se mide contra el límite crítico que declara (`tempN_crit`), con un aviso 10 °C antes durante 10 minutos y una crítica al alcanzarlo durante 2. Al que no publica ninguno se le toman 105 °C.
+- Un disco NVMe que publica su límite sigue esa regla en lugar de la de temperatura de disco.
+- Sus alarmas de temperatura de CPU, placa y NVMe quedan en la campanita y no van a Telegram.
+
+El espacio, SMART, los sectores malos y la temperatura de los demás discos avisan como en un servidor. Los límites los manda el agent, así que tiene que ser tan nuevo como el hub; con uno anterior, todos los sensores usan 105 °C.
+
 ## Avisos a Telegram
 
 Con `telegram:` en `maestro.yaml`, el hub avisa cuando un servicio pasa a **Caído** y cuando sale de Caído, como Uptime Kuma. Degradado (una falla de un check, un reinicio) no avisa, y tampoco quedarse sin datos: si un agent deja de responder, sus servicios pasan a Sin datos y no se avisa (lo cubren los checks, que corren en el hub).
@@ -290,7 +302,7 @@ Ver [`maestro.example.yaml`](maestro.example.yaml). Tiene estas claves y seccion
 - `api_token`: opcional, el token para pedir la API sin sesión (ver "Informe para IA").
 - `telegram`: opcional, el bot de los avisos: `token` (el de BotFather), `chat` (uno o más `chat_id` separados por espacios o comas, como el `TELEGRAM_CHATID` de un `notify.sh`; negativos en grupos y canales) y `api` (opcional, un servidor propio de la Bot API). Token y chat van en variables `${...}`.
 - `public_url`: opcional, la dirección del hub desde afuera (`https://maestro.example.org`), para los links de los avisos.
-- `hosts`: cada host con agent, con `agent` (URL) y `token`, y opcionalmente `cert_sha256`, la huella del certificado del agent (ver "HTTPS entre el hub y el agent").
+- `hosts`: cada host con agent, con `agent` (URL) y `token`, y opcionalmente `cert_sha256`, la huella del certificado del agent (ver "HTTPS entre el hub y el agent"), y `personal: true` para una PC de uso diario (ver "Computadoras personales").
 - `services`: con clave `<proyecto>/<servicio>` pisa valores de un servicio descubierto; con una clave sin `/` declara uno propio, que es una unidad systemd si tiene `unit` (y entonces necesita `host`) o un servicio externo si no.
 - `stacks`: con clave `<host>/<proyecto>`, `name`, `group` y `hidden` de la tarjeta de un stack. El host tiene que estar en `hosts`.
 - `groups`: lista con el orden de los grupos de la portada. "Otros" no va: siempre queda al final.

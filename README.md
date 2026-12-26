@@ -190,6 +190,18 @@ Alarms come from the agents' samples. A **warning** stays in the bell; a **criti
 
 Bad sectors alert when the counter goes up, not by its value: reallocated ones give a warning, pending or uncorrectable ones a critical alarm. With an agent not answering, the other alarms of that host stay as they were until there is data.
 
+### Personal computers
+
+A host with `personal: true` is a computer that gets switched off, suspended and pushed hard on purpose. It differs from a server in this:
+
+- When it does not answer there is no alarm and the home page reports no problem. Hardware shows it as "Off or offline", with the time of its last data.
+- There is no memory alarm.
+- Each temperature sensor is measured against the critical limit it declares (`tempN_crit`), with a warning 10 °C below it for 10 minutes and a critical alarm on reaching it for 2. A sensor that publishes none gets 105 °C.
+- An NVMe disk that publishes its limit follows that rule instead of the disk temperature one.
+- Its CPU, board and NVMe temperature alarms stay in the bell and do not go to Telegram.
+
+Disk space, SMART, bad sectors and the temperature of other disks alert as on a server. The limits come from the agent, so it has to be as recent as the hub; an older one makes every sensor use 105 °C.
+
 ## Telegram alerts
 
 With `telegram:` in `maestro.yaml`, the hub tells you when a service goes **Down** and when it leaves Down, like Uptime Kuma. Degraded (a failed check, a restart) does not alert, and neither does running out of data: if an agent stops answering, its services move to No data without an alert (the checks, which run in the hub, cover that).
@@ -290,7 +302,7 @@ See [`maestro.example.yaml`](maestro.example.yaml). It has these keys and sectio
 - `api_token`: optional, the token to call the API without a session (see "AI report").
 - `telegram`: optional, the alerts bot: `token` (the one from BotFather), `chat` (one or more `chat_id` separated by spaces or commas, like the `TELEGRAM_CHATID` of a `notify.sh`; negative in groups and channels) and `api` (optional, your own Bot API server). Token and chat go in `${...}` variables.
 - `public_url`: optional, the address of the hub from outside (`https://maestro.example.org`), for the links in alerts.
-- `hosts`: each host with an agent, with `agent` (URL) and `token`, and optionally `cert_sha256`, the fingerprint of the agent's certificate (see "HTTPS between hub and agent").
+- `hosts`: each host with an agent, with `agent` (URL) and `token`, and optionally `cert_sha256`, the fingerprint of the agent's certificate (see "HTTPS between hub and agent"), and `personal: true` for an everyday computer (see "Personal computers").
 - `services`: a `<project>/<service>` key overrides values of a discovered service; a key without `/` declares one of your own, which is a systemd unit if it has `unit` (and then needs `host`) or an external service if not.
 - `stacks`: with a `<host>/<project>` key, `name`, `group` and `hidden` of a stack's card. The host has to be in `hosts`.
 - `groups`: list with the order of the home page groups. "Other" is left out, since it always goes last.

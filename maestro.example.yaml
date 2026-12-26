@@ -38,6 +38,14 @@ hosts:
     agent: https://192.168.0.12:9101
     token: ${MAESTRO_TOKEN_ADGUARD}
     cert_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+  # An everyday computer: personal means that not answering is not a problem
+  # (it is off or asleep), memory does not alert and each temperature sensor
+  # is measured against its own limit. See "Personal computers" in the README.
+  desktop:
+    agent: https://192.168.0.30:9101
+    token: ${MAESTRO_TOKEN_DESKTOP}
+    cert_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+    personal: true
 
 services:
   # A key without "/": a service of your own. With unit it is a systemd unit

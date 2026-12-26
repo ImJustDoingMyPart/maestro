@@ -322,6 +322,7 @@ func TestEjemploDelRepo(t *testing.T) {
 	cfg, err := Parse(data, env(map[string]string{
 		"MAESTRO_TOKEN_VM":       "a",
 		"MAESTRO_TOKEN_ADGUARD":  "b",
+		"MAESTRO_TOKEN_DESKTOP":  "c",
 		"MAESTRO_PUSH_RESTIC":    "0123456789abcdef",
 		"MAESTRO_API_TOKEN":      "0123456789abcdef0123456789abcdef",
 		"MAESTRO_TELEGRAM_TOKEN": "123456:ABCdefghijklmnopqrstuvwxyz",
