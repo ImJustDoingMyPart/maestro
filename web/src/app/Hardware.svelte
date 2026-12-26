@@ -52,13 +52,19 @@
   const h = $derived(hosts.find((x) => x.name === elegido));
   const editable = $derived(!demo && !!pagina.data?.live);
   // Una PC de uso diario que no responde está apagada o sin red: no es una
-  // falla, y lo que se ve es su último dato.
+  // falla. Si la máquina contesta y el agent no, sí hay algo que mirar.
   const apagada = (x: HostHardware) => x.personal && !x.ok;
-  const sinRespuesta = tr("Off or offline", "Apagada o sin conexión");
-  const punto = (x: HostHardware) => ({ estado: x.ok ? "up" : x.personal ? "stopped" : "down", texto: apagada(x) ? sinRespuesta : undefined });
+  const punto = (x: HostHardware): { estado: string; texto?: string } => {
+    if (x.stale) return { estado: "degraded", texto: tr("Stale data", "Datos viejos") };
+    if (x.ok) return { estado: "up" };
+    if (!x.personal) return { estado: "down", texto: tr("Not responding", "Sin respuesta") };
+    if (x.agentDown) return { estado: "degraded", texto: tr("On, agent not responding", "Prendida, sin agent") };
+    return { estado: "stopped", texto: tr("Off or offline", "Apagada o sin conexión") };
+  };
   function detalle(x: HostHardware): string {
-    const ultimo = apagada(x) && dateTime(x.at);
-    const tiempo = apagada(x) ? ultimo && tr("last data: ", "último dato: ") + ultimo : x.uptime && tr("up for ", "encendido hace ") + x.uptime;
+    const viejo = apagada(x) || x.stale;
+    const ultimo = viejo && dateTime(x.at);
+    const tiempo = viejo ? ultimo && tr("last data: ", "último dato: ") + ultimo : x.uptime && tr("up for ", "encendido hace ") + x.uptime;
     return [x.info.cpu_model, tiempo].filter(Boolean).join(" · ");
   }
 
@@ -209,8 +215,7 @@
         <span class="font-medio">{h.name}{#if h.info.hostname && h.info.hostname !== h.name}<span class="text-muted-foreground ms-2">{h.info.hostname}</span>{/if}</span>
         <span class="text-muted-foreground truncate text-chico">{detalle(h)}</span>
       </div>
-      {#if apagada(h)}<Estado estado="stopped" texto={sinRespuesta} />
-      {:else if !h.ok}<Estado estado="down" texto={tr("Not responding", "Sin respuesta")} />{/if}
+      {#if !h.ok || h.stale}<Estado {...punto(h)} />{/if}
     </div>
 
     <!-- De una PC apagada desde antes de que arrancara el hub no hay nada

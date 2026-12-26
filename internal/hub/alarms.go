@@ -45,7 +45,8 @@ const (
 	sourceSMART   = "smart"
 
 	// alarmGap es cuánto puede faltar un valor sin perder el tiempo que
-	// llevaba sostenido (el poller pasa cada 15 s).
+	// llevaba sostenido (el poller pasa cada 15 s): un pedido que falla no
+	// empieza la cuenta de nuevo.
 	alarmGap = 2 * time.Minute
 	// keepAlarms es cuánto se guardan las alarmas cerradas.
 	keepAlarms = 90 * 24 * time.Hour
@@ -64,7 +65,12 @@ type alarmRule struct {
 	warnAt, critAt   float64
 	warnFor, critFor time.Duration
 	margin           float64
+	// gap es cuánto puede faltar un valor sin perder el tiempo sostenido;
+	// cero es alarmGap.
+	gap time.Duration
 }
+
+func (r alarmRule) maxGap() time.Duration { return cmp.Or(r.gap, alarmGap) }
 
 func (r alarmRule) clearAt() float64 {
 	if r.hasWarn {
@@ -76,8 +82,10 @@ func (r alarmRule) clearAt() float64 {
 // Los avisos usan los mismos valores que ponen en alerta los mosaicos de
 // Hardware (80 °C, 60 °C en un disco, 90 % de uso).
 var (
-	tempRule     = alarmRule{hasWarn: true, warnAt: 80, critAt: 90, warnFor: 5 * time.Minute, critFor: 2 * time.Minute, margin: 5}
-	diskTempRule = alarmRule{hasWarn: true, warnAt: 60, critAt: 70, warnFor: 10 * time.Minute, critFor: 5 * time.Minute, margin: 5}
+	tempRule = alarmRule{hasWarn: true, warnAt: 80, critAt: 90, warnFor: 5 * time.Minute, critFor: 2 * time.Minute, margin: 5}
+	// SMART se lee cada 10 minutos y solo cuentan las lecturas nuevas (ver
+	// alarmReading.at), así que 5 minutos son dos lecturas seguidas.
+	diskTempRule = alarmRule{hasWarn: true, warnAt: 60, critAt: 70, warnFor: 5 * time.Minute, critFor: 5 * time.Minute, margin: 5, gap: 25 * time.Minute}
 	memRule      = alarmRule{hasWarn: true, warnAt: 90, critAt: 95, warnFor: 10 * time.Minute, critFor: 10 * time.Minute, margin: 5}
 	fsRule       = alarmRule{hasWarn: true, warnAt: 90, critAt: 95, margin: 2}
 	agentRule    = alarmRule{critAt: 1, critFor: 3 * time.Minute}
@@ -95,6 +103,9 @@ type alarmReading struct {
 	value           float64
 	rule            alarmRule
 	hold            bool
+	// at es cuándo se leyó, si no se lee en cada muestra (SMART): el mismo
+	// valor repetido no es una lectura nueva. Cero en las demás.
+	at time.Time
 }
 
 func alarmSource(kind string) string {
@@ -184,7 +195,7 @@ func sensorName(t agent.TempValue) string {
 
 // alarmReadings saca de la foto el valor de cada señal y dice qué partes de
 // la muestra de cada host llegaron ("<host>/<parte>"). De un host que no
-// responde solo sale la señal del agent: lo demás sería un dato viejo.
+// responde, o que repite una muestra vieja, solo sale la señal del agent.
 func alarmReadings(snap Snapshot) ([]alarmReading, map[string]bool) {
 	var out []alarmReading
 	covered := map[string]bool{}
@@ -205,7 +216,7 @@ func alarmReadings(snap Snapshot) ([]alarmReading, map[string]bool) {
 		if !h.Personal {
 			out = append(out, r)
 		}
-		if !h.OK {
+		if !h.Fresh() {
 			continue
 		}
 		sys, ok := snap.Systems[h.Name]
@@ -277,7 +288,7 @@ func smartReadings(host string, disks []agent.SMARTDisk, sensors []agent.TempVal
 	for _, d := range disks {
 		id := diskID(d)
 		temp := alarmReading{key: kindDiskTemp + "/" + host + "/" + id, host: host, kind: kindDiskTemp, rule: diskTempRule,
-			title: i18n.T("Hot disk on ", "Disco caliente en ") + host, hold: d.TempC == nil}
+			title: i18n.T("Hot disk on ", "Disco caliente en ") + host, hold: d.TempC == nil, at: d.At}
 		if d.TempC != nil {
 			temp.value = *d.TempC
 			temp.detail = fmt.Sprintf("%s: %.0f °C", diskName(d), *d.TempC)
@@ -310,6 +321,8 @@ type alarmStore interface {
 // alarmTimers es desde cuándo una señal está pasada de cada umbral.
 type alarmTimers struct {
 	warnSince, critSince, last time.Time
+	read                       time.Time // alarmReading.at de la última lectura
+	gap                        time.Duration
 }
 
 // alarmEngine sigue las señales de una foto a la otra. Observe lo llama el
@@ -330,6 +343,8 @@ type alarmEngine struct {
 	lastPrune time.Time
 	// personal son los hosts de uso diario, según la última foto.
 	personal map[string]bool
+	// fresh son los hosts con datos de ahora, según la última foto.
+	fresh map[string]bool
 }
 
 // newAlarmEngine sigue donde quedó: las alarmas abiertas y los contadores
@@ -359,9 +374,10 @@ func (e *alarmEngine) Observe(snap Snapshot) {
 		return
 	}
 	e.last = snap.At
-	e.personal = map[string]bool{}
+	e.personal, e.fresh = map[string]bool{}, map[string]bool{}
 	for _, h := range snap.Hosts {
 		e.personal[h.Name] = h.Personal
+		e.fresh[h.Name] = h.Fresh()
 	}
 	readings, covered := alarmReadings(snap)
 	seen := make(map[string]bool, len(readings))
@@ -372,7 +388,7 @@ func (e *alarmEngine) Observe(snap Snapshot) {
 	hosts := make(map[string]bool, len(snap.Hosts))
 	for _, h := range snap.Hosts {
 		hosts[h.Name] = true
-		if sys, ok := snap.Systems[h.Name]; ok && h.OK {
+		if sys, ok := snap.Systems[h.Name]; ok && h.Fresh() {
 			e.checkCounters(h.Name, sys.SMART, snap.At)
 		}
 	}
@@ -383,8 +399,8 @@ func (e *alarmEngine) Observe(snap Snapshot) {
 			e.close(a, snap.At)
 		}
 	}
-	for key := range e.timers {
-		if !seen[key] {
+	for key, t := range e.timers {
+		if !seen[key] && snap.At.Sub(t.last) > t.gap {
 			delete(e.timers, key)
 		}
 	}
@@ -407,10 +423,16 @@ func (e *alarmEngine) step(r alarmReading, at time.Time) {
 	}
 	t := e.timers[r.key]
 	if t == nil {
-		t = &alarmTimers{}
+		t = &alarmTimers{gap: r.rule.maxGap()}
 		e.timers[r.key] = t
 	}
-	if !t.last.IsZero() && at.Sub(t.last) > alarmGap {
+	if !r.at.IsZero() {
+		if r.at.Equal(t.read) {
+			return
+		}
+		t.read = r.at
+	}
+	if !t.last.IsZero() && at.Sub(t.last) > t.gap {
 		t.warnSince, t.critSince = time.Time{}, time.Time{}
 	}
 	t.last = at
@@ -551,16 +573,28 @@ func (e *alarmEngine) prune(at time.Time) {
 	}
 }
 
+// activeAlarm es una alarma abierta y lo que se sabe hoy de su host.
+type activeAlarm struct {
+	store.Alarm
+	// LastKnown: el host no da datos nuevos, así que es lo último que se
+	// supo y puede haber cambiado.
+	LastKnown bool
+	// Off: además es una computadora personal, que se apaga a propósito.
+	Off bool
+}
+
 // Active da las alarmas abiertas: primero las críticas y, dentro de cada
 // nivel, las más nuevas.
-func (e *alarmEngine) Active() []store.Alarm {
+func (e *alarmEngine) Active() []activeAlarm {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	out := make([]store.Alarm, 0, len(e.open))
+	out := make([]activeAlarm, 0, len(e.open))
 	for _, a := range e.open {
-		out = append(out, *a)
+		// La del agent es justamente que no responde: es de ahora.
+		last := a.Kind != kindAgent && !e.fresh[a.Host]
+		out = append(out, activeAlarm{Alarm: *a, LastKnown: last, Off: last && e.personal[a.Host]})
 	}
-	slices.SortFunc(out, func(a, b store.Alarm) int {
+	slices.SortFunc(out, func(a, b activeAlarm) int {
 		return cmp.Or(
 			cmp.Compare(alarmRank(b.Level), alarmRank(a.Level)),
 			b.Opened.Compare(a.Opened),

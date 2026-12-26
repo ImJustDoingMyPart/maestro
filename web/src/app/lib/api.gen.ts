@@ -291,6 +291,8 @@ export interface HostHardware {
   name: string;
   ok: boolean;
   personal: boolean;
+  agentDown: boolean;
+  stale: boolean;
   noSystem: boolean;
   waiting: boolean;
   info: AgentHostInfo;
@@ -318,6 +320,8 @@ export interface HostStatus {
   err: string;
   lastOK: GoTime;
   personal: boolean;
+  agentDown: boolean;
+  stale: boolean;
 }
 
 export interface HwCard {

@@ -150,6 +150,9 @@ import Paleta from "./Paleta.svelte";
     {#each estados as e (e)}<Estado estado={e} />{/each}
     <!-- Hardware: una PC de uso diario que no responde. -->
     <Estado estado="stopped" texto="Apagada o sin conexión" />
+    <Estado estado="degraded" texto="Prendida, sin agent" />
+    <!-- Hardware: el agent responde, pero sus datos no avanzan. -->
+    <Estado estado="degraded" texto="Datos viejos" />
   </div>
   <Horas horas={conProblemas} grande />
 {/snippet}

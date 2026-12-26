@@ -42,7 +42,20 @@ type HostStatus struct {
 	LastOK time.Time `json:"lastOK"` // cero si nunca respondió
 	// Personal viene de la config (ver config.Host).
 	Personal bool `json:"personal"`
+	// AgentDown: no respondió el agent, pero la máquina está prendida (ver
+	// agent.MachineUp).
+	AgentDown bool `json:"agentDown"`
+	// Stale: el agent responde, pero su última muestra es vieja porque el
+	// colector se trabó.
+	Stale bool `json:"stale"`
 }
+
+// Fresh dice si los datos del host son de ahora.
+func (h HostStatus) Fresh() bool { return h.OK && !h.Stale }
+
+// staleAfter es cuánto puede pasar sin una muestra nueva (el agent toma una
+// cada 15 s).
+const staleAfter = time.Minute
 
 // Discovered es algo que un agent encontró y que no va solo a la portada:
 // una unidad o un timer de systemd, una LXC o una VM de Proxmox. Va a la
@@ -91,6 +104,7 @@ type hostState struct {
 	status     HostStatus
 	containers []agent.Container // los últimos que se conocen, aunque el agent haya dejado de responder
 	system     *agent.System     // la última muestra; nil si el agent no tiene colector
+	sampleAt   time.Time         // cuándo llegó esa muestra, en la hora del hub: la del agent puede estar corrida
 	stacks     []agent.StackInfo // los stacks de su carpeta; nil si no la tiene
 }
 
@@ -112,11 +126,22 @@ type Poller struct {
 	// vuelve a preguntar cada reintento.
 	arranque  time.Duration
 	reintento time.Duration
-	desde     time.Time // cuándo empezó Run; protegido por mu
-	logger    *slog.Logger
-	now       func() time.Time
+	// gracia es cuánto se espera en cada vuelta a un host que ya no
+	// respondía: apagado, tarda segundos en fallar y demoraría los datos
+	// de todos.
+	gracia time.Duration
+	desde  time.Time // cuándo empezó Run; protegido por mu
+	logger *slog.Logger
+	now    func() time.Time
 	// onPoll recibe cada foto nueva (el monitor). Se fija antes de Run.
 	onPoll func(Snapshot)
+
+	// Los pedidos en curso: uno por host como mucho. results tiene lugar
+	// para todos, así ninguno queda bloqueado al terminar. inFlight y tried
+	// (los que ya contestaron o fallaron alguna vez) son solo de poll.
+	results  chan pollResult
+	inFlight map[string]bool
+	tried    map[string]bool
 
 	mu    sync.RWMutex
 	hosts map[string]*hostState
@@ -155,6 +180,10 @@ func newPoller(agents map[string]agentClient, file map[string]catalog.FileServic
 		timeout:   10 * time.Second,
 		arranque:  30 * time.Second,
 		reintento: 2 * time.Second,
+		gracia:    time.Second,
+		results:   make(chan pollResult, len(agents)),
+		inFlight:  make(map[string]bool, len(agents)),
+		tried:     make(map[string]bool, len(agents)),
 		logger:    logger,
 		now:       time.Now,
 		hosts:     make(map[string]*hostState, len(agents)),
@@ -291,57 +320,68 @@ func (p *Poller) safePoll(ctx context.Context) {
 	}
 }
 
+// pollResult es lo que contestó un agent en una vuelta.
+type pollResult struct {
+	host   string
+	cs     []agent.Container
+	err    error
+	sys    *agent.System
+	sysErr error
+	stacks []agent.StackInfo
+	stErr  error
+}
+
 // poll pide los contenedores a todos los agents a la vez y rearma la foto.
+// Espera a los que venían respondiendo y a los nuevos; a los demás, hasta
+// gracia: su pedido sigue en curso y lo que conteste entra en la vuelta
+// siguiente. Lo llama una sola goroutine.
 func (p *Poller) poll(ctx context.Context) {
-	type result struct {
-		host   string
-		cs     []agent.Container
-		err    error
-		sys    *agent.System
-		sysErr error
-		stacks []agent.StackInfo
-		stErr  error
+	var got []pollResult
+	take := func(r pollResult) {
+		delete(p.inFlight, r.host)
+		p.tried[r.host] = true
+		got = append(got, r)
 	}
-	results := make(chan result, len(p.agents))
+	// Lo que llegó entre dos vueltas.
+	for len(p.results) > 0 {
+		take(<-p.results)
+	}
 
-	// Una goroutine por agent: uno lento no demora a los demás. El canal
-	// tiene lugar para todos los resultados, así ninguna queda bloqueada.
+	waiting := map[string]bool{} // los que se esperan sin límite propio
+	p.mu.RLock()
+	for name, h := range p.hosts {
+		waiting[name] = h.status.OK || !p.tried[name]
+	}
+	p.mu.RUnlock()
+	for _, r := range got {
+		waiting[r.host] = r.err == nil
+	}
+	pending := 0
+	for name := range p.agents {
+		if waiting[name] {
+			pending++
+		}
+	}
+
 	for name, a := range p.agents {
-		go func() {
-			// recover solo atrapa pánicos de su propia goroutine: el de
-			// safePoll no ve los de acá, y un pánico sin atrapar en
-			// cualquier goroutine termina el proceso. Por eso cada una
-			// tiene el suyo y lo convierte en un error de ese host.
-			var res result
-			res.host = name
-			defer func() {
-				if r := recover(); r != nil {
-					p.logger.Error("panic while querying an agent", "host", name, "panic", r, "stack", string(debug.Stack()))
-					res.err = fmt.Errorf("panic: %v", r)
-				}
-				results <- res
-			}()
-			ctx, cancel := context.WithTimeout(ctx, p.timeout)
-			defer cancel()
-			res.cs, res.err = a.Containers(ctx)
-			if res.err != nil {
-				return
-			}
-			sys, err := a.System(ctx)
-			res.sysErr = err
-			if err == nil {
-				res.sys = &sys
-			}
-			res.stacks, res.stErr = a.Stacks(ctx)
-		}()
+		if !p.inFlight[name] {
+			p.inFlight[name] = true
+			go p.query(ctx, name, a)
+		}
 	}
-
-	// Se espera a todos antes de tomar mu: con el lock tomado, un host
-	// apagado dejaría a Snapshot (o sea, a todas las páginas) esperando
-	// hasta el timeout.
-	got := make([]result, 0, len(p.agents))
-	for range p.agents {
-		got = append(got, <-results)
+	grace := time.NewTimer(p.gracia)
+	defer grace.Stop()
+	late := grace.C
+	for len(p.inFlight) > 0 && (pending > 0 || late != nil) {
+		select {
+		case r := <-p.results:
+			if waiting[r.host] {
+				pending--
+			}
+			take(r)
+		case <-late:
+			late = nil
+		}
 	}
 
 	now := p.now()
@@ -360,7 +400,8 @@ func (p *Poller) poll(ctx context.Context) {
 			if !wasFailing {
 				p.logger.Warn("agent not responding", "host", r.host, "err", r.err)
 			}
-			h.status.OK, h.status.Err = false, r.err.Error()
+			h.status.OK, h.status.Err, h.status.Stale = false, r.err.Error(), false
+			h.status.AgentDown = agent.MachineUp(r.err)
 			continue // se quedan los contenedores de la vuelta anterior
 		}
 		if wasFailing {
@@ -370,6 +411,11 @@ func (p *Poller) poll(ctx context.Context) {
 		h.containers = r.cs
 		switch {
 		case r.sys != nil:
+			// Se compara con distinto y no con posterior: la hora de una
+			// máquina puede ir para atrás.
+			if h.system == nil || !r.sys.At.Equal(h.system.At) {
+				h.sampleAt = now
+			}
 			h.system = r.sys
 		case isNotImplemented(r.sysErr):
 			h.system = nil // un agent viejo, sin /v1/system
@@ -389,6 +435,34 @@ func (p *Poller) poll(ctx context.Context) {
 	p.rebuildLocked(now)
 }
 
+// query consulta a un agent y deja lo que contestó en results.
+func (p *Poller) query(ctx context.Context, name string, a agentClient) {
+	res := pollResult{host: name}
+	// recover solo atrapa pánicos de su propia goroutine: el de safePoll no
+	// ve los de acá, y un pánico sin atrapar en cualquier goroutine termina
+	// el proceso. Por eso cada una tiene el suyo y lo convierte en un error
+	// de ese host.
+	defer func() {
+		if r := recover(); r != nil {
+			p.logger.Error("panic while querying an agent", "host", name, "panic", r, "stack", string(debug.Stack()))
+			res.err = fmt.Errorf("panic: %v", r)
+		}
+		p.results <- res
+	}()
+	ctx, cancel := context.WithTimeout(ctx, p.timeout)
+	defer cancel()
+	res.cs, res.err = a.Containers(ctx)
+	if res.err != nil {
+		return
+	}
+	sys, err := a.System(ctx)
+	res.sysErr = err
+	if err == nil {
+		res.sys = &sys
+	}
+	res.stacks, res.stErr = a.Stacks(ctx)
+}
+
 // rebuildLocked rearma la foto con los últimos contenedores de cada host,
 // sin pedirles nada a los agents. Se llama con mu tomado.
 func (p *Poller) rebuildLocked(at time.Time) {
@@ -398,6 +472,7 @@ func (p *Poller) rebuildLocked(at time.Time) {
 	systems := map[string]agent.System{}
 	for _, name := range slices.Sorted(maps.Keys(p.hosts)) {
 		h := p.hosts[name]
+		h.status.Stale = h.status.OK && h.system != nil && at.Sub(h.sampleAt) > staleAfter
 		hosts = append(hosts, h.status)
 		if h.system != nil {
 			systems[name] = *h.system

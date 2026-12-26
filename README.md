@@ -182,19 +182,20 @@ Alarms come from the agents' samples. A **warning** stays in the bell; a **criti
 | Signal | Warning | Critical | Clears below |
 |---|---|---|---|
 | CPU or board temperature (hottest sensor) | 80 °C, 5 min | 90 °C, 2 min | 75 °C |
-| Disk temperature | 60 °C, 10 min | 70 °C, 5 min | 55 °C |
+| Disk temperature (SMART, every 10 min) | 60 °C, two readings in a row | 70 °C, two readings in a row | 55 °C |
 | Memory | 90 %, 10 min | 95 %, 10 min | 85 % |
 | Space on a file system | 90 % | 95 % | 88 % |
 | SMART self-assessment | | failed | when it passes again |
 | Agent not answering | | 3 min | when it answers |
 
-Bad sectors alert when the counter goes up, not by its value: reallocated ones give a warning, pending or uncorrectable ones a critical alarm. With an agent not answering, the other alarms of that host stay as they were until there is data.
+Bad sectors alert when the counter goes up, not by its value: reallocated ones give a warning, pending or uncorrectable ones a critical alarm. With an agent not answering, the other alarms of that host stay as they were until there is data, marked as last known data. The same happens when the agent answers but its samples stop advancing for over a minute, and Hardware then shows the host with "Stale data".
 
 ### Personal computers
 
 A host with `personal: true` is a computer that gets switched off, suspended and pushed hard on purpose. It differs from a server in this:
 
-- When it does not answer there is no alarm and the home page reports no problem. Hardware shows it as "Off or offline", with the time of its last data.
+- When it does not answer there is no alarm and the home page reports no problem. Hardware shows it as "Off or offline", with the time of its last data, or as "On, agent not responding" if the machine rejects the connection.
+- While it is off, the alarms it left open are listed in gray and do not color the bell.
 - There is no memory alarm.
 - Each temperature sensor is measured against the critical limit it declares (`tempN_crit`), with a warning 10 °C below it for 10 minutes and a critical alarm on reaching it for 2. A sensor that publishes none gets 105 °C.
 - An NVMe disk that publishes its limit follows that rule instead of the disk temperature one.

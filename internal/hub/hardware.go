@@ -245,9 +245,11 @@ type stackUse struct {
 type hostHardware struct {
 	Name        string         `json:"name"`
 	OK          bool           `json:"ok"`
-	Personal    bool           `json:"personal"` // PC de uso diario: sin respuesta es apagada
-	NoSystem    bool           `json:"noSystem"` // el agent no manda métricas (es de antes de la etapa 7)
-	Waiting     bool           `json:"waiting"`  // manda, pero todavía no tiene dos muestras
+	Personal    bool           `json:"personal"`  // PC de uso diario: sin respuesta es apagada
+	AgentDown   bool           `json:"agentDown"` // no responde el agent, pero la máquina está prendida
+	Stale       bool           `json:"stale"`     // responde, pero sus datos no avanzan
+	NoSystem    bool           `json:"noSystem"`  // el agent no manda métricas (es de antes de la etapa 7)
+	Waiting     bool           `json:"waiting"`   // manda, pero todavía no tiene dos muestras
 	Info        agent.HostInfo `json:"info"`
 	Uptime      string         `json:"uptime"`
 	At          time.Time      `json:"at"`
@@ -389,7 +391,7 @@ func buildHardware(snap Snapshot, now time.Time) []hostHardware {
 
 	var out []hostHardware
 	for _, h := range snap.Hosts {
-		hh := hostHardware{Name: h.Name, OK: h.OK, Personal: h.Personal}
+		hh := hostHardware{Name: h.Name, OK: h.OK, Personal: h.Personal, AgentDown: h.AgentDown, Stale: h.Stale}
 		sys, ok := snap.Systems[h.Name]
 		if !ok {
 			hh.NoSystem = true

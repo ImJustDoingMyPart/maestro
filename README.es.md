@@ -182,19 +182,20 @@ Las alarmas salen de las muestras de los agents. Un **aviso** queda en la campan
 | Señal | Aviso | Crítica | Se cierra debajo de |
 |---|---|---|---|
 | Temperatura de CPU o placa (el sensor más caliente) | 80 °C, 5 min | 90 °C, 2 min | 75 °C |
-| Temperatura de un disco | 60 °C, 10 min | 70 °C, 5 min | 55 °C |
+| Temperatura de un disco (SMART, cada 10 min) | 60 °C, dos lecturas seguidas | 70 °C, dos lecturas seguidas | 55 °C |
 | Memoria | 90 %, 10 min | 95 %, 10 min | 85 % |
 | Espacio de un sistema de archivos | 90 % | 95 % | 88 % |
 | Autoevaluación SMART | | falló | cuando vuelve a pasar |
 | Agent sin responder | | 3 min | cuando responde |
 
-Los sectores malos avisan cuando el contador sube, no por su valor: suben los reasignados (aviso), los pendientes o los incorregibles (crítica). Con un agent sin responder, las demás alarmas de ese host quedan como estaban hasta tener datos.
+Los sectores malos avisan cuando el contador sube, no por su valor: suben los reasignados (aviso), los pendientes o los incorregibles (crítica). Con un agent sin responder, las demás alarmas de ese host quedan como estaban hasta tener datos, marcadas como último dato conocido. Pasa lo mismo si el agent responde pero sus muestras no avanzan durante más de un minuto, y Hardware muestra entonces ese host con "Datos viejos".
 
 ### Computadoras personales
 
 Un host con `personal: true` es una computadora que se apaga, se suspende y se exige a propósito. Se diferencia de un servidor en esto:
 
-- Si no responde no hay alarma y la portada no marca ningún problema. Hardware la muestra como "Apagada o sin conexión", con la hora de su último dato.
+- Si no responde no hay alarma y la portada no marca ningún problema. Hardware la muestra como "Apagada o sin conexión", con la hora de su último dato, o como "Prendida, sin agent" si la máquina rechaza la conexión.
+- Mientras está apagada, las alarmas que dejó abiertas se listan en gris y no pintan la campanita.
 - No hay alarma de memoria.
 - Cada sensor de temperatura se mide contra el límite crítico que declara (`tempN_crit`), con un aviso 10 °C antes durante 10 minutos y una crítica al alcanzarlo durante 2. Al que no publica ninguno se le toman 105 °C.
 - Un disco NVMe que publica su límite sigue esa regla en lugar de la de temperatura de disco.

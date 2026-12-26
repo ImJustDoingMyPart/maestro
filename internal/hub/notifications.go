@@ -132,8 +132,18 @@ func (s *server) notifications(ctx context.Context, now time.Time) apiNotificati
 	}
 	if s.alarms != nil {
 		for _, a := range s.alarms.Active() {
-			n := alarmNotification(a)
+			n := alarmNotification(a.Alarm)
 			n.Unread = a.Changed.After(seen)
+			if a.LastKnown {
+				n.Detail += i18n.T(" · last known data", " · último dato conocido")
+			}
+			if a.Off {
+				// Una PC apagada no tiene nada que atender: se lista en gris
+				// y no pinta la campanita.
+				n.Level = StateStopped
+				out.Active = append(out.Active, n)
+				continue
+			}
 			out.Active = append(out.Active, n)
 			if out.Level == "" || (out.Level == StateDegraded && n.Level == StateDown) {
 				out.Level = n.Level
