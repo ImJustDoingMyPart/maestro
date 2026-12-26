@@ -168,7 +168,7 @@ import Paleta from "./Paleta.svelte";
 
 {#snippet cabezas()}
   <CabezaHost nombre="pc" hostname="cachyos-x8664" datos={["AMD Ryzen 5 7600 6-Core Processor", "2 × 16 GB Patriot DDR5-6000 · 2 de 4 ranuras", "encendido hace 6 horas"]} />
-  <CabezaHost nombre="vm" hostname="debian-server" datos={["Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz", "", "encendido hace 5 días"]} />
+  <CabezaHost nombre="vm" hostname="debian-server" invitado={{ que: "VM 100", host: "pve" }} datos={["encendido hace 5 días"]} />
   <CabezaHost nombre="taller" datos={["Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz", "2 × 16 GB Kingston DDR4-3200 CL16 a 2666 MT/s + 8 GB Corsair DDR4-2666 · 3 de 4 ranuras", "último dato: 26/12 10:08"]} estado={{ estado: "stopped", texto: "Apagada o sin conexión" }} />
 {/snippet}
 
@@ -428,7 +428,7 @@ import Paleta from "./Paleta.svelte";
   {@render familia("Formularios", formularios)}
   {@render familia("Cajas", cajas)}
   {@render familia("Almacenamiento", discos, "Tarjetas de Hardware: sistema de archivos, espacio común del SSD y discos físicos.")}
-  {@render familia("Cabecera de un host", cabezas, "Qué máquina es, en Hardware. El ícono queda fijo arriba aunque cambie la cantidad de líneas. Una VM no manda la RAM; en el último, dos módulos corren por debajo de lo que admiten.")}
+  {@render familia("Cabecera de un host", cabezas, "Qué máquina es, en Hardware. El ícono queda fijo arriba aunque cambie la cantidad de líneas. Una VM o LXC dice en qué host corre, con enlace; en el último, dos módulos corren por debajo de lo que admiten.")}
   {@render familia("Filas", filas)}
   {@render familia("Servicios de un stack", serviciosDeStack, "Lo que se ve al desplegar un stack en la portada y en su hoja: primero lo que anda mal.")}
   {@render familia("Flotantes", flotantes)}

@@ -301,6 +301,8 @@ export interface HostHardware {
   noSystem: boolean;
   waiting: boolean;
   info: AgentHostInfo;
+  guest: string;
+  guestOf: string;
   uptime: string;
   at: GoTime;
   errors: string[] | null;

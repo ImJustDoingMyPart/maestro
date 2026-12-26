@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ImJustDoingMyPart/maestro/internal/agent"
 	"github.com/ImJustDoingMyPart/maestro/internal/catalog"
@@ -124,5 +125,43 @@ func TestCASLatency(t *testing.T) {
 		if got := casLatency(c.kind, c.part); got != c.want {
 			t.Errorf("%s %s = %q, se esperaba %q", c.kind, c.part, got, c.want)
 		}
+	}
+}
+
+func TestGuestOf(t *testing.T) {
+	const disco = 1000 << 30
+	pve := agent.System{Guests: []agent.Guest{{Kind: "vm", VMID: 100, Name: "Debian-Server"}, {Kind: "lxc", VMID: 102, Name: "dns"}, {Kind: "vm", VMID: 105, Name: "pc"}},
+		SMART: []agent.SMARTDisk{{Device: "/dev/sdb", Size: disco, VMID: 100}}}
+	host := func(name string) agent.System { return agent.System{Host: agent.HostInfo{Hostname: name}} }
+	vm := host("debian-server")
+	vm.Metrics = &agent.HostMetrics{FS: []agent.FSUsage{{Mount: "/", Virtual: true, DiskSize: 90 << 30}, {Mount: "/mnt", Virtual: true, DiskSize: disco}}}
+	pc := host("pc")
+	pc.Memory = &agent.Memory{Slots: 2, Modules: []agent.MemoryModule{{Type: "DDR5"}}}
+	systems := map[string]agent.System{"pve": pve, "vm": vm, "adguard": host("dns"), "pc": pc, "vps": host("alquilado")}
+	ver := func(systems map[string]agent.System) map[string]hostHardware {
+		snap := Snapshot{Systems: systems}
+		for name := range systems {
+			snap.Hosts = append(snap.Hosts, HostStatus{Name: name, OK: true})
+		}
+		out := map[string]hostHardware{}
+		for _, h := range buildHardware(snap, time.Now()) {
+			out[h.Name] = h
+		}
+		return out
+	}
+	got := ver(systems)
+	// "pc" se llama como una VM, pero declara sus módulos: es física.
+	for name, want := range map[string][2]string{"vm": {"VM 100", "pve"}, "adguard": {"LXC 102", "pve"}, "pve": {}, "pc": {}, "vps": {}} {
+		if h := got[name]; h.Guest != want[0] || h.GuestOf != want[1] {
+			t.Errorf("%s: %q en %q, se esperaba %v", name, h.Guest, h.GuestOf, want)
+		}
+	}
+	if fs := got["vm"].FS; !fs[0].Virtual || fs[1].Virtual {
+		t.Errorf("el disco entregado entero no es virtual: %+v", fs)
+	}
+	// Otro Proxmox con una VM del mismo nombre: no se sabe cuál es.
+	systems["pve2"] = agent.System{Guests: []agent.Guest{{Kind: "vm", VMID: 100, Name: "debian-server"}}}
+	if h := ver(systems)["vm"]; h.Guest != "" {
+		t.Errorf("ambigua: %q en %q", h.Guest, h.GuestOf)
 	}
 }

@@ -210,7 +210,7 @@
       <p class="nota text-muted-foreground">{tr(`Drag cards, charts and sections (by their handle) to sort them, and use the eye to hide them; it applies only to ${h.name}.`, `Arrastrá las tarjetas, los gráficos y las secciones (desde su manija) para ordenarlos, y usá el ojo para ocultarlos; vale solo para ${h.name}.`)}{#if hosts.length > 1} {tr("Host tabs can be dragged too: the first one is what opens when you enter.", "Las pestañas de los hosts también se arrastran: el primero es el que se abre al entrar.")}{/if}</p>
     {/if}
 
-    <CabezaHost nombre={h.name} hostname={h.info.hostname} datos={[h.info.cpu_model, h.ram, tiempo(h)]} estado={!h.ok || h.stale ? punto(h) : undefined} />
+    <CabezaHost nombre={h.name} hostname={h.info.hostname} invitado={h.guestOf ? { que: h.guest, host: h.guestOf } : undefined} datos={[h.guestOf ? "" : h.info.cpu_model, h.ram, tiempo(h)]} estado={!h.ok || h.stale ? punto(h) : undefined} />
 
     <!-- De una PC apagada desde antes de que arrancara el hub no hay nada
          que mostrar, y no es que el agent sea viejo. -->

@@ -244,28 +244,32 @@ type stackUse struct {
 
 // hostHardware es un host en la página de Hardware.
 type hostHardware struct {
-	Name        string         `json:"name"`
-	OK          bool           `json:"ok"`
-	Personal    bool           `json:"personal"`  // PC de uso diario: sin respuesta es apagada
-	AgentDown   bool           `json:"agentDown"` // no responde el agent, pero la máquina está prendida
-	Stale       bool           `json:"stale"`     // responde, pero sus datos no avanzan
-	NoSystem    bool           `json:"noSystem"`  // el agent no manda métricas (es de antes de la etapa 7)
-	Waiting     bool           `json:"waiting"`   // manda, pero todavía no tiene dos muestras
-	Info        agent.HostInfo `json:"info"`
-	Uptime      string         `json:"uptime"`
-	At          time.Time      `json:"at"`
-	Errors      []string       `json:"errors"`
-	Tiles       []tile         `json:"tiles"`
-	Charts      []chartSpec    `json:"charts"`
-	FS          []fsRow        `json:"fs"`
-	FSChart     *chartSpec     `json:"fsChart"`
-	Pools       []poolRow      `json:"pools"`
-	SMART       []smartRow     `json:"smart"`
-	RAM         string         `json:"ram"` // "2 × 16 GB Patriot DDR5-6000 · 2 de 4 ranuras"
-	Guests      []guestRow     `json:"guests"`
-	GuestCharts []chartSpec    `json:"guestCharts"`
-	Containers  []stackUse     `json:"containers"` // los stacks y contenedores que más memoria usan
-	MoreCount   int            `json:"moreCount"`  // cuántos más corren
+	Name      string         `json:"name"`
+	OK        bool           `json:"ok"`
+	Personal  bool           `json:"personal"`  // PC de uso diario: sin respuesta es apagada
+	AgentDown bool           `json:"agentDown"` // no responde el agent, pero la máquina está prendida
+	Stale     bool           `json:"stale"`     // responde, pero sus datos no avanzan
+	NoSystem  bool           `json:"noSystem"`  // el agent no manda métricas (es de antes de la etapa 7)
+	Waiting   bool           `json:"waiting"`   // manda, pero todavía no tiene dos muestras
+	Info      agent.HostInfo `json:"info"`
+	// Guest y GuestOf: qué es y en qué host corre ("VM 100", "pve"), si es
+	// una VM o LXC de un Proxmox que también está en Maestro.
+	Guest       string      `json:"guest"`
+	GuestOf     string      `json:"guestOf"`
+	Uptime      string      `json:"uptime"`
+	At          time.Time   `json:"at"`
+	Errors      []string    `json:"errors"`
+	Tiles       []tile      `json:"tiles"`
+	Charts      []chartSpec `json:"charts"`
+	FS          []fsRow     `json:"fs"`
+	FSChart     *chartSpec  `json:"fsChart"`
+	Pools       []poolRow   `json:"pools"`
+	SMART       []smartRow  `json:"smart"`
+	RAM         string      `json:"ram"` // "2 × 16 GB Patriot DDR5-6000 · 2 de 4 ranuras"
+	Guests      []guestRow  `json:"guests"`
+	GuestCharts []chartSpec `json:"guestCharts"`
+	Containers  []stackUse  `json:"containers"` // los stacks y contenedores que más memoria usan
+	MoreCount   int         `json:"moreCount"`  // cuántos más corren
 	// Storage son los sistemas de archivos y los discos; GuestCards, las LXC
 	// y VMs: como tarjetas, igual que los mosaicos.
 	Storage    []hwCard `json:"storage"`
@@ -419,30 +423,53 @@ func buildHardware(snap Snapshot, now time.Time) []hostHardware {
 		hh.Containers, hh.MoreCount = topStacks(h.Name, sys.Containers, byContainer)
 		out = append(out, hh)
 	}
+	for i := range out {
+		if host, g, ok := guestOf(&out[i], snap.Systems); ok {
+			out[i].Guest, out[i].GuestOf = fmt.Sprintf("%s %d", foundKindLabel(g.Kind), g.VMID), host
+		}
+	}
 	markVirtual(out, snap.Systems)
 	return out
 }
 
+// guestOf dice qué VM o LXC es un host y en qué Proxmox corre. Se reconoce
+// por el nombre (el del host o el de maestro.yaml). Si coincide con más de
+// una, no se sabe cuál es; y una máquina que declara sus módulos de RAM o que
+// tiene VMs propias es física, aunque se llame igual que una.
+func guestOf(h *hostHardware, systems map[string]agent.System) (host string, guest agent.Guest, ok bool) {
+	if own := systems[h.Name]; own.Memory != nil || len(own.Guests) > 0 {
+		return "", agent.Guest{}, false
+	}
+	n := 0
+	for name, sys := range systems {
+		for _, g := range sys.Guests {
+			if g.Name != "" && (strings.EqualFold(g.Name, h.Info.Hostname) || strings.EqualFold(g.Name, h.Name)) {
+				host, guest = name, g
+				n++
+			}
+		}
+	}
+	if n != 1 {
+		return "", agent.Guest{}, false
+	}
+	return host, guest, true
+}
+
 // markVirtual marca los sistemas de archivos que están en un disco virtual
 // de verdad. Desde adentro de una VM, un disco físico entregado entero se ve
-// igual que uno virtual: se distingue porque el Proxmox dice cuáles entregó.
-// La VM se reconoce por su nombre (el del host o el de maestro.yaml) y el
-// disco por su capacidad. Sin un Proxmox que la nombre, no se marca nada.
+// igual que uno virtual: se distingue porque el Proxmox dice cuáles entregó,
+// y el disco se reconoce por su capacidad. Sin un Proxmox que nombre a la VM,
+// no se marca nada.
 func markVirtual(hosts []hostHardware, systems map[string]agent.System) {
 	for i := range hosts {
 		h := &hosts[i]
+		host, g, ok := guestOf(h, systems)
+		known := ok && g.Kind == "vm"
 		var passed []uint64
-		known := false
-		for _, sys := range systems {
-			for _, g := range sys.Guests {
-				if g.Kind != "vm" || !(strings.EqualFold(g.Name, h.Info.Hostname) || strings.EqualFold(g.Name, h.Name)) {
-					continue
-				}
-				known = true
-				for _, d := range sys.SMART {
-					if d.VMID == g.VMID {
-						passed = append(passed, d.Size)
-					}
+		if known {
+			for _, d := range systems[host].SMART {
+				if d.VMID == g.VMID {
+					passed = append(passed, d.Size)
 				}
 			}
 		}
