@@ -198,7 +198,7 @@ A host with `personal: true` is a computer that gets switched off, suspended and
 - There is no memory alarm.
 - Each temperature sensor is measured against the critical limit it declares (`tempN_crit`), with a warning 10 °C below it for 10 minutes and a critical alarm on reaching it for 2. A sensor that publishes none gets 105 °C.
 - An NVMe disk that publishes its limit follows that rule instead of the disk temperature one.
-- Its CPU, board and NVMe temperature alarms stay in the bell and do not go to Telegram.
+- The alarms of its temperature sensors (CPU, graphics card, memory, board and NVMe) stay in the bell and do not go to Telegram.
 
 Disk space, SMART, bad sectors and the temperature of other disks alert as on a server. The limits come from the agent, so it has to be as recent as the hub; an older one makes every sensor use 105 °C.
 

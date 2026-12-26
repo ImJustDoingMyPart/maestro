@@ -198,7 +198,7 @@ Un host con `personal: true` es una computadora que se apaga, se suspende y se e
 - No hay alarma de memoria.
 - Cada sensor de temperatura se mide contra el límite crítico que declara (`tempN_crit`), con un aviso 10 °C antes durante 10 minutos y una crítica al alcanzarlo durante 2. Al que no publica ninguno se le toman 105 °C.
 - Un disco NVMe que publica su límite sigue esa regla en lugar de la de temperatura de disco.
-- Sus alarmas de temperatura de CPU, placa y NVMe quedan en la campanita y no van a Telegram.
+- Las alarmas de sus sensores de temperatura (CPU, placa de video, memoria, placa madre y NVMe) quedan en la campanita y no van a Telegram.
 
 El espacio, SMART, los sectores malos y la temperatura de los demás discos avisan como en un servidor. Los límites los manda el agent, así que tiene que ser tan nuevo como el hub; con uno anterior, todos los sensores usan 105 °C.
 
