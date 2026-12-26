@@ -194,6 +194,16 @@ func TestAlerterDeliver(t *testing.T) {
 		}
 	})
 
+	t.Run("una propuesta, sin el texto del agente", func(t *testing.T) {
+		f := &fakeSender{}
+		a, _ := testAlerter(f, fakeAlertPrefs{})
+		a.NotifyProposal(store.Proposal{ID: 7, Kind: store.ProposalChange, Reason: "texto del agente", Evidence: "evidencia", Created: time.Unix(0, 0)}, svc)
+		a.deliver(ctx, <-a.queue)
+		if len(f.sent) != 2 || !strings.Contains(f.sent[0], "app (web)") || !strings.Contains(f.sent[0], `href="https://m.example.org/proposals/7"`) || strings.Contains(f.sent[0], "agente") {
+			t.Fatalf("mandado: %q", f.sent)
+		}
+	})
+
 	t.Run("apagado desde la interfaz", func(t *testing.T) {
 		f := &fakeSender{}
 		a, _ := testAlerter(f, fakeAlertPrefs{alerts: map[string]bool{"service:web/app": false}})
