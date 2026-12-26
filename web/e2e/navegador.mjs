@@ -11,11 +11,11 @@ import { chromium } from "playwright-core";
 const { NAVEGADOR, HUB, DEMO, USUARIO, CLAVE } = process.env;
 const fallas = [];
 const falla = (m) => fallas.push(m);
+let donde = ""; // el paso en curso, para los mensajes
 
 const browser = await chromium.launch({ executablePath: NAVEGADOR, headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  let donde = "";
   // Las respuestas con error se anotan con su URL; el mensaje de consola
   // que las acompaña ("Failed to load resource") no la dice.
   page.on("console", (m) => m.type() === "error" && !m.text().startsWith("Failed to load resource") && falla(`${donde}: consola: ${m.text()}`));
@@ -83,10 +83,16 @@ try {
   await verTexto(donde, "Web de prueba");
   await sinRecarga(donde);
 
-  // La paleta: Ctrl+K, el nombre y Enter llevan al servicio sin recargar.
+  // La paleta: Ctrl+K, el nombre y Enter llevan al servicio sin recargar. El
+  // foco tiene que estar en el buscador apenas se abre: si llega unos
+  // milisegundos tarde, se pierden las primeras letras de quien escribe rápido.
   donde = "paleta";
-  await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Buscar una pantalla o un servicio").waitFor({ timeout: 5000 });
+  const enfocado = await page.evaluate(async () => {
+    dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+    await new Promise((listo) => setTimeout(listo, 0));
+    return document.activeElement?.matches("[role=dialog] input") ?? false;
+  });
+  if (!enfocado) falla("paleta: al abrirse, el foco no está en el buscador");
   await page.keyboard.type("de prueba");
   await page.keyboard.press("Enter");
   await esperarURL(donde, "/services/web");
@@ -136,7 +142,13 @@ try {
   await verTexto("Ajustes en castellano", "Interfaz y avisos.");
   await page.locator('a[href="/"]:visible').first().click();
   await verTexto("en castellano", "Con problemas");
-  await verTexto("datos del hub en castellano", "Películas y series");
+  // El nombre de un grupo: la descripción de un servicio no sirve, porque el
+  // demo hace caer uno distinto cada 15 segundos y en su lugar va el motivo.
+  await verTexto("datos del hub en castellano", "Archivos");
+} catch (e) {
+  // Lo que se cuelga suele ser consecuencia de una falla ya anotada: se
+  // suma a la lista en vez de taparla.
+  falla(`${donde}: ${e.message.split("\n").slice(0, 3).join(" ")}`);
 } finally {
   await browser.close();
 }
