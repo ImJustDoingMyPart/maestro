@@ -63,6 +63,14 @@ func TestEvaluate(t *testing.T) {
 			want: Status{Unknown, []string{"a arrancando"}},
 		},
 		{
+			name: "creado que Docker no pudo arrancar es caída",
+			in: Input{FromContainers: true, HostOK: true, Containers: []Container{
+				{Name: "a", State: "created", Error: "address already in use"},
+				running("b"),
+			}},
+			want: Status{Down, []string{"a no pudo arrancar: address already in use"}},
+		},
+		{
 			name: "unhealthy degrada",
 			in: Input{FromContainers: true, HostOK: true, Containers: []Container{
 				{Name: "a", State: "running", Health: "unhealthy"},

@@ -204,7 +204,7 @@ Disk space, SMART, bad sectors and the temperature of other disks alert as on a 
 
 ## Telegram alerts
 
-With `telegram:` in `maestro.yaml`, the hub tells you when a service goes **Down** and when it leaves Down, like Uptime Kuma. Degraded (a failed check, a restart) does not alert, and neither does running out of data: if an agent stops answering, its services move to No data without an alert (the checks, which run in the hub, cover that).
+With `telegram:` in `maestro.yaml`, the hub tells you when a service goes **Down** and when it leaves Down, like Uptime Kuma. A container that Docker could not start, for example because its port is taken, counts as Down and the alert says why. Degraded (a failed check, a restart) does not alert, and neither does running out of data: if an agent stops answering, its services move to No data without an alert (the checks, which run in the hub, cover that).
 
 ```
 🔴 Immich stopped responding

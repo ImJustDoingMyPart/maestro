@@ -37,6 +37,8 @@ type Container struct {
 	// RestartExit es el exit code de antes de ese reinicio, si el hub lo
 	// vio (en el estado "restarting"); nil si no.
 	RestartExit *int
+	// Error es por qué Docker no lo pudo arrancar; vacío si no falló.
+	Error string
 }
 
 // Check es el estado acumulado de un check del servicio.
@@ -141,7 +143,8 @@ func (s Status) Reason() string {
 //     <ExitCode>)"; cualquier otro salvo "created": "<name>: <State>".
 //     "created" (creado y todavía sin arrancar: un docker run lo pasa
 //     por ese estado un instante) no es caída: va a Unknown como
-//     "<name> arrancando".
+//     "<name> arrancando", salvo que Docker haya dado un error al
+//     arrancarlo (un puerto ocupado): "<name> no pudo arrancar: <Error>".
 //   - check http o tcp con Failures >= FailThreshold: "check <kind> falla:
 //     <Detail>".
 //   - check push con Failures >= 1: "push: <Detail>".
@@ -186,6 +189,10 @@ func Evaluate(in Input, now time.Time, p Params) Status {
 
 	if useContainers {
 		for _, c := range in.Containers {
+			if c.State == "created" && c.Error != "" {
+				down = append(down, c.Name+i18n.T(" could not start: ", " no pudo arrancar: ")+c.Error)
+				continue
+			}
 			if c.State == "created" {
 				unknown = append(unknown, c.Name+i18n.T(" starting", " arrancando"))
 				continue

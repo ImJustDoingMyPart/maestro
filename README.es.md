@@ -204,7 +204,7 @@ El espacio, SMART, los sectores malos y la temperatura de los demás discos avis
 
 ## Avisos a Telegram
 
-Con `telegram:` en `maestro.yaml`, el hub avisa cuando un servicio pasa a **Caído** y cuando sale de Caído, como Uptime Kuma. Degradado (una falla de un check, un reinicio) no avisa, y tampoco quedarse sin datos: si un agent deja de responder, sus servicios pasan a Sin datos y no se avisa (lo cubren los checks, que corren en el hub).
+Con `telegram:` en `maestro.yaml`, el hub avisa cuando un servicio pasa a **Caído** y cuando sale de Caído, como Uptime Kuma. Un contenedor que Docker no pudo arrancar, por ejemplo porque su puerto está ocupado, cuenta como Caído y el aviso dice por qué. Degradado (una falla de un check, un reinicio) no avisa, y tampoco quedarse sin datos: si un agent deja de responder, sus servicios pasan a Sin datos y no se avisa (lo cubren los checks, que corren en el hub).
 
 ```
 🔴 Immich dejó de responder

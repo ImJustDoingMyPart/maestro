@@ -7,12 +7,14 @@ import (
 	"log/slog"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/ImJustDoingMyPart/maestro/internal/agent"
 	"github.com/ImJustDoingMyPart/maestro/internal/catalog"
 	"github.com/ImJustDoingMyPart/maestro/internal/checks"
+	"github.com/ImJustDoingMyPart/maestro/internal/redact"
 	"github.com/ImJustDoingMyPart/maestro/internal/status"
 	"github.com/ImJustDoingMyPart/maestro/internal/store"
 )
@@ -386,7 +388,7 @@ func buildInput(svc catalog.Service, hostOK bool, unit *status.Unit, restarted f
 		StackBroken:    svc.StackErr != "",
 	}
 	for _, c := range svc.Containers {
-		sc := status.Container{Name: c.Name, State: c.State, Health: c.Health, ExitCode: c.ExitCode}
+		sc := status.Container{Name: c.Name, State: c.State, Health: c.Health, ExitCode: c.ExitCode, Error: startError(c.Error)}
 		if restarted != nil {
 			if seen := restarted(c.ID); seen != nil {
 				sc.RestartedAt, sc.RestartExit = seen.restartedAt, seen.restartExit
@@ -404,6 +406,25 @@ func buildInput(svc catalog.Service, hostOK bool, unit *status.Unit, restarted f
 		in.Checks = append(in.Checks, sc)
 	}
 	return in
+}
+
+// startErrorMax acota el error de Docker en un motivo, que va a la portada y a
+// Telegram.
+const startErrorMax = 160
+
+// startError deja del error de Docker lo que dice qué falló: los de red
+// empiezan nombrando el endpoint y su ID, entre paréntesis. Puede repetir el
+// comando del contenedor, así que va censurado.
+func startError(s string) string {
+	if i := strings.LastIndex(s, "): "); i >= 0 {
+		s = s[i+len("): "):]
+	}
+	var red redact.Redactor
+	r := []rune(oneLine(red.Text(s)))
+	if len(r) > startErrorMax {
+		return string(r[:startErrorMax]) + "…"
+	}
+	return string(r)
 }
 
 // Status es el estado actual de un servicio. Unknown con "sin datos

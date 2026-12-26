@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ImJustDoingMyPart/maestro/internal/catalog"
+	"github.com/ImJustDoingMyPart/maestro/internal/status"
 	"github.com/ImJustDoingMyPart/maestro/internal/store"
 )
 
@@ -326,5 +327,32 @@ func TestMonitorPrimeraVistaSinReinicio(t *testing.T) {
 	})
 	if s := m.Status("a"); s.State != "up" {
 		t.Errorf("arranque a mano: %+v", s)
+	}
+}
+
+// Un contenedor que Docker no pudo arrancar queda en "created": es una caída,
+// se guarda y se avisa, con el motivo sin el ID del endpoint ni secretos.
+func TestMonitorNoPudoArrancar(t *testing.T) {
+	st, _ := openStore(t)
+	m, _ := newTestMonitor(t, st)
+	var told []store.StateEvent
+	m.notify = func(_ catalog.Service, e store.StateEvent) { told = append(told, e) }
+	c := catalog.Container{ID: "a", Name: "web", State: "running", Host: "vm"}
+	poll := func() {
+		m.Update(Snapshot{At: time.Now(), Hosts: []HostStatus{{Name: "vm", OK: true}}, Services: []catalog.Service{
+			{ID: "web/web", Source: catalog.SourceCompose, Host: "vm", Project: "web", Containers: []catalog.Container{c}}}})
+	}
+	poll()
+	c.ID, c.State, c.Error = "b", "created", "driver failed programming external connectivity on endpoint web (7c6497d1): failed to bind host port 0.0.0.0:80/tcp: address already in use"
+	poll()
+	want := "web no pudo arrancar: failed to bind host port 0.0.0.0:80/tcp: address already in use"
+	if got := m.Status("web/web"); got.State != status.Down || got.Reason() != want {
+		t.Errorf("estado: %+v", got)
+	}
+	if len(told) == 0 || told[len(told)-1].To != "down" || told[len(told)-1].Reason != want {
+		t.Errorf("avisos: %+v", told)
+	}
+	if got := startError("exec: run --password clave-secreta: not found"); strings.Contains(got, "clave-secreta") {
+		t.Errorf("muestra un secreto: %q", got)
 	}
 }
