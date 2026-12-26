@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -24,7 +23,7 @@ type proxmoxStorage struct {
 
 // pveGet pide una ruta de la API local con pvesh y la decodifica en v.
 func pveGet(ctx context.Context, path string, v any) error {
-	out, err := exec.CommandContext(ctx, "pvesh", "get", path, "--output-format", "json").Output()
+	out, err := command(ctx, "pvesh", "get", path, "--output-format", "json").Output()
 	if err != nil {
 		return fmt.Errorf("pvesh get %s: %w%s", path, err, stderrOf(err))
 	}

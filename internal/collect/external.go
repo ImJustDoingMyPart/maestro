@@ -19,11 +19,20 @@ import (
 func readGuests(ctx context.Context) ([]agent.Guest, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "pvesh", "get", "/cluster/resources", "--type", "vm", "--output-format", "json").Output()
+	out, err := command(ctx, "pvesh", "get", "/cluster/resources", "--type", "vm", "--output-format", "json").Output()
 	if err != nil {
 		return nil, fmt.Errorf("pvesh: %w%s", err, stderrOf(err))
 	}
 	return ParseGuests(out)
+}
+
+// command es exec.CommandContext con un límite para lo que queda después de
+// matar al proceso: sin WaitDelay, un hijo que heredó la salida la deja
+// abierta y Output no vuelve.
+func command(ctx context.Context, name string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.WaitDelay = 2 * time.Second
+	return cmd
 }
 
 func stderrOf(err error) string {
@@ -78,7 +87,7 @@ func readSMART(ctx context.Context, sys string, now time.Time) []agent.SMARTDisk
 	for _, name := range wholeDisks(sys) {
 		dev := "/dev/" + name
 		cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		b, err := exec.CommandContext(cctx, "smartctl", "-n", "standby", "--json=c", "-a", dev).Output()
+		b, err := command(cctx, "smartctl", "-n", "standby", "--json=c", "-a", dev).Output()
 		cancel()
 		// smartctl usa el código de salida como máscara de bits: los
 		// bits altos son avisos (atributos vencidos, errores en el log),

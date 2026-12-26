@@ -299,6 +299,10 @@ type Temp struct {
 	// Disk es el controlador NVMe del sensor ("nvme0"), para saber de qué
 	// disco es; vacío en los demás chips.
 	Disk string
+	// Path es la ruta del dispositivo en /sys/devices, sin el número de
+	// hwmon: dice cuál de dos chips iguales es, y no cambia al reiniciar.
+	// Vacío si la carpeta no es un symlink.
+	Path string
 }
 
 // maxLimitMilli es desde dónde un límite declarado no se cree.
@@ -354,7 +358,11 @@ func ReadHwmon(fsys fs.FS) ([]Temp, error) {
 		if err != nil {
 			continue
 		}
-		var disk string
+		var disk, device string
+		if target, err := fs.ReadLink(fsys, c.dir); err == nil {
+			// ".../19-0051/hwmon/hwmon8" → ".../19-0051"
+			device = strings.TrimSuffix(path.Dir(target), "/hwmon")
+		}
 		if name == "nvme" {
 			if target, err := fs.ReadLink(fsys, c.dir+"/device"); err == nil {
 				disk = path.Base(target)
@@ -390,7 +398,7 @@ func ReadHwmon(fsys fs.FS) ([]Temp, error) {
 					limit = float64(crit) / 1000
 				}
 			}
-			temps = append(temps, Temp{Chip: name, Label: label, Celsius: float64(milli) / 1000, Limit: limit, Disk: disk})
+			temps = append(temps, Temp{Chip: name, Label: label, Celsius: float64(milli) / 1000, Limit: limit, Disk: disk, Path: device})
 		}
 	}
 	return temps, nil
