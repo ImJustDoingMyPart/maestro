@@ -41,7 +41,7 @@
   const espera = $derived(p.state === "pending");
   const corriendo = $derived(p.state === "applying" || p.state === "reverting");
   const cambios = $derived.by(() => {
-    const ls = p.diff.split("\n").filter((l) => !/^(\+\+\+|---) /.test(l));
+    const ls = p.diff.split("\n");
     return { entran: ls.filter((l) => l.startsWith("+")).length, salen: ls.filter((l) => l.startsWith("-")).length };
   });
   // Maestro busca las líneas sin el "(×N)" que agrega el informe (report.Missing).
@@ -111,6 +111,7 @@
         <ul class="flex flex-col gap-2">
           {#if p.diff}<li class="flex gap-2"><FilePen class="text-muted-foreground mt-0.5 size-4 shrink-0" /><span class="min-w-0 break-words">{tr("The compose file is changed", "Se cambia el compose")}{p.services?.length ? ": " + p.services.join(", ") : ""}</span></li>{/if}
           <li class="flex gap-2"><Terminal class="text-muted-foreground mt-0.5 size-4 shrink-0" /><span class="min-w-0 break-words">{tr("It runs ", "Corre ")}{p.command}{tr(" on the whole stack", " en todo el stack")}</span></li>
+          {#if !p.diff && p.command.includes(" up")}<li class="flex gap-2"><TriangleAlert class="text-aviso mt-0.5 size-4 shrink-0" /><span class="min-w-0 break-words">{tr("It also applies any edit to the compose file or .env that was saved without running up", "También aplica lo que se haya guardado en el compose o en el .env sin correr up")}</span></li>{/if}
           {@render riesgos()}
         </ul>
       </section>

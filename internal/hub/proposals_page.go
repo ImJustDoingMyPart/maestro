@@ -161,6 +161,10 @@ func riskText(r proposal.Risk) string {
 		t = i18n.T("Receives all the variables of a file, secrets included", "Recibe todas las variables de un archivo, con sus secretos")
 	case proposal.RiskCommand:
 		t = i18n.T("Changes what the container runs", "Cambia lo que corre el contenedor")
+	case proposal.RiskCheck:
+		t = i18n.T("Changes how Maestro checks or watches it", "Cambia cómo Maestro lo comprueba o lo vigila")
+	case proposal.RiskOther:
+		t = i18n.T("Another change to look at", "Otro cambio para mirar")
 	case proposal.RiskRemoved:
 		t = i18n.T("Removes a service", "Saca un servicio")
 	default:

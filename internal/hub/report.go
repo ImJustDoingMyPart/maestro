@@ -225,7 +225,7 @@ func (s *server) reportProposals(ctx context.Context, svc catalog.Service, outpu
 		}
 		var change []string
 		for l := range strings.Lines(p.Diff) {
-			if len(change) < reportChange && (l[0] == '+' || l[0] == '-') && !strings.HasPrefix(l, "+++ ") && !strings.HasPrefix(l, "--- ") {
+			if len(change) < reportChange && (l[0] == '+' || l[0] == '-') {
 				change = append(change, red.Text(strings.TrimRight(l, "\n")))
 			}
 		}

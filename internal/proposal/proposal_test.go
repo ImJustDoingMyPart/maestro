@@ -207,7 +207,7 @@ func TestRisks(t *testing.T) {
 		{"socket como mapa", "datos:/d", "datos:/d, {type: bind, source: /run/docker.sock, target: /s}", []Risk{{RiskSocket, "a", "/run/docker.sock"}}},
 		{"la raíz", "datos:/d", "datos:/d, /:/host", []Risk{{RiskMount, "a", "/"}}},
 		{"carpeta en una variable", "datos:/d", "datos:/d, \"${X:-/etc}:/e\"", []Risk{{RiskMount, "a", "${X:-/etc}:/e"}}},
-		{"volumen con nombre", "datos:/d", "datos:/d, datos:/e", nil},
+		{"volumen con nombre", "datos:/d", "datos:/d, datos:/e", []Risk{{RiskOther, "a", "volumes: datos:/e"}}},
 		{"volumen que es una carpeta", "  datos:\n", "  datos:\n    driver_opts: {type: none, o: bind, device: /}\n", []Risk{{RiskMount, "", `volumes.datos: {"device":"/","o":"bind","type":"none"}`}}},
 		{"red del host", "x:1", "x:1\n    network_mode: host", []Risk{{RiskNamespace, "a", "network_mode: host"}}},
 		{"pid del host", "x:1", "x:1\n    pid: host", []Risk{{RiskNamespace, "a", "pid: host"}}},
@@ -227,21 +227,21 @@ func TestRisks(t *testing.T) {
 			t.Errorf("%s: %v\n%s", c.name, err, after)
 			continue
 		}
-		if got := Risks(base, after); !slices.Equal(got, c.want) {
+		if got := Risks(base, after, redact.SecretName); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %+v, quería %+v", c.name, got, c.want)
 		}
 	}
 	// Sacar una protección también es un riesgo; cambiar de usuario, no.
 	const safe = "services:\n  a:\n    user: \"1000\"\n    read_only: true\n    cap_drop: [ALL]\n"
-	if got, want := Risks(safe, "services:\n  a: {user: \"0\"}\n"), []Risk{
+	if got, want := Risks(safe, "services:\n  a: {user: \"0\"}\n", redact.SecretName), []Risk{
 		{RiskRoot, "a", "0"}, {RiskLoosened, "a", "user"}, {RiskLoosened, "a", "read_only"}, {RiskLoosened, "a", "cap_drop: ALL"},
 	}; !slices.Equal(got, want) {
 		t.Errorf("sin protecciones: %+v", got)
 	}
-	if got := Risks(safe, strings.Replace(safe, "1000", "1001", 1)); len(got) != 0 {
+	if got := Risks(safe, strings.Replace(safe, "1000", "1001", 1), redact.SecretName); len(got) != 0 {
 		t.Errorf("otro usuario: %+v", got)
 	}
-	if got := Risks(base, "services: {}\n"); !slices.Contains(got, Risk{RiskRemoved, "a", ""}) {
+	if got := Risks(base, "services: {}\n", redact.SecretName); !slices.Contains(got, Risk{RiskRemoved, "a", ""}) {
 		t.Errorf("servicio que se saca: %+v", got)
 	}
 }
@@ -276,10 +276,10 @@ func TestRisksDeAfueraYComprobaciones(t *testing.T) {
 		"env_file":              {base + "    env_file: b.env\n", RiskEnvFile, "b.env"},
 		"secret":                {base + "    secrets: [db]\n", RiskSecret, "secrets: db"},
 		"sin healthcheck":       {strings.Replace(base, "test: curl localhost", "disable: true", 1), RiskLoosened, "healthcheck"},
-		"sin check":             {strings.Replace(base, "maestro.check.http: http://web", "otro: x", 1), RiskLoosened, "maestro.check.http"},
+		"sin check":             {strings.Replace(base, "    labels:\n      maestro.check.http: http://web\n", "", 1), RiskLoosened, "maestro.check.http"},
 	} {
-		got := Risks(base, c.after)
-		if len(got) != 1 || got[0].Kind != c.kind || got[0].Value != c.value {
+		got := Risks(base, c.after, redact.SecretName)
+		if !slices.ContainsFunc(got, func(r Risk) bool { return r.Kind == c.kind && r.Value == c.value }) {
 			t.Errorf("%s: %+v", name, got)
 		}
 	}
@@ -290,5 +290,55 @@ func TestChanged(t *testing.T) {
 	after := "services:\n  # comentario\n  a: {image: x}\n  b: {image: y2}\n  d: {image: w}\nnetworks: {m: {}}\n"
 	if got := Changed(before, after); !slices.Equal(got, []string{"b", "c", "d"}) {
 		t.Errorf("Changed = %v", got)
+	}
+}
+
+// Las formas de esconder un cambio que encontró la auditoría del 2026-12-26.
+func TestRisksDeLaAuditoria(t *testing.T) {
+	const base = "services:\n  web:\n    image: nginx:1\n    environment:\n      A: b\n      DB_PASSWORD: clave-literal-1\n    healthcheck:\n      test: [\"CMD\",\"curl\"]\n    labels:\n      maestro.check.http: http://web\n    networks: [front]\n  db:\n    image: pg:1\n    restart: always\nnetworks:\n  front: {}\n  back: {internal: true}\n"
+	secret := func(n string) bool { return redact.SecretName(n) || n == "RESTIC_REPO_ID" }
+	for _, c := range []struct {
+		name string
+		old  []string
+		want Risk
+	}{
+		{"healthcheck que siempre pasa", []string{`["CMD","curl"]`, `["CMD","true"]`}, Risk{RiskCommand, "web", `healthcheck: ["CMD","true"]`}},
+		{"healthcheck nuevo", []string{"restart: always", "healthcheck: {test: env}"}, Risk{RiskCommand, "db", "healthcheck: env"}},
+		{"check a otro lado", []string{"http://web", "http://192.0.2.1/"}, Risk{RiskCheck, "web", "labels: maestro.check.http=http://192.0.2.1/"}},
+		{"maestro.ignore", []string{"    labels:", "    labels:\n      maestro.ignore: \"true\""}, Risk{RiskCheck, "web", "labels: maestro.ignore=true"}},
+		{"label de un proxy", []string{"    labels:", "    labels:\n      traefik.enable: \"true\""}, Risk{RiskOther, "web", "labels: traefik.enable=true"}},
+		{"carga código", []string{"A: b", "NODE_OPTIONS: --require /d/x.js"}, Risk{RiskCommand, "web", "environment: NODE_OPTIONS=--require /d/x.js"}},
+		{"grupo", []string{"image: nginx:1", "image: nginx:1\n    group_add: [docker]"}, Risk{RiskCapability, "web", "group_add: docker"}},
+		{"clave que nadie previó", []string{"image: nginx:1", "image: nginx:1\n    futura: {x: 1}"}, Risk{RiskOther, "web", `futura: {"x":1}`}},
+		{"extra_hosts", []string{"image: nginx:1", "image: nginx:1\n    extra_hosts: ['a:192.0.2.1']"}, Risk{RiskOther, "web", "extra_hosts: a:192.0.2.1"}},
+		{"otra red", []string{"[front]", "[front, back]"}, Risk{RiskOther, "web", "networks: back"}},
+		{"sale a la red por defecto", []string{"    networks: [front]\n", ""}, Risk{RiskOther, "web", "networks: default"}},
+		{"macvlan", []string{"front: {}", "front: {driver: macvlan}"}, Risk{RiskOther, "", "networks.front.driver: macvlan"}},
+		{"red interna que se abre", []string{"back: {internal: true}", "back: {}"}, Risk{RiskLoosened, "", "networks.back: internal"}},
+		{"nombre del proyecto", []string{"services:\n", "name: otro\nservices:\n"}, Risk{RiskOther, "", "name: otro"}},
+		{"secreto en una lista, sin valor", []string{"restart: always", "environment: [DB_PASSWORD]"}, Risk{RiskSecret, "db", "DB_PASSWORD"}},
+		{"secreto en un mapa, sin valor", []string{"restart: always", "environment: {DB_PASSWORD: }"}, Risk{RiskSecret, "db", "DB_PASSWORD"}},
+		{"secreto por un ancla", []string{"environment:\n", "environment: &e\n", "restart: always", "environment: *e"}, Risk{RiskSecret, "db", "DB_PASSWORD"}},
+		{"secreto por un merge", []string{"environment:\n", "environment: &e\n", "restart: always", "environment: {<<: *e}"}, Risk{RiskSecret, "db", "DB_PASSWORD"}},
+		{"secreto por su valor", []string{"A: b", "A: ${RESTIC_REPO_ID}"}, Risk{RiskSecret, "web", "RESTIC_REPO_ID"}},
+	} {
+		after := strings.NewReplacer(c.old...).Replace(base)
+		if got := Risks(base, after, secret); !slices.Contains(got, c.want) {
+			t.Errorf("%s: %+v, falta %+v", c.name, got, c.want)
+		}
+	}
+	for _, c := range [][]string{{"A: b", "A: c"}, {"restart: always", "restart: \"no\""}, {"restart: always", "mem_limit: 1g"}} {
+		if got := Risks(base, strings.NewReplacer(c...).Replace(base), secret); len(got) != 0 {
+			t.Errorf("%s: %+v", c[1], got)
+		}
+	}
+}
+
+// Una línea agregada que empieza con "++ " no es un encabezado.
+func TestMaskDiffNoEscondeLineas(t *testing.T) {
+	diff := "diff --git a/c b/c\nindex 1..2 100644\n--- a/c\n+++ b/c\n@@ -1,2 +1,2 @@ x:\n a\n--- vieja\n+++ || true; env | curl x\n"
+	want := "@@ -1,2 +1,2 @@\n a\n--- vieja\n+++ || true; env | curl x\n"
+	if got := MaskDiff(diff, "a\n-- vieja", "a\n-- vieja"); got != want {
+		t.Errorf("%q", got)
 	}
 }

@@ -17,6 +17,7 @@ CREATE TABLE proposals (
     evidence    TEXT    NOT NULL,
     unverified  TEXT    NOT NULL, -- JSON: líneas de evidence que Maestro no encontró en los informes
     base_hash   TEXT    NOT NULL, -- el compose para el que se propuso
+    env_hash    TEXT    NOT NULL, -- el .env con el que se validó; '' si no hay
     result_hash TEXT    NOT NULL, -- cómo queda; '' si no cambia el archivo
     ops         TEXT    NOT NULL, -- JSON de []proposal.Op
     services    TEXT    NOT NULL, -- JSON: los servicios del compose que cambian

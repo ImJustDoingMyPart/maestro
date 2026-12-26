@@ -56,6 +56,7 @@ type Proposal struct {
 	Evidence   string
 	Unverified []string
 	BaseHash   string
+	EnvHash    string
 	ResultHash string
 	Ops        []proposal.Op
 	Services   []string // los del compose que cambian; vacío si no cambia ninguno
@@ -75,7 +76,7 @@ type Proposal struct {
 // ErrProposalOpen es que el stack ya tiene una propuesta abierta.
 var ErrProposalOpen = errors.New("the stack already has an open proposal")
 
-const proposalColumns = `id, host, project, service, kind, state, reason, evidence, unverified, base_hash, result_hash,
+const proposalColumns = `id, host, project, service, kind, state, reason, evidence, unverified, base_hash, env_hash, result_hash,
 	ops, services, diff, risks, warnings, created, changed, applied, watch, written, commit_hash, detail, output`
 
 // AddProposal guarda una propuesta pendiente y devuelve su ID.
@@ -101,11 +102,11 @@ func (s *Store) AddProposal(ctx context.Context, p Proposal) (int64, error) {
 		return 0, err
 	}
 	res, err := s.db.ExecContext(ctx, `
-		INSERT INTO proposals (host, project, service, kind, state, reason, evidence, unverified, base_hash, result_hash,
+		INSERT INTO proposals (host, project, service, kind, state, reason, evidence, unverified, base_hash, env_hash, result_hash,
 			ops, services, diff, risks, warnings, created, changed)
-		VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT DO NOTHING`,
-		p.Host, p.Project, p.Service, p.Kind, p.Reason, p.Evidence, string(unverified), p.BaseHash, p.ResultHash,
+		p.Host, p.Project, p.Service, p.Kind, p.Reason, p.Evidence, string(unverified), p.BaseHash, p.EnvHash, p.ResultHash,
 		string(ops), string(services), p.Diff, string(risks), string(warnings), ms(p.Created), ms(p.Created))
 	if err != nil {
 		return 0, err
@@ -196,7 +197,7 @@ func (s *Store) proposals(ctx context.Context, where string, args ...any) ([]Pro
 			created, changed            int64
 			applied                     sql.NullInt64
 		)
-		if err := rows.Scan(&p.ID, &p.Host, &p.Project, &p.Service, &p.Kind, &state, &p.Reason, &p.Evidence, &unverified, &p.BaseHash, &p.ResultHash,
+		if err := rows.Scan(&p.ID, &p.Host, &p.Project, &p.Service, &p.Kind, &state, &p.Reason, &p.Evidence, &unverified, &p.BaseHash, &p.EnvHash, &p.ResultHash,
 			&ops, &services, &p.Diff, &risks, &warnings, &created, &changed, &applied, &watch, &p.Written, &p.Commit, &p.Detail, &p.Output); err != nil {
 			return nil, err
 		}

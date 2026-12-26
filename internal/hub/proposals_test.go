@@ -405,15 +405,39 @@ func TestPropuestaNoSeRetoma(t *testing.T) {
 	}
 }
 
-// Un restart no se repite: solo se mira cómo quedó.
+// Un restart que se cortó no se repite ni se da por hecho.
 func TestPropuestaRestartNoSeRepite(t *testing.T) {
 	y := newToy(t)
 	p := y.propose(t, request{Service: "web/web", Kind: store.ProposalRestart, Reason: "r", Evidence: "e"})
 	p.Watch = []string{"web/web"}
 	y.move(p, store.ProposalApplying)
 	y.resume(context.Background())
-	if got := y.settle(t, p.ID); got.State != store.ProposalResolved || len(y.files.actions) != 0 {
+	if got := y.settle(t, p.ID); got.State != store.ProposalFailed || len(y.files.actions) != 0 {
 		t.Errorf("%s, %v", got.State, y.files.actions)
+	}
+}
+
+// Con otro .env, lo que se correría no es lo que se validó.
+func TestPropuestaVenceSiCambiaElEnv(t *testing.T) {
+	y := newToy(t)
+	p := y.propose(t, change("nginx:1", "nginx:2"))
+	y.files.env += "OTRA=1\n"
+	if err := y.Approve(context.Background(), p.ID); err == nil {
+		t.Error("se aprobó con otro .env")
+	}
+	if got := y.settle(t, p.ID); got.State != store.ProposalExpired || y.files.writes != 0 {
+		t.Errorf("%s, %d escrituras", got.State, y.files.writes)
+	}
+}
+
+// Una lista de claves posibles en el cambio no sirve para que el error diga
+// cuál es.
+func TestPropuestaErrorDeComposeNoConfirmaUnaClave(t *testing.T) {
+	y := newToy(t)
+	y.files.check = &agent.InvalidError{Output: "invalid proto: adivinada"}
+	_, err := y.Propose(context.Background(), change("nginx:1", "nginx:1 # adivinada otra"))
+	if err == nil || strings.Contains(err.Error(), "adivinada") || !strings.Contains(err.Error(), "invalid proto") {
+		t.Errorf("%v", err)
 	}
 }
 

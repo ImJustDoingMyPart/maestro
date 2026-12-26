@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -280,9 +281,15 @@ func (s *server) mcpPropose(ctx context.Context, req request) (*mcp.CallToolResu
 }
 
 func (s *server) mcpProposal(p store.Proposal) mcpProposal {
+	// Un aviso de compose nombra variables, y un $ en un valor del .env hace
+	// pasar por variable a un pedazo del valor.
+	var warnings []string
+	for _, w := range p.Warnings {
+		warnings = append(warnings, composeWords(w, ""))
+	}
 	return mcpProposal{
 		ID: p.ID, State: string(p.State), Meaning: proposalStateLabel(p.State), Service: p.Service, Kind: p.Kind,
-		Detail: p.Detail, Output: p.Output, Warnings: p.Warnings, Unverified: p.Unverified,
+		Detail: p.Detail, Output: p.Output, Warnings: warnings, Unverified: p.Unverified,
 		ServiceState: string(s.mon.Status(p.Service).State),
 	}
 }
@@ -296,10 +303,6 @@ func (s *server) mcpList(ctx context.Context, in mcpListIn) mcpListOut {
 			open[p.Host+"/"+p.Project] = p.ID
 		}
 	}
-	// Sin leer el .env de cada stack, la censura no conoce sus valores; los
-	// motivos solo pueden traer una URL con su clave o un token de la query,
-	// que se tapan por la forma.
-	var red redact.Redactor
 	p := s.loadPrefs(ctx)
 	out := mcpListOut{Services: []mcpService{}}
 	for _, svc := range applyNames(withShown(s.poller.Snapshot(), p.Shown), p.Names) {
@@ -308,7 +311,7 @@ func (s *server) mcpList(ctx context.Context, in mcpListIn) mcpListOut {
 			continue
 		}
 		m := mcpService{
-			ID: svc.ID, Name: svc.Name, State: string(st.State), Reason: oneLine(red.Text(st.Reason())),
+			ID: svc.ID, Name: svc.Name, State: string(st.State), Reason: oneLine(st.Reason()),
 			Host: svc.Host, Group: svc.Group,
 		}
 		if svc.Source == catalog.SourceCompose {
@@ -317,5 +320,20 @@ func (s *server) mcpList(ctx context.Context, in mcpListIn) mcpListOut {
 		}
 		out.Services = append(out.Services, m)
 	}
+	// Un motivo puede repetir un valor del .env de su stack (el error de
+	// Docker, la URL de un check).
+	var wg sync.WaitGroup
+	for i := range out.Services {
+		m := &out.Services[i]
+		switch {
+		case m.Reason == "" || m.State == string(StateUp):
+		case m.Stack == "" || m.Host == "":
+			var red redact.Redactor
+			m.Reason = hideQuoted(red.Text(m.Reason), false)
+		default:
+			wg.Go(func() { m.Reason = s.props.redactReason(m.Host, m.Stack, m.Reason) })
+		}
+	}
+	wg.Wait()
 	return out
 }

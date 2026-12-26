@@ -41,6 +41,8 @@ const (
 	RiskExternal   = "external"   // volumen o red de afuera del stack
 	RiskEnvFile    = "envfile"    // recibe las variables de un archivo
 	RiskCommand    = "command"    // cambia lo que corre el contenedor
+	RiskCheck      = "check"      // cambia qué comprueba o cómo trata Maestro al servicio
+	RiskOther      = "other"      // cualquier otra clave que no se sabe inocua
 )
 
 // readsFiles son las claves con las que docker compose config abre otros
@@ -154,8 +156,10 @@ func fileRefs(v any, out map[string]bool) {
 
 // Risks compara dos versiones de un compose que ya se validaron y dice qué
 // agrega la nueva que conviene mirar antes de aprobarla. Se equivoca a favor
-// de avisar: un valor con una variable (${…}) no se puede saber qué es.
-func Risks(before, after string) []Risk {
+// de avisar: un valor con una variable (${…}) no se puede saber qué es, y una
+// clave que no está entre las inocuas sale con su valor. secret dice si una
+// variable es secreta (Redactor.Secret, que además del nombre mira el .env).
+func Risks(before, after string, secret func(name string) bool) []Risk {
 	b, _ := parse(before)
 	a, _ := parse(after)
 	var out []Risk
@@ -165,10 +169,19 @@ func Risks(before, after string) []Risk {
 		if _, ok := oldSvcs[name]; !ok {
 			out = append(out, Risk{RiskService, name, ""})
 		}
-		was := serviceRisks(mapping(oldSvcs[name]))
-		for _, r := range serviceRisks(mapping(newSvcs[name])) {
+		was := append(serviceRisks(mapping(oldSvcs[name])), otherRisks(mapping(oldSvcs[name]))...)
+		for _, r := range append(serviceRisks(mapping(newSvcs[name])), otherRisks(mapping(newSvcs[name]))...) {
+			if _, old := oldSvcs[name]; !old && r == defaultNetwork {
+				continue // lo normal en un servicio nuevo
+			}
 			if !slices.Contains(was, r) {
 				out = append(out, Risk{r.Kind, name, r.Value})
+			}
+		}
+		had := envSecrets(mapping(oldSvcs[name])["environment"], secret)
+		for _, e := range envSecrets(mapping(newSvcs[name])["environment"], secret) {
+			if r := (Risk{RiskSecret, name, e.secret}); !slices.Contains(had, e) && !slices.Contains(out, r) {
+				out = append(out, r)
 			}
 		}
 		still := protections(mapping(newSvcs[name]))
@@ -192,11 +205,17 @@ func Risks(before, after string) []Risk {
 			out = append(out, r)
 		}
 	}
-	was = secretRefs(before)
-	for _, r := range secretRefs(after) {
+	for _, v := range internalNetworks(b) {
+		if !slices.Contains(internalNetworks(a), v) {
+			out = append(out, Risk{RiskLoosened, "", v})
+		}
+	}
+	was = secretRefs(before, secret)
+	for _, r := range secretRefs(after, secret) {
 		if !slices.Contains(was, r) {
 			r.Value, _, _ = strings.Cut(r.Value, "\x00")
-			if !slices.Contains(out, r) {
+			// Ya dicho, con el servicio que la recibe.
+			if !slices.ContainsFunc(out, func(o Risk) bool { return o.Kind == r.Kind && o.Value == r.Value }) {
 				out = append(out, r)
 			}
 		}
@@ -236,6 +255,9 @@ func protections(svc map[string]any) []string {
 	}
 	if strings.EqualFold(text(svc["read_only"]), "true") {
 		out = append(out, "read_only")
+	}
+	if text(svc["network_mode"]) == "none" {
+		out = append(out, "network_mode: none")
 	}
 	for _, k := range []string{"cap_drop", "security_opt"} {
 		for _, v := range list(svc[k]) {
@@ -289,7 +311,7 @@ func serviceRisks(svc map[string]any) []Risk {
 			add(RiskNamespace, k+": "+v)
 		}
 	}
-	for _, k := range []string{"cap_add", "devices", "device_cgroup_rules", "security_opt", "runtime", "cgroup_parent"} {
+	for _, k := range []string{"cap_add", "devices", "device_cgroup_rules", "security_opt", "runtime", "cgroup_parent", "group_add"} {
 		for _, v := range list(svc[k]) {
 			add(RiskCapability, k+": "+text(v))
 		}
@@ -303,6 +325,17 @@ func serviceRisks(svc map[string]any) []Risk {
 	for _, k := range []string{"command", "entrypoint"} {
 		if v := text(svc[k]); v != "" {
 			add(RiskCommand, k+": "+v)
+		}
+	}
+	// La comprobación corre adentro del contenedor, con sus variables, y de
+	// ella depende que el arreglo se dé por bueno.
+	if v := text(mapping(svc["healthcheck"])["test"]); v != "" {
+		add(RiskCommand, "healthcheck: "+v)
+	}
+	env := environment(svc["environment"])
+	for _, name := range slices.Sorted(maps.Keys(env)) {
+		if slices.Contains(loadsCode, name) {
+			add(RiskCommand, "environment: "+name+"="+text(env[name]))
 		}
 	}
 	for _, v := range list(svc["env_file"]) {
@@ -351,6 +384,139 @@ func serviceRisks(svc map[string]any) []Risk {
 	return out
 }
 
+// loadsCode son variables con las que un programa carga código o cambia cuál
+// corre, sin tocar command. DOCKER_MODS es de las imágenes de LinuxServer.
+var loadsCode = []string{
+	"LD_PRELOAD", "LD_AUDIT", "LD_LIBRARY_PATH", "PATH", "ENV", "BASH_ENV", "PROMPT_COMMAND", "DOCKER_MODS", "DOCKER_HOST",
+	"NODE_OPTIONS", "PYTHONPATH", "PYTHONSTARTUP", "PERL5OPT", "PERL5LIB", "RUBYOPT", "RUBYLIB", "PHP_INI_SCAN_DIR",
+	"JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "DOTNET_STARTUP_HOOKS",
+}
+
+// quiet son las claves de un servicio que no hace falta avisar: las que miran
+// serviceRisks, protections y envSecrets, y las que no dan acceso a nada.
+var quiet = []string{
+	"privileged", "use_api_socket", "network_mode", "pid", "ipc", "uts", "cgroup", "userns_mode",
+	"cap_add", "cap_drop", "devices", "device_cgroup_rules", "security_opt", "runtime", "cgroup_parent", "group_add", "gpus",
+	"command", "entrypoint", "healthcheck", "environment", "env_file", "secrets", "configs", "volumes_from", "ports",
+	"image", "build", "user", "read_only", "post_start", "pre_stop", "provider",
+
+	"restart", "depends_on", "container_name", "hostname", "expose", "profiles", "platform", "pull_policy", "scale",
+	"init", "tty", "stdin_open", "stop_signal", "stop_grace_period", "tmpfs", "shm_size", "ulimits", "attach",
+	"mem_limit", "mem_reservation", "memswap_limit", "mem_swappiness", "oom_kill_disable", "oom_score_adj", "pids_limit",
+	"cpus", "cpu_count", "cpu_percent", "cpu_shares", "cpu_period", "cpu_quota", "cpuset",
+}
+
+// defaultNetwork es la red que recibe un servicio que no nombra ninguna.
+var defaultNetwork = Risk{Kind: RiskOther, Value: "networks: default"}
+
+// otherRisks son las claves que no están en quiet, con su valor. La lista
+// cerrada es la de las inocuas: una clave que nadie previó se avisa.
+func otherRisks(svc map[string]any) []Risk {
+	var out []Risk
+	add := func(kind, value string) { out = append(out, Risk{Kind: kind, Value: value}) }
+	for _, k := range slices.Sorted(maps.Keys(svc)) {
+		switch v := svc[k]; {
+		case slices.Contains(quiet, k) || strings.HasPrefix(k, "x-"):
+		case k == "labels":
+			labels := environment(v)
+			for _, name := range slices.Sorted(maps.Keys(labels)) {
+				kind := RiskOther
+				if strings.HasPrefix(name, "maestro.") {
+					kind = RiskCheck
+				}
+				add(kind, "labels: "+name+"="+text(labels[name]))
+			}
+		case k == "volumes": // los del host los dice serviceRisks
+			for _, item := range list(v) {
+				if hostSource(item) == "" {
+					add(RiskOther, "volumes: "+text(item))
+				}
+			}
+		case k == "networks":
+			if m := mapping(v); m != nil {
+				for _, name := range slices.Sorted(maps.Keys(m)) {
+					add(RiskOther, strings.TrimSuffix("networks: "+name+" "+text(m[name]), " "))
+				}
+				continue
+			}
+			for _, item := range list(v) {
+				add(RiskOther, "networks: "+text(item))
+			}
+		case k == "deploy":
+			m := mapping(v)
+			for _, name := range slices.Sorted(maps.Keys(m)) {
+				if !slices.Contains([]string{"resources", "replicas", "restart_policy", "update_config", "rollback_config"}, name) {
+					add(RiskOther, "deploy."+name+": "+text(m[name]))
+				}
+			}
+		case mapping(v) != nil:
+			add(RiskOther, k+": "+text(v))
+		default:
+			for _, item := range list(v) {
+				add(RiskOther, k+": "+text(item))
+			}
+		}
+	}
+	if svc != nil && len(mapping(svc["networks"])) == 0 && len(list(svc["networks"])) == 0 && text(svc["network_mode"]) == "" {
+		out = append(out, defaultNetwork)
+	}
+	return out
+}
+
+// environment lee las variables de un servicio (o sus labels), escritas como
+// mapa o como lista. Una sin valor, que compose completa con la del .env,
+// queda en nil.
+func environment(v any) map[string]any {
+	if m := mapping(v); m != nil {
+		return m
+	}
+	out := map[string]any{}
+	for _, item := range list(v) {
+		if name, value, ok := strings.Cut(text(item), "="); ok {
+			out[name] = value
+		} else {
+			out[name] = nil
+		}
+	}
+	return out
+}
+
+// envSecret es un secreto que recibe un servicio en una variable.
+type envSecret struct{ name, value, secret string }
+
+// envSecrets son los secretos que un servicio recibe por environment: los que
+// su valor nombra y los que lo son por el nombre de la variable. Mira el
+// YAML ya resuelto, así que también cuentan los que llegan por un ancla.
+func envSecrets(v any, secret func(string) bool) []envSecret {
+	var out []envSecret
+	env := environment(v)
+	for _, name := range slices.Sorted(maps.Keys(env)) {
+		value := text(env[name])
+		found := false
+		for _, ref := range redact.References(value) {
+			if secret(ref) {
+				out, found = append(out, envSecret{name, value, ref}), true
+			}
+		}
+		if !found && secret(name) {
+			out = append(out, envSecret{name, value, name})
+		}
+	}
+	return out
+}
+
+// internalNetworks son las redes sin salida afuera.
+func internalNetworks(doc map[string]any) []string {
+	var out []string
+	nets := mapping(doc["networks"])
+	for _, name := range slices.Sorted(maps.Keys(nets)) {
+		if strings.EqualFold(text(mapping(nets[name])["internal"]), "true") {
+			out = append(out, "networks."+name+": internal")
+		}
+	}
+	return out
+}
+
 // hostSource es la ruta del host de un volumen; "" si es un volumen con
 // nombre o anónimo.
 func hostSource(v any) string {
@@ -388,6 +554,26 @@ func topRisks(doc map[string]any) []Risk {
 			}
 		}
 	}
+	// Lo demás de esas secciones (el driver de una red, por ejemplo) y las
+	// secciones que no se conocen.
+	for _, k := range slices.Sorted(maps.Keys(doc)) {
+		switch {
+		case k == "services" || k == "version" || strings.HasPrefix(k, "x-"):
+		case slices.Contains([]string{"volumes", "networks", "secrets", "configs"}, k):
+			items := mapping(doc[k])
+			for _, name := range slices.Sorted(maps.Keys(items)) {
+				m := mapping(items[name])
+				for _, opt := range slices.Sorted(maps.Keys(m)) {
+					if slices.Contains([]string{"external", "name", "file"}, opt) || (opt == "driver_opts" && k != "networks") {
+						continue
+					}
+					out = append(out, Risk{Kind: RiskOther, Value: k + "." + name + "." + opt + ": " + text(m[opt])})
+				}
+			}
+		default:
+			out = append(out, Risk{Kind: RiskOther, Value: k + ": " + text(doc[k])})
+		}
+	}
 	// Con external o con un nombre puesto a mano, un volumen o una red pueden
 	// ser los de otro stack: la base de otro servicio, por ejemplo.
 	for _, k := range []string{"volumes", "networks"} {
@@ -408,13 +594,13 @@ func topRisks(doc map[string]any) []Risk {
 	return out
 }
 
-// secretRefs son las variables con nombre de secreto que usa un compose, con
+// secretRefs son las variables secretas que usa un compose, con
 // la línea en la que están: usar la misma en otro lugar también se avisa.
-func secretRefs(content string) []Risk {
+func secretRefs(content string, secret func(string) bool) []Risk {
 	var out []Risk
 	for l := range strings.Lines(content) {
 		for _, name := range redact.References(l) {
-			if redact.SecretName(name) {
+			if secret(name) {
 				// La línea entera decide si es la misma; después queda solo
 				// el nombre.
 				out = append(out, Risk{Kind: RiskSecret, Service: "", Value: name + "\x00" + strings.TrimSpace(l)})

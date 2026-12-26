@@ -164,6 +164,10 @@ func harmless(v string) bool {
 	return false
 }
 
+// Secret dice si una variable es secreta: por su nombre, o porque Env o
+// Compose la censuraron por su valor.
+func (r *Redactor) Secret(name string) bool { return SecretName(name) || r.names[name] }
+
 // learn agrega un valor secreto para buscarlo en el resto del texto.
 func (r *Redactor) learn(name, value string) {
 	if r.names == nil {
@@ -431,6 +435,27 @@ var (
 	assignRe = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_.\-]*)("?\s*[=:]\s*"?)([^\s"',;&}\-$\[?=+][^\s"',;&}]*)`)
 )
 
+// replaceKnown tapa un valor secreto en s, también si el programa que lo
+// repite lo pasó a otras mayúsculas. Una palabra común en minúsculas se busca
+// tal cual: con DB_PASSWORD=postgres taparía todos los POSTGRES_USER.
+func replaceKnown(s, v string) string {
+	low, lowV := strings.ToLower(s), strings.ToLower(v)
+	if plainWord.MatchString(v) || len(low) != len(s) || len(lowV) != len(v) {
+		return strings.ReplaceAll(s, v, Mark())
+	}
+	var b strings.Builder
+	for {
+		i := strings.Index(low, lowV)
+		if i < 0 {
+			b.WriteString(s)
+			return b.String()
+		}
+		b.WriteString(s[:i])
+		b.WriteString(Mark())
+		s, low = s[i+len(v):], low[i+len(v):]
+	}
+}
+
 // Text censura texto libre (una línea de log, un motivo, una URL): los
 // valores secretos que aprendieron Env y Compose, credenciales en URLs, parámetros de
 // query y asignaciones con nombre de secreto (password=…, "token":"…"),
@@ -438,7 +463,7 @@ var (
 // tokens de Authorization, JWT y cookies.
 func (r *Redactor) Text(s string) string {
 	for _, v := range r.known {
-		s = strings.ReplaceAll(s, v, Mark())
+		s = replaceKnown(s, v)
 	}
 	s = defaultRe.ReplaceAllStringFunc(s, func(m string) string {
 		sub := defaultRe.FindStringSubmatch(m)

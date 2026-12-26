@@ -487,13 +487,14 @@ const startErrorMax = 160
 
 // startError deja del error de Docker lo que dice qué falló: los de red
 // empiezan nombrando el endpoint y su ID, entre paréntesis. Puede repetir el
-// comando del contenedor, así que va censurado.
+// comando del contenedor, así que va censurado y sin lo que cita, salvo una
+// ruta o el nombre de un programa.
 func startError(s string) string {
 	if i := strings.LastIndex(s, "): "); i >= 0 {
 		s = s[i+len("): "):]
 	}
 	var red redact.Redactor
-	r := []rune(oneLine(red.Text(s)))
+	r := []rune(oneLine(hideQuoted(red.Text(s), true)))
 	if len(r) > startErrorMax {
 		return string(r[:startErrorMax]) + "…"
 	}

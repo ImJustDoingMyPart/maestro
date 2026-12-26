@@ -201,8 +201,8 @@ func (e *proposals) stepFor(s store.ProposalState) func(store.Proposal) {
 }
 
 // resumeApply retoma una que se estaba aplicando. Escribir y up se pueden
-// repetir sin cambiar el resultado, así que se rehacen los dos; un restart
-// no, y solo se comprueba cómo quedó el servicio.
+// repetir sin cambiar el resultado, así que se rehacen los dos. De un restart no
+// se sabe si llegó a correr: ni se repite ni se da por hecho.
 func (e *proposals) resumeApply(p store.Proposal) {
 	if !e.waitIdle(&p) {
 		return
@@ -211,10 +211,8 @@ func (e *proposals) resumeApply(p store.Proposal) {
 		e.apply(p)
 		return
 	}
-	p.Applied = e.now()
-	if p, ok := e.move(p, store.ProposalVerifying); ok {
-		e.verify(p)
-	}
+	p.Detail = i18n.T("the hub stopped before knowing whether the restart ran: check the stack", "el hub se apagó sin saber si el restart llegó a correr: revisá el stack")
+	e.finish(p, store.ProposalFailed)
 }
 
 func (e *proposals) resumeRevert(p store.Proposal) {
@@ -384,13 +382,13 @@ func (e *proposals) Propose(ctx context.Context, req request) (store.Proposal, e
 	if err != nil {
 		return zero, e.agentError(c, err, "reading the stack", svc.Host, svc.Project)
 	}
-	if err := e.makeRoom(ctx, svc.Host, svc.Project, c.file.Hash); err != nil {
+	if err := e.makeRoom(ctx, svc.Host, svc.Project, c); err != nil {
 		return zero, err
 	}
 
 	p := store.Proposal{
 		Host: svc.Host, Project: svc.Project, Service: svc.ID, Kind: req.Kind, State: store.ProposalPending,
-		Reason: req.Reason, Evidence: req.Evidence, BaseHash: c.file.Hash, Created: e.now(),
+		Reason: req.Reason, Evidence: req.Evidence, BaseHash: c.file.Hash, EnvHash: c.envHash, Created: e.now(),
 	}
 	if req.Kind == store.ProposalChange {
 		ops, after, err := proposal.Locate(c.file.Content, c.shown, req.Edits)
@@ -401,13 +399,19 @@ func (e *proposals) Propose(ctx context.Context, req request) (store.Proposal, e
 			return zero, &errRefused{msg: c.red.Text(err.Error())}
 		}
 		res, err := e.stacks.CheckStackFile(ctx, svc.Host, svc.Project, agent.FileCompose, after)
+		if inv := (*agent.InvalidError)(nil); errors.As(err, &inv) {
+			return zero, &errRefused{
+				msg:    i18n.T("docker compose config rejected the resulting file. What may come from a variable or from the edits is hidden:", "docker compose config rechazó el archivo resultante. Va tapado lo que puede venir de una variable o de los reemplazos:"),
+				output: composeWords(inv.Output, c.shown),
+			}
+		}
 		if err != nil {
 			return zero, e.agentError(c, err, "validating a proposal", svc.Host, svc.Project)
 		}
 		p.Ops, p.ResultHash = ops, agent.ContentHash(after)
 		p.Services = proposal.Changed(c.file.Content, after)
 		p.Diff = proposal.MaskDiff(res.Diff, c.file.Content, c.shown)
-		for _, r := range proposal.Risks(c.file.Content, after) {
+		for _, r := range proposal.Risks(c.file.Content, after, c.red.Secret) {
 			r.Value = c.red.Text(r.Value)
 			p.Risks = append(p.Risks, r)
 		}
@@ -447,7 +451,7 @@ func ownStack(snap Snapshot, host, project string) bool {
 // makeRoom dice si el stack puede recibir una propuesta. Una pendiente que
 // se hizo para otra versión del archivo ya no se puede aplicar: se vence y
 // deja su lugar.
-func (e *proposals) makeRoom(ctx context.Context, host, project, hash string) error {
+func (e *proposals) makeRoom(ctx context.Context, host, project string, c *composeRead) error {
 	open, err := e.store.OpenProposals(ctx)
 	if err != nil {
 		e.logger.Error("reading open proposals", "err", err)
@@ -461,8 +465,8 @@ func (e *proposals) makeRoom(ctx context.Context, host, project, hash string) er
 		if p.Host != host || p.Project != project {
 			continue
 		}
-		if p.State == store.ProposalPending && p.BaseHash != hash {
-			p.Detail = fileChanged()
+		if why := c.changedSince(p); p.State == store.ProposalPending && why != "" {
+			p.Detail = why
 			if _, ok := e.move(p, store.ProposalExpired); ok {
 				pending--
 				continue
@@ -482,10 +486,23 @@ func fileChanged() string {
 
 // composeRead es el compose de un stack con su versión censurada.
 type composeRead struct {
-	file  agent.StackFile
-	shown string
-	busy  bool
-	red   redact.Redactor // ya conoce los secretos del .env
+	file    agent.StackFile
+	envHash string // vacío si no hay .env
+	shown   string
+	busy    bool
+	red     redact.Redactor // ya conoce los secretos del .env
+}
+
+// changedSince dice qué cambió desde que se hizo la propuesta; vacío si nada.
+// El .env cuenta: con otros valores, lo que se corre no es lo que se validó.
+func (c *composeRead) changedSince(p store.Proposal) string {
+	switch {
+	case c.file.Hash != p.BaseHash:
+		return fileChanged()
+	case c.envHash != p.EnvHash:
+		return i18n.T("the .env changed after it was proposed", "el .env cambió después de la propuesta")
+	}
+	return ""
 }
 
 func (e *proposals) readCompose(ctx context.Context, host, project string) (*composeRead, error) {
@@ -498,6 +515,7 @@ func (e *proposals) readCompose(ctx context.Context, host, project string) (*com
 	for _, f := range files.Files {
 		if f.Name == agent.FileEnv {
 			c.red.Env(f.Content)
+			c.envHash = f.Hash
 		}
 	}
 	for _, f := range files.Files {
@@ -565,10 +583,10 @@ func (e *proposals) Approve(ctx context.Context, id int64) error {
 	if err != nil {
 		return e.agentError(c, err, "reading the stack", p.Host, p.Project)
 	}
-	if c.file.Hash != p.BaseHash {
-		p.Detail = fileChanged()
+	if why := c.changedSince(p); why != "" {
+		p.Detail = why
 		e.finish(p, store.ProposalExpired)
-		return refuse("The compose file changed after this was proposed, so it was not applied.", "El compose cambió después de esta propuesta, así que no se aplicó.")
+		return refuse("The compose file or the .env changed after this was proposed, so it was not applied.", "El compose o el .env cambió después de esta propuesta, así que no se aplicó.")
 	}
 	if c.busy {
 		return e.agentError(c, agent.ErrBusy, "", "", "")
@@ -585,6 +603,9 @@ func (e *proposals) Approve(ctx context.Context, id int64) error {
 	e.goRun(p, e.apply)
 	return nil
 }
+
+// reasonTimeout es cuánto se espera al agent para censurar un motivo.
+const reasonTimeout = 5 * time.Second
 
 // watch son los servicios que tienen que quedar bien: el de la propuesta y
 // los del mismo stack que hoy lo están, para notar si el arreglo rompe otro.
@@ -725,7 +746,7 @@ func (e *proposals) verify(p store.Proposal) {
 			return
 		}
 		if now.Sub(start) > e.timeout && len(reasons) > 0 {
-			p.Detail = strings.Join(reasons, "; ")
+			p.Detail = e.redactReason(p.Host, p.Project, strings.Join(reasons, "; "))
 			e.finish(p, store.ProposalUnrecovered)
 			return
 		}
@@ -752,12 +773,23 @@ func (e *proposals) unhealthy(p store.Proposal) (reasons []string) {
 		}
 		ok, reason := e.mon.Recovered(id, p.Applied)
 		if !ok {
-			// Los motivos de un check pueden traer una URL con su clave.
-			var red redact.Redactor
-			reasons = append(reasons, id+": "+oneLine(red.Text(reason)))
+			reasons = append(reasons, id+": "+oneLine(reason))
 		}
 	}
 	return reasons
+}
+
+// redactReason censura un motivo con lo que se sabe de su stack: el error de
+// Docker o de un check puede repetir un valor del .env.
+func (e *proposals) redactReason(host, project, reason string) string {
+	ctx, cancel := context.WithTimeout(e.ctx, reasonTimeout)
+	defer cancel()
+	c, err := e.readCompose(ctx, host, project)
+	if err != nil {
+		// Sin sus archivos solo se reconoce un secreto por la forma.
+		return hideQuoted(c.red.Text(reason), false)
+	}
+	return c.red.Text(reason)
 }
 
 // revertible dice si se puede volver al archivo de antes.

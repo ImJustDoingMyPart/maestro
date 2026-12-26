@@ -205,7 +205,9 @@ func Clean(s string) string {
 // MaskDiff censura un diff para mostrarlo y guardarlo: una línea del archivo
 // real que la censura tapa sale tapada, y las demás, tal cual. Las que cambió
 // la propuesta nunca son de las tapadas (Locate no lo permite), así que quien
-// aprueba ve entero todo lo que cambia.
+// aprueba ve entero todo lo que cambia. Saca el encabezado de git, que es lo
+// que hay antes del primer tramo: quien lo muestra no filtra nada, porque una
+// línea agregada que empieza con "++ " se ve igual que un encabezado.
 func MaskDiff(diff, real, shown string) string {
 	r, s := strings.Split(real, "\n"), strings.Split(shown, "\n")
 	if len(r) != len(s) {
@@ -218,6 +220,9 @@ func MaskDiff(diff, real, shown string) string {
 		}
 	}
 	lines := strings.Split(diff, "\n")
+	if first := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "@@") }); first > 0 {
+		lines = lines[first:]
+	}
 	for i, l := range lines {
 		if l == "" || !strings.ContainsRune(" +-", rune(l[0])) {
 			// En el encabezado de un tramo ("@@ -1,3 +1,3 @@ services:") git
