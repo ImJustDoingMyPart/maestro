@@ -496,12 +496,18 @@ func hostTiles(sys agent.System, m *agent.HostMetrics, personal bool) []tile {
 	if len(m.Temps) > 0 {
 		hot := slices.MaxFunc(m.Temps, func(a, b agent.TempValue) int { return cmp.Compare(a.Celsius, b.Celsius) })
 		warn := hot.Celsius >= 80
+		note := i18n.T("highest: ", "la más alta: ") + hot.Chip + " · " + hot.Label
 		if personal {
-			// El margen de la alarma, contra el límite de cada sensor.
-			_, over, ok := closestSensor(m.Temps)
-			warn = ok && over >= personalTempRule.warnAt
+			// El margen de la alarma, contra el límite de cada sensor. En
+			// alerta se muestra el que la causa, que puede no ser el más
+			// caliente.
+			t, over, ok := closestSensor(m.Temps)
+			if warn = ok && over >= personalTempRule.warnAt; warn {
+				hot = t
+				note = fmt.Sprintf(i18n.T("near its %.0f °C limit: ", "cerca de su límite de %.0f °C: "), sensorLimit(t)) + t.Chip + " · " + t.Label
+			}
 		}
-		ts = append(ts, newTile("temp", i18n.T("Temperature", "Temperatura"), "thermostat", fmt.Sprintf("%.0f °C", hot.Celsius), i18n.T("highest: ", "la más alta: ")+hot.Chip+" · "+hot.Label, math.Min(100, math.Max(0, hot.Celsius)), warn))
+		ts = append(ts, newTile("temp", i18n.T("Temperature", "Temperatura"), "thermostat", fmt.Sprintf("%.0f °C", hot.Celsius), note, math.Min(100, math.Max(0, hot.Celsius)), warn))
 	}
 	return ts
 }

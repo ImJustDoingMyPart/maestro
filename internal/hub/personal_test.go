@@ -223,3 +223,19 @@ func TestHardwarePersonal(t *testing.T) {
 		t.Error("un servidor cambió de umbral")
 	}
 }
+
+// En alerta, el mosaico muestra el sensor que la causa y no el más caliente.
+func TestHardwarePersonalSensorEnAlerta(t *testing.T) {
+	ram := agent.TempValue{Chip: "spd5118", Label: "temp1", Celsius: 76, Limit: 85}
+	hw := buildHardware(Snapshot{Hosts: []HostStatus{{Name: "pc", Personal: true}},
+		Systems: map[string]agent.System{"pc": temps(gpuTemp(95), ram)}}, time.Now())
+	for _, tl := range hw[0].Tiles {
+		if tl.ID == "tile:temp" {
+			if !strings.HasPrefix(tl.Value, "76") || !strings.Contains(tl.Sub, "spd5118") {
+				t.Errorf("%+v", tl)
+			}
+			return
+		}
+	}
+	t.Fatal("sin el mosaico de temperatura")
+}
