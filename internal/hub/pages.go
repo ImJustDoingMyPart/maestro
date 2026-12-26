@@ -91,7 +91,7 @@ type serviceCard struct {
 	Alert       bool `json:"alert"`
 	AlertLocked bool `json:"alertLocked"`
 	// CanBeOff: es un contenedor, así que se puede marcar OnDemand ("Puede
-	// estar apagado"; en un stack, cada servicio). OnDemandLocked: lo fija
+	// estar apagado"; en un stack, todos los suyos). OnDemandLocked: lo fija
 	// maestro.yaml.
 	CanBeOff       bool `json:"canBeOff"`
 	OnDemand       bool `json:"onDemand"`

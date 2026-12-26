@@ -120,9 +120,8 @@ func TestStackReason(t *testing.T) {
 	}
 }
 
-// El interruptor de la interfaz: el archivo lo fija, y solo vale para un
-// contenedor, no para un stack entero (el vigilante de Frigate está en el
-// mismo stack y no se tiene que apagar).
+// El interruptor de la interfaz, para un servicio y para un stack entero: lo
+// que fija el archivo no se toca, ni lo que se sacó del stack.
 func TestInterruptorPuedeEstarApagado(t *testing.T) {
 	cfg, err := config.Parse([]byte("hosts:\n  vm: { agent: http://vm:9101, token: t }\n"+
 		"services:\n  frigate/mosquitto: { on_demand: false }\n"), func(string) (string, bool) { return "", false })
@@ -132,6 +131,7 @@ func TestInterruptorPuedeEstarApagado(t *testing.T) {
 	srv, c := hubWith(t, cfg, []agent.Container{
 		composeContainer("frigate", "frigate", "frigate", "running", ""),
 		composeContainer("mosquitto", "frigate", "mosquitto", "running", ""),
+		composeContainer("watch", "frigate", "watch", "running", ""),
 	})
 	for _, tt := range []struct {
 		key  string
@@ -139,7 +139,7 @@ func TestInterruptorPuedeEstarApagado(t *testing.T) {
 	}{
 		{"service:frigate/frigate", http.StatusSeeOther},
 		{"service:frigate/mosquitto", http.StatusConflict},
-		{"stack:vm/frigate", http.StatusNotFound},
+		{"stack:vm/no-existe", http.StatusNotFound},
 		{"service:no/existe", http.StatusNotFound},
 	} {
 		res := postForm(t, c, srv.URL+"/on-demand", url.Values{"key": {tt.key}, "on": {"1"}}, srv.URL)
@@ -155,4 +155,42 @@ func TestInterruptorPuedeEstarApagado(t *testing.T) {
 	if _, m, _, _ := findAPICard(portadaData(t, c, srv), "service:frigate/mosquitto"); m == nil || m.OnDemand || !m.OnDemandLocked {
 		t.Errorf("fijado por el archivo: %+v", m)
 	}
+
+	set := func(key, on string) {
+		t.Helper()
+		res := postForm(t, c, srv.URL+"/on-demand", url.Values{"key": {key}, "on": {on}}, srv.URL)
+		res.Body.Close()
+		if res.StatusCode != http.StatusSeeOther {
+			t.Fatalf("%s = %d", key, res.StatusCode)
+		}
+	}
+	check := func(que, key string, want bool) {
+		t.Helper()
+		card, m, _, ok := findAPICard(portadaData(t, c, srv), key)
+		got := card.OnDemand
+		if m != nil {
+			got = m.OnDemand
+		}
+		if !ok || got != want {
+			t.Errorf("%s: %s = %v, quería %v", que, key, got, want)
+		}
+	}
+	const stack = "stack:vm/frigate"
+	check("falta watch", stack, false)
+	set(stack, "1")
+	check("todo el stack", stack, true)
+	check("todo el stack", "service:frigate/watch", true)
+	check("todo el stack", "service:frigate/mosquitto", false)
+	// La excepción se desmarca sola.
+	set("service:frigate/watch", "0")
+	check("menos uno", stack, false)
+	check("menos uno", "service:frigate/frigate", true)
+	set(stack, "1")
+	set(stack, "0")
+	check("de vuelta", "service:frigate/frigate", false)
+
+	res := postForm(t, c, srv.URL+"/separate", url.Values{"key": {"service:frigate/watch"}, "separate": {"1"}}, srv.URL)
+	res.Body.Close()
+	set(stack, "1")
+	check("sacado del stack", "service:frigate/watch", false)
 }

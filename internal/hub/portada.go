@@ -390,6 +390,13 @@ func stackCard(host, project string, members []catalog.Service, statusOf func(st
 
 	worst := -1
 	c.AlertLocked = true
+	// El stack puede estar apagado si todos los suyos pueden; los que fija el
+	// archivo no cuentan, porque desde acá no se cambian.
+	c.CanBeOff = true
+	c.OnDemandLocked = !slices.ContainsFunc(members, func(m catalog.Service) bool { return !m.OnDemandFromFile })
+	c.OnDemand = !slices.ContainsFunc(members, func(m catalog.Service) bool {
+		return !m.OnDemand && (c.OnDemandLocked || !m.OnDemandFromFile)
+	})
 	for _, m := range members {
 		c.Alert = c.Alert || m.Alert
 		c.AlertLocked = c.AlertLocked && m.AlertFromFile
