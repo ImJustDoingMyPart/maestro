@@ -251,9 +251,41 @@ curl -H "Authorization: Bearer $MAESTRO_API_TOKEN" https://<maestro>/api/service
 
 - in `.env`, the value of every variable whose name looks like a secret: it contains `password`, `passwd`, `passphrase`, `secret`, `token`, `credential`, `private` or `apikey`, or has a word `pass`, `pwd`, `pw`, `key`, `auth` or `salt` (`DB_PASS`, `homepage.widget.key`, `apiKey`). Those ending in `_FILE` are paths and stay. `true`, `false`, `yes`, `no`, `0` and `1` stay too (`WEBUI_AUTH=true` hides nothing);
 - in compose, the same for `KEY: value` and `- KEY=value` (a whole `|` block), unless the value is only a reference (`${VAR}`, `${VAR:?message}`), which reveals nothing; and the default in `${VAR:-default}` if the variable looks secret or is redacted in `.env`;
-- across the whole report (compose, logs, reasons, check URLs): every redacted `.env` value (4 characters or more) wherever it shows up, the password in `scheme://user:password@` and the user in `scheme://token@`, query parameters with secret names, `Bearer` and `Basic` tokens, `password=…` and `"token":"…"` assignments, arguments (`--password …`, on one line or as list items), cookies and any JWT.
+- across the whole report (compose, logs, reasons, check URLs): every redacted value of `.env` and compose (4 characters or more; a common word that also shows up elsewhere in the compose file, such as the name of the service, stays) wherever it shows up, the password in `scheme://user:password@` and the user in `scheme://token@`, query parameters with secret names, `Bearer` and `Basic` tokens, `password=…` and `"token":"…"` assignments, arguments (`--password …`, on one line or as list items), cookies and any JWT.
 
 Redaction errs on the side of covering: `cache key: users:42` or `10-vnc-password.sh: executing` get redacted too. It was tested against the compose files, `.env` files and last 200 log lines of every stack on a real server, with no value slipping through.
+
+## AI agents (MCP)
+
+An AI agent such as Claude Code can connect to Maestro, read the report of a failing service and propose the fix. You get an alert, read the change as a diff and approve or reject it. If you approve, Maestro applies it, checks that the service recovers and, if it does not, offers to go back.
+
+To turn it on, set `mcp_token` in `maestro.yaml` with a variable (at least 32 characters, different from `api_token`) and connect the agent:
+
+```sh
+claude mcp add --transport http maestro https://<maestro>/mcp --header "Authorization: Bearer $MAESTRO_MCP_TOKEN"
+```
+
+Without `mcp_token`, `/mcp` does not exist.
+
+| Tool | What it does |
+| --- | --- |
+| `list_services` | services with their state and reason |
+| `get_service_report` | the AI report of one service, with the secrets redacted |
+| `propose_change` | text replacements in the `compose.yml` of a stack |
+| `propose_action` | `up` or `restart` on a stack |
+| `get_proposal` | what happened to a proposal |
+
+- **The agent cannot apply anything.** Its token only opens `/mcp`. Approving and undoing need your session and, 15 minutes after you last typed it, your password.
+- **It cannot touch secrets.** A line with a redacted value cannot be edited, nor can the `.env`. If the fix is there, the agent says so and you make it by hand. `include`, `env_file`, `label_file` and `extends` from another file cannot be added or changed, because validating them would read files of the host.
+- **The proposal shows the risk**: containers with access to the host, new mounts, ports, images, commands and secrets used in a new place. The reason and the evidence are the agent's own words and are labeled as such, since a log can carry text meant to mislead it.
+- **Applying** follows the path of the Compose tab: validation, atomic write, commit and `up -d`, with the output live. If the file changed after the proposal, the proposal expires.
+- **Checking** waits until the service, and those of its stack that were up, stay healthy for 45 seconds, with check results from after the change. After 5 minutes (more if its checks run less often) it is marked as not recovered.
+- **Undo** puts the previous `compose.yml` back and runs `up -d`. It does not recover data: if the new version migrated a database, restore the backup.
+- There is one open proposal per stack, 20 in total, and 30 attempts per hour. One that nobody answers expires after 3 days, and finished ones are kept for 90 days.
+
+Proposals are in "Settings", in the alerts and on the page of the service. With Telegram on, the message carries the service and the link, without the agent's text.
+
+`dev/banco-mcp/banco.py` runs an agent against a set of stacks broken on purpose and counts how many it fixes.
 
 ## Language
 
@@ -300,6 +332,7 @@ See [`maestro.example.yaml`](maestro.example.yaml). It has these keys and sectio
 
 - `language`: optional, `en` or `es` (see "Language").
 - `api_token`: optional, the token to call the API without a session (see "AI report").
+- `mcp_token`: optional, turns on the MCP server at `/mcp` (see "AI agents (MCP)").
 - `telegram`: optional, the alerts bot: `token` (the one from BotFather), `chat` (one or more `chat_id` separated by spaces or commas, like the `TELEGRAM_CHATID` of a `notify.sh`; negative in groups and channels) and `api` (optional, your own Bot API server). Token and chat go in `${...}` variables.
 - `public_url`: optional, the address of the hub from outside (`https://maestro.example.org`), for the links in alerts.
 - `hosts`: each host with an agent, with `agent` (URL) and `token`, and optionally `cert_sha256`, the fingerprint of the agent's certificate (see "HTTPS between hub and agent"), and `personal: true` for an everyday computer (see "Personal computers").

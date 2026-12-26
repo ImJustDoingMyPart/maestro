@@ -103,7 +103,7 @@
 
 {#snippet cambio()}
   {#if p.diff}<Diff texto={p.diff} />{/if}
-  <p class="nota text-muted-foreground text-chico">{p.diff ? tr("Then it runs ", "Después corre ") : tr("Runs ", "Corre ")}<code class="text-foreground">{p.command}</code>{tr(" on the whole stack. The file stays as it is if something does not validate.", " en el stack entero. Si algo no valida, el archivo queda como está.")}</p>
+  <p class="nota text-muted-foreground text-chico">{p.diff ? tr("Then it runs ", "Después corre ") : tr("Runs ", "Corre ")}<code class="text-foreground">{p.command}</code>{tr(" on the whole stack.", " en el stack entero.")}</p>
 {/snippet}
 {@render seccion(tr("What changes", "Qué cambia"), cambio)}
 

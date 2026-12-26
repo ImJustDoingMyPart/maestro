@@ -634,6 +634,19 @@ func TestRecovered(t *testing.T) {
 	if !ok {
 		t.Error("con el check bien no se da por recuperado")
 	}
+	// Un reinicio cuenta mientras es reciente; después, ya se estabilizó.
+	m.mu.Lock()
+	m.containers["a"].restartedAt = time.Now()
+	m.mu.Unlock()
+	if ok, _, _ := m.Recovered("web/web", since); ok {
+		t.Error("recién reiniciado no está recuperado")
+	}
+	m.mu.Lock()
+	m.containers["a"].restartedAt = time.Now().Add(-2 * verifyStable)
+	m.mu.Unlock()
+	if ok, reason, _ := m.Recovered("web/web", time.Now().Add(-time.Hour)); !ok && !strings.Contains(reason, "check") {
+		t.Errorf("un reinicio viejo sigue contando: %q", reason)
+	}
 	svc.Containers[0].State = "exited"
 	apply()
 	if ok, reason, _ := m.Recovered("web/web", since); ok || reason == "" {

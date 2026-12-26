@@ -251,9 +251,41 @@ curl -H "Authorization: Bearer $MAESTRO_API_TOKEN" https://<maestro>/api/service
 
 - en el `.env`, el valor de toda variable cuyo nombre parece de secreto: contiene `password`, `passwd`, `passphrase`, `secret`, `token`, `credential`, `private` o `apikey`, o tiene una palabra `pass`, `pwd`, `pw`, `key`, `auth` o `salt` (`DB_PASS`, `homepage.widget.key`, `apiKey`). Los que terminan en `_FILE` son rutas y quedan. `true`, `false`, `yes`, `no`, `0` y `1` también quedan (`WEBUI_AUTH=true` no esconde nada);
 - en el compose, lo mismo en `KEY: valor` y `- KEY=valor` (un bloque `|` entero), salvo que el valor sea solo una referencia (`${VAR}`, `${VAR:?mensaje}`), que no dice nada; y el valor por defecto de `${VAR:-defecto}` si la variable parece secreta o está censurada en el `.env`;
-- en todo el informe (compose, logs, motivos, URLs de los checks): cada valor censurado del `.env` (de 4 caracteres o más) aparezca donde aparezca, la clave de `esquema://usuario:clave@` y el usuario de `esquema://token@`, los parámetros de query con nombre de secreto, los tokens de `Bearer` y `Basic`, las asignaciones `password=…` y `"token":"…"`, los argumentos (`--password …`, en una línea o como elementos de una lista), las cookies y cualquier JWT.
+- en todo el informe (compose, logs, motivos, URLs de los checks): cada valor censurado del `.env` y del compose (de 4 caracteres o más; una palabra común que además está en otra parte del compose, como el nombre del servicio, queda) aparezca donde aparezca, la clave de `esquema://usuario:clave@` y el usuario de `esquema://token@`, los parámetros de query con nombre de secreto, los tokens de `Bearer` y `Basic`, las asignaciones `password=…` y `"token":"…"`, los argumentos (`--password …`, en una línea o como elementos de una lista), las cookies y cualquier JWT.
 
 La censura se equivoca a favor de tapar: `cache key: users:42` o `10-vnc-password.sh: executing` también quedan censurados. Se probó con los compose, los `.env` y las últimas 200 líneas de log de todos los stacks de un server real, sin que se escapara ningún valor.
+
+## Agentes de IA (MCP)
+
+Un agente de IA como Claude Code se puede conectar a Maestro, leer el informe de un servicio que falla y proponer el arreglo. Te llega un aviso, leés el cambio como diff y lo aprobás o lo rechazás. Si lo aprobás, Maestro lo aplica, comprueba que el servicio se recupere y, si no, ofrece volver atrás.
+
+Para prenderlo, se pone `mcp_token` en `maestro.yaml` con una variable (al menos 32 caracteres, distinto de `api_token`) y se conecta el agente:
+
+```sh
+claude mcp add --transport http maestro https://<maestro>/mcp --header "Authorization: Bearer $MAESTRO_MCP_TOKEN"
+```
+
+Sin `mcp_token`, `/mcp` no existe.
+
+| Herramienta | Qué hace |
+| --- | --- |
+| `list_services` | los servicios con su estado y el motivo |
+| `get_service_report` | el informe para IA de un servicio, con los secretos censurados |
+| `propose_change` | reemplazos de texto en el `compose.yml` de un stack |
+| `propose_action` | `up` o `restart` sobre un stack |
+| `get_proposal` | qué pasó con una propuesta |
+
+- **El agente no puede aplicar nada.** Su token solo abre `/mcp`. Aprobar y volver atrás piden tu sesión y, a los 15 minutos de haberla escrito, tu contraseña.
+- **No puede tocar secretos.** Una línea con un valor censurado no se edita, y el `.env` tampoco. Si el arreglo está ahí, el agente lo dice y lo hacés a mano. `include`, `env_file`, `label_file` y `extends` de otro archivo no se pueden agregar ni cambiar, porque validarlos leería archivos del host.
+- **La propuesta muestra el riesgo**: contenedores con acceso al host, montajes nuevos, puertos, imágenes, comandos y secretos usados en un lugar nuevo. El motivo y la evidencia son palabras del agente y están rotulados así, porque un log puede traer texto pensado para engañarlo.
+- **Aplicar** sigue el camino de la pestaña Compose: validación, escritura atómica, commit y `up -d`, con la salida en vivo. Si el archivo cambió después de la propuesta, la propuesta vence.
+- **Comprobar** espera a que el servicio, y los de su stack que estaban arriba, queden sanos durante 45 segundos, con resultados de los checks posteriores al cambio. A los 5 minutos (más, si sus checks corren más espaciados) queda como no recuperado.
+- **Volver atrás** pone el `compose.yml` anterior y corre `up -d`. No recupera datos: si la versión nueva migró una base, hay que restaurar el respaldo.
+- Hay una propuesta abierta por stack, 20 en total y 30 intentos por hora. La que nadie responde vence a los 3 días, y las terminadas se guardan 90 días.
+
+Las propuestas están en "Ajustes", en los avisos y en la página del servicio. Con Telegram, el mensaje lleva el servicio y el enlace, sin el texto del agente.
+
+`dev/banco-mcp/banco.py` corre un agente contra un grupo de stacks rotos a propósito y cuenta cuántos arregla.
 
 ## Idioma
 
@@ -300,6 +332,7 @@ Ver [`maestro.example.yaml`](maestro.example.yaml). Tiene estas claves y seccion
 
 - `language`: opcional, `en` o `es` (ver "Idioma").
 - `api_token`: opcional, el token para pedir la API sin sesión (ver "Informe para IA").
+- `mcp_token`: opcional, prende el servidor MCP en `/mcp` (ver "Agentes de IA (MCP)").
 - `telegram`: opcional, el bot de los avisos: `token` (el de BotFather), `chat` (uno o más `chat_id` separados por espacios o comas, como el `TELEGRAM_CHATID` de un `notify.sh`; negativos en grupos y canales) y `api` (opcional, un servidor propio de la Bot API). Token y chat van en variables `${...}`.
 - `public_url`: opcional, la dirección del hub desde afuera (`https://maestro.example.org`), para los links de los avisos.
 - `hosts`: cada host con agent, con `agent` (URL) y `token`, y opcionalmente `cert_sha256`, la huella del certificado del agent (ver "HTTPS entre el hub y el agent"), y `personal: true` para una PC de uso diario (ver "Computadoras personales").

@@ -418,7 +418,9 @@ func (m *Monitor) Status(id string) status.Status {
 
 // Recovered dice si un servicio está bien después de un comando que terminó
 // en since, y si no, por qué. No alcanza con mirar Status: un reinicio de
-// antes lo deja degradado diez minutos, y un check que pasó antes del cambio
+// antes lo deja degradado diez minutos, igual que el último de los que venía
+// haciendo cuando el cambio lo arregló (por eso solo cuentan los de los
+// últimos verifyStable), y un check que pasó antes del cambio
 // no dice nada de cómo quedó. Los push no cuentan, porque su próxima llamada
 // puede tardar días, ni un certificado por vencer. wait es cuánto puede
 // tardar el próximo resultado de sus checks.
@@ -431,7 +433,7 @@ func (m *Monitor) Recovered(id string, since time.Time) (ok bool, reason string,
 	}
 	in := buildInput(svc, m.hostOK[svc.Host], unitFor(svc, m.systems),
 		func(containerID string) *containerSeen {
-			if cs := m.containers[containerID]; cs != nil && cs.restartedAt.After(since) {
+			if cs := m.containers[containerID]; cs != nil && cs.restartedAt.After(since) && m.now().Sub(cs.restartedAt) < verifyStable {
 				return cs
 			}
 			return nil
