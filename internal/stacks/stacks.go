@@ -9,8 +9,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
@@ -525,10 +523,7 @@ func (m *Manager) release(project string) {
 	m.mu.Unlock()
 }
 
-func hash(b []byte) string {
-	sum := sha256.Sum256(b)
-	return "sha256:" + hex.EncodeToString(sum[:])
-}
+func hash(b []byte) string { return agent.ContentHash(string(b)) }
 
 // childEnv es el entorno del agent sin las variables MAESTRO_*: compose
 // interpola con el entorno de quien lo corre, y el token del agent no tiene

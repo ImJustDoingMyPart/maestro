@@ -156,20 +156,23 @@ type pageData struct {
 	Ext   *externalForm  `json:"ext"`   // alta o edición de un servicio externo
 	Stack *stackPage     `json:"stack"` // pestaña Compose de un stack
 
-	Groups       []group        `json:"groups"`
-	Summary      summary        `json:"summary"`
-	HiddenCount  int            `json:"hiddenCount"`  // cuántas tarjetas están ocultas
-	FoundPending int            `json:"foundPending"` // cuántos descubiertos quedan en la bandeja
-	Found        []foundHost    `json:"found"`        // página de Descubiertos, por host
-	FoundFailing int            `json:"foundFailing"` // descubiertos caídos que no están en la portada
-	Hardware     []hostHardware `json:"hardware"`     // página de Hardware
-	HWHost       string         `json:"hwHost"`       // el host que se muestra en Hardware
-	Charts       []chartSpec    `json:"charts"`       // pestaña Métricas de un servicio
-	Tab          string         `json:"tab"`          // pestaña de la página del servicio: "" (Actividad) o "metrics"
-	Export       string         `json:"export"`       // página de exportar: el YAML
-	Hidden       []hiddenRow    `json:"hidden"`       // página de ocultos
-	HostProblems []HostStatus   `json:"hostProblems"`
-	Updated      time.Time      `json:"updated"` // hora de la última vuelta del poller; cero si no hubo
+	Groups       []group         `json:"groups"`
+	Summary      summary         `json:"summary"`
+	HiddenCount  int             `json:"hiddenCount"`  // cuántas tarjetas están ocultas
+	FoundPending int             `json:"foundPending"` // cuántos descubiertos quedan en la bandeja
+	Found        []foundHost     `json:"found"`        // página de Descubiertos, por host
+	FoundFailing int             `json:"foundFailing"` // descubiertos caídos que no están en la portada
+	Hardware     []hostHardware  `json:"hardware"`     // página de Hardware
+	HWHost       string          `json:"hwHost"`       // el host que se muestra en Hardware
+	Charts       []chartSpec     `json:"charts"`       // pestaña Métricas de un servicio
+	Tab          string          `json:"tab"`          // pestaña de la página del servicio: "" (Actividad) o "metrics"
+	Proposal     *proposalDetail `json:"proposal"`     // página de una propuesta; nil si no existe
+	Proposals    []proposalRow   `json:"proposals"`    // página de propuestas
+	MCP          bool            `json:"mcp"`          // maestro.yaml tiene mcp_token
+	Export       string          `json:"export"`       // página de exportar: el YAML
+	Hidden       []hiddenRow     `json:"hidden"`       // página de ocultos
+	HostProblems []HostStatus    `json:"hostProblems"`
+	Updated      time.Time       `json:"updated"` // hora de la última vuelta del poller; cero si no hubo
 
 	// Para las plantillas: el idioma y si lo fija maestro.yaml.
 	Lang       string `json:"-"`

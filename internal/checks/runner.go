@@ -32,6 +32,9 @@ type Spec struct {
 // Key identifica al check: un servicio tiene como mucho uno de cada tipo.
 func (s Spec) Key() Key { return Key{Service: s.Service, Kind: s.Kind} }
 
+// Every es cada cuánto corre.
+func (s Spec) Every() time.Duration { return s.interval() }
+
 func (s Spec) interval() time.Duration {
 	if s.Interval > 0 {
 		return s.Interval

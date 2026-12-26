@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"iter"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -116,6 +117,7 @@ func (s *server) stackDetail(r *http.Request, host, project string, members []ca
 	for _, m := range c.Members {
 		d.Members = append(d.Members, memberChip{Name: m.Name, Href: m.Href, State: m.State})
 	}
+	s.addProposals(r.Context(), &d, host, project)
 	return d
 }
 
@@ -235,23 +237,33 @@ func (s *server) startAction(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusNotFound, i18n.T("no such action", "acción inexistente"), "")
 		return
 	}
-	// Ni el pedido ni su contexto viven lo que dura la acción.
-	ctx, cancel := context.WithTimeout(context.Background(), actionTimeout)
-	events, err := s.stacks.StackAction(ctx, host, project, action)
+	run, err := launchAction(s.stacks, s.runs, s.logger, host, project, action)
 	if err != nil {
-		cancel()
 		s.stackError(w, err, host, project)
 		return
 	}
+	writeJSON(w, http.StatusOK, runStarted{Run: "/runs/" + run.ID})
+}
+
+// launchAction arranca una acción y la deja leyéndose sola hasta el final. La
+// usan los botones de la pestaña Compose y las propuestas aprobadas.
+func launchAction(stacks stackClient, runs *runStore, logger *slog.Logger, host, project, action string) (*run, error) {
+	// Ni el pedido ni su contexto viven lo que dura la acción.
+	ctx, cancel := context.WithTimeout(context.Background(), actionTimeout)
+	events, err := stacks.StackAction(ctx, host, project, action)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
 	run := newRun(host, project, action, time.Now())
-	s.runs.add(run)
-	s.logger.Info("stack action", "host", host, "project", project, "action", action, "run", run.ID)
+	runs.add(run)
+	logger.Info("stack action", "host", host, "project", project, "action", action, "run", run.ID)
 
 	go func() {
 		defer cancel()
 		defer func() {
 			if p := recover(); p != nil {
-				s.logger.Error("panic while reading an action", "panic", p)
+				logger.Error("panic while reading an action", "panic", p)
 				run.finish(-1, i18n.T("hub internal error", "error interno del hub"), time.Now())
 			}
 		}()
@@ -267,7 +279,7 @@ func (s *server) startAction(w http.ResponseWriter, r *http.Request) {
 			run.append(runLine{TS: ev.TS, Stream: ev.Stream, Line: ev.Line})
 		}
 	}()
-	writeJSON(w, http.StatusOK, runStarted{Run: "/runs/" + run.ID})
+	return run, nil
 }
 
 // streamRun atiende GET /runs/{id}: la salida de una acción como

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ImJustDoingMyPart/maestro/internal/auth"
+	"github.com/ImJustDoingMyPart/maestro/internal/catalog"
 	"github.com/ImJustDoingMyPart/maestro/internal/config"
 	"github.com/ImJustDoingMyPart/maestro/internal/httpserver"
 	"github.com/ImJustDoingMyPart/maestro/internal/icons"
@@ -78,12 +79,14 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("alarmas: %w", err)
 	}
+	var notifyProposal func(store.Proposal, catalog.Service)
 	if t := cfg.Telegram; t != nil {
 		// La hora de los avisos va en la zona del proceso: TZ en el
 		// compose (el contenedor corre en UTC si no).
 		al := newAlerter(telegram.New(t.Token, t.API), t.Chats(), cfg.PublicURL, st, time.Local, logger)
 		mon.notify = al.Notify
 		alarms.notify = al.NotifyAlarm
+		notifyProposal = al.NotifyProposal
 		go al.Run(ctx)
 		logger.Info("Telegram alerts enabled", "chats", len(t.Chats()), "zone", time.Local.String())
 	} else {
@@ -117,7 +120,16 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 	ic := icons.New(filepath.Join(filepath.Dir(opts.DBPath), "icons"), logger)
 	go ic.Run(ctx)
 
-	h, err := newHandler(poller, poller, poller, mon, st, auth.NewSessions(st, !opts.Dev, logger), cfg.APIToken, logger, withIcons(ic), withAlarms(alarms), withTrustedProxies(px), withLanguage(cfg.Language))
+	props := newProposals(ctx, st, poller, poller, mon, logger)
+	if notifyProposal != nil {
+		props.notify = notifyProposal
+	}
+	go props.Run(ctx)
+	if cfg.MCPToken != "" {
+		logger.Info("MCP server enabled at /mcp")
+	}
+
+	h, err := newHandler(poller, poller, poller, mon, st, auth.NewSessions(st, !opts.Dev, logger), cfg.APIToken, logger, withIcons(ic), withAlarms(alarms), withTrustedProxies(px), withLanguage(cfg.Language), withProposals(props, cfg.MCPToken))
 	if err != nil {
 		return err
 	}
@@ -192,6 +204,8 @@ type server struct {
 	logins   *failLimiter    // intentos fallidos de login por IP
 	proxies  proxies         // de quién se cree el X-Forwarded-For
 	alarms   *alarmEngine    // nil: sin alarmas (tests)
+	props    *proposals      // nil: sin propuestas (tests)
+	mcpToken string          // vacío: /mcp no existe
 	notif    notifStore      // nil si la base no guarda notificaciones (tests con prefs falsas)
 	langs    langStore       // nil si la base no guarda el idioma (tests con prefs falsas)
 	langFile string          // language: del archivo; "" si se elige en la interfaz
@@ -273,6 +287,12 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	// redirigiría al login en vez de responder 401.
 	mux.HandleFunc("GET /api/services/{rest...}", s.serviceReport)
 
+	// MCP: lo usa un agente de IA con su propio token, sin sesión. No comparte
+	// ninguna ruta con lo que aprueba y aplica, que pide sesión y contraseña.
+	if s.props != nil && s.mcpToken != "" {
+		mux.Handle("/mcp", s.mcpHandler())
+	}
+
 	private := http.NewServeMux()
 	// Portada nueva (Svelte, rama de prueba) y la de antes, para comparar.
 	private.HandleFunc("GET /{$}", s.portadaPage)
@@ -330,6 +350,13 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	private.HandleFunc("POST /stacks/{host}/{project}/files/{name}", s.confirmed(s.saveStackFile))
 	private.HandleFunc("POST /stacks/{host}/{project}/actions/{action}", s.confirmed(s.startAction))
 	private.HandleFunc("POST /confirm", s.confirm)
+	if s.props != nil {
+		private.HandleFunc("GET /proposals", s.proposalsPage)
+		private.HandleFunc("GET /proposals/{id}", s.proposalPage)
+		private.HandleFunc("POST /proposals/{id}/reject", s.proposalAction(s.props.Reject))
+		private.HandleFunc("POST /proposals/{id}/approve", s.confirmed(s.proposalAction(s.props.Approve)))
+		private.HandleFunc("POST /proposals/{id}/revert", s.confirmed(s.proposalAction(s.props.Revert)))
+	}
 	private.HandleFunc("GET /runs/{id}", s.streamRun)
 	mux.Handle("/", sessions.RequireLogin(private))
 

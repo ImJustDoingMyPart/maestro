@@ -2,6 +2,8 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
@@ -29,6 +31,12 @@ type StackFile struct {
 	// existe). Una escritura lo tiene que mandar de vuelta: si el archivo
 	// cambió en el medio, no coincide y la escritura se rechaza.
 	Hash string `json:"hash"`
+}
+
+// ContentHash es el Hash de un contenido.
+func ContentHash(content string) string {
+	sum := sha256.Sum256([]byte(content))
+	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
 // StackFiles es el cuerpo de GET /v1/stacks/{project}/files.

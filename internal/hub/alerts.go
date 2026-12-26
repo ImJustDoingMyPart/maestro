@@ -174,6 +174,10 @@ type alertNote struct {
 	// text es el aviso ya armado de una alarma, que no depende de los
 	// interruptores de ningún servicio; vacío en un cambio de estado.
 	text string
+	// proposal es una propuesta que espera, con su link: usa el interruptor
+	// y el nombre del servicio, como un cambio de estado.
+	proposal *store.Proposal
+	link     string
 }
 
 // alertQueue es cuántos cambios pueden esperar a salir. Uno que no entra
@@ -246,6 +250,30 @@ func (a *alerter) NotifyAlarm(al store.Alarm, resolved bool) {
 	default:
 		a.logger.Error("alert lost: the queue is full", "alarm", al.Key)
 	}
+}
+
+// NotifyProposal avisa que hay una propuesta esperando. No lleva el motivo ni
+// la evidencia: los escribió un agente de IA, y se leen en la página, con el
+// cambio al lado. No bloquea, como Notify.
+func (a *alerter) NotifyProposal(p store.Proposal, svc catalog.Service) {
+	link := ""
+	if a.publicURL != "" {
+		link = a.publicURL + proposalPath(p.ID)
+	}
+	note := alertNote{svc: svc, ev: store.StateEvent{To: "propuesta"}, proposal: &p, link: link}
+	select {
+	case a.queue <- note:
+	default:
+		a.logger.Error("alert lost: the queue is full", "proposal", p.ID)
+	}
+}
+
+// proposalText arma ese aviso.
+func proposalText(name string, p store.Proposal, loc *time.Location, link string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, i18n.T("🤖 <b>%s</b>: proposed fix waiting for your approval", "🤖 <b>%s</b>: hay un arreglo propuesto que espera tu aprobación"), telegram.Escape(name))
+	alertFooter(&b, p.Created.In(loc), proposalKindLabel(p.Kind), link)
+	return b.String()
 }
 
 // outboxStore guarda los avisos que esperan salir, para que sobrevivan a
@@ -359,6 +387,9 @@ func (a *alerter) compose(ctx context.Context, n alertNote) (string, bool) {
 		} else if name := names[key]; name != "" {
 			n.svc.Name = name
 		}
+	}
+	if n.proposal != nil {
+		return proposalText(alertName(n.svc), *n.proposal, a.loc, n.link), true
 	}
 	link := ""
 	if a.publicURL != "" {

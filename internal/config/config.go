@@ -44,6 +44,10 @@ type Config struct {
 	// desde un agente. Vacío: la API solo con sesión. Es un secreto: va en
 	// una variable ${...}.
 	APIToken string `yaml:"api_token"`
+	// MCPToken abre el servidor MCP en /mcp, para que un agente de IA lea el
+	// estado y los informes y proponga cambios que una persona aprueba. Es
+	// aparte de APIToken porque ese solo deja leer. Vacío: la ruta no existe.
+	MCPToken string `yaml:"mcp_token"`
 	// Telegram es a dónde van los avisos de caídas. nil: no se avisa.
 	Telegram *Telegram `yaml:"telegram"`
 	// PublicURL es la dirección del hub tal como se abre desde afuera
@@ -298,6 +302,14 @@ func (c *Config) validate() error {
 
 	if c.APIToken != "" && len(c.APIToken) < MinAPITokenLen {
 		add(i18n.T("api_token: has to be at least %d characters (openssl rand -hex 32)", "api_token: tiene que tener al menos %d caracteres (openssl rand -hex 32)"), MinAPITokenLen)
+	}
+
+	switch {
+	case c.MCPToken == "":
+	case len(c.MCPToken) < MinAPITokenLen:
+		add(i18n.T("mcp_token: has to be at least %d characters (openssl rand -hex 32)", "mcp_token: tiene que tener al menos %d caracteres (openssl rand -hex 32)"), MinAPITokenLen)
+	case c.MCPToken == c.APIToken:
+		add("%s", i18n.T("mcp_token: has to be different from api_token, which can only read", "mcp_token: tiene que ser distinto de api_token, que solo deja leer"))
 	}
 
 	if t := c.Telegram; t != nil {

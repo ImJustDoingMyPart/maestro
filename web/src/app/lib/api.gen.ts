@@ -422,6 +422,9 @@ export interface PageData {
   hwHost: string;
   charts: ChartSpec[] | null;
   tab: string;
+  proposal: ProposalDetail | null;
+  proposals: ProposalRow[] | null;
+  mcp: boolean;
   export: string;
   hidden: HiddenRow[] | null;
   hostProblems: HostStatus[] | null;
@@ -439,6 +442,54 @@ export interface PoolRow {
   pct: number;
   pctText: string;
   warn: boolean;
+}
+
+export interface ProposalDetail {
+  id: number;
+  href: string;
+  service: string;
+  stack: string;
+  kind: string;
+  state: string;
+  label: string;
+  level: State;
+  open: boolean;
+  created: string;
+  changed: string;
+  detail: string;
+  serviceHref: string;
+  stackHref: string;
+  reason: string;
+  evidence: string;
+  diff: string;
+  command: string;
+  risks: ProposalRisk[] | null;
+  warnings: string[] | null;
+  run: string;
+  output: string;
+  commit: string;
+  expires: string;
+  canRevert: boolean;
+}
+
+export interface ProposalRisk {
+  text: string;
+  value: string;
+}
+
+export interface ProposalRow {
+  id: number;
+  href: string;
+  service: string;
+  stack: string;
+  kind: string;
+  state: string;
+  label: string;
+  level: State;
+  open: boolean;
+  created: string;
+  changed: string;
+  detail: string;
 }
 
 export interface RunEnd {
@@ -509,6 +560,8 @@ export interface ServiceDetail {
   metricsURL: string;
   checks: CheckPanel[] | null;
   events: EventRow[] | null;
+  proposal: ProposalRow | null;
+  proposalsHref: string;
 }
 
 export interface ServiceLink {

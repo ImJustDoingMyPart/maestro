@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"fmt"
 	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"log/slog"
 	"runtime/debug"
@@ -413,6 +414,55 @@ func (m *Monitor) Status(id string) status.Status {
 		return s
 	}
 	return status.Status{State: status.Unknown, Reasons: []string{i18n.T("no data yet", "sin datos todavía")}}
+}
+
+// Recovered dice si un servicio está bien después de un comando que terminó
+// en since, y si no, por qué. No alcanza con mirar Status: un reinicio de
+// antes lo deja degradado diez minutos, y un check que pasó antes del cambio
+// no dice nada de cómo quedó. Los push no cuentan, porque su próxima llamada
+// puede tardar días, ni un certificado por vencer. wait es cuánto puede
+// tardar el próximo resultado de sus checks.
+func (m *Monitor) Recovered(id string, since time.Time) (ok bool, reason string, wait time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	svc, found := m.services[id]
+	if !found {
+		return false, i18n.T("the service no longer exists", "el servicio ya no existe"), 0
+	}
+	in := buildInput(svc, m.hostOK[svc.Host], unitFor(svc, m.systems),
+		func(containerID string) *containerSeen {
+			if cs := m.containers[containerID]; cs != nil && cs.restartedAt.After(since) {
+				return cs
+			}
+			return nil
+		},
+		func(k checks.Key) *checkState {
+			cs := m.checks[k]
+			if cs == nil || k.Kind == catalog.CheckPush {
+				return nil
+			}
+			// Un certificado por vencer tampoco lo arregla un cambio.
+			c := *cs
+			c.certExpiry = time.Time{}
+			return &c
+		})
+	stale := ""
+	for _, c := range svc.Checks {
+		if c.Kind == catalog.CheckPush {
+			continue
+		}
+		wait = max(wait, checks.Spec{Service: id, Check: c}.Every())
+		if cs := m.checks[checks.Key{Service: id, Kind: c.Kind}]; cs == nil || cs.last.At.Before(since) {
+			stale = fmt.Sprintf(i18n.T("check %s has not run since the change", "el check %s no volvió a correr desde el cambio"), c.Kind)
+		}
+	}
+	switch st := status.Evaluate(in, m.now(), m.params); {
+	case st.State != status.Up:
+		return false, st.Reason(), wait
+	case stale != "":
+		return false, stale, wait
+	}
+	return true, "", wait
 }
 
 // CheckView es el último resultado de un check, para mostrar.

@@ -1,6 +1,7 @@
 package redact
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -306,5 +307,42 @@ func TestRandomValue(t *testing.T) {
 	compose := r.Compose("    environment:\n      - WEBHOOK_ID=Zq7_kP2-xR9mW4vN8sT1yB6cL3hJ5dF0\n      HOOK: Zq7_kP2-xR9mW4vN8sT1yB6cL3hJ5dF0\n    image: valkey/valkey:9@sha256:77aa9a1be27d4c58a9e06b7f12d4e8a3")
 	if strings.Contains(compose, "Zq7_") || !strings.Contains(compose, "@sha256:77aa") {
 		t.Errorf("compose = %q", compose)
+	}
+}
+
+// Una clave escrita en el compose y no en el .env se tapa en el resto.
+func TestComposeAprende(t *testing.T) {
+	const compose = `services:
+  immich:
+    image: immich:2
+    command: ["redis-cli", "-a", "clave-en-el-compose"]
+    environment:
+      DB_PASSWORD: clave-en-el-compose
+      POSTGRES_PASSWORD: immich
+      CLAVE_PRIVADA_KEY: |
+        primera-linea-del-bloque
+      - API_TOKEN=token-de-una-lista
+`
+	var r Redactor
+	got := r.Compose(compose)
+	if strings.Contains(got, "clave-en-el") || !strings.Contains(got, "image: immich:2") {
+		t.Errorf("compose:\n%s", got)
+	}
+	for _, v := range []string{"clave-en-el-compose", "token-de-una-lista"} {
+		if out := r.Text("arranca con " + v); strings.Contains(out, v) {
+			t.Errorf("Text muestra %q", v)
+		}
+	}
+	if out := r.Text("immich server listo"); out != "immich server listo" {
+		t.Errorf("tapó el nombre del servicio: %q", out)
+	}
+}
+
+func TestMarcaYReferencias(t *testing.T) {
+	if !HasMark("a [redacted] b") || !HasMark("[censurado]") || HasMark("[otra]") {
+		t.Error("HasMark")
+	}
+	if got := References("x: $DB_PASSWORD ${API_TOKEN:-a} $${ESCAPADA_TOKEN} ${TZ}"); !slices.Contains(got, "DB_PASSWORD") || !slices.Contains(got, "API_TOKEN") {
+		t.Errorf("References = %v", got)
 	}
 }

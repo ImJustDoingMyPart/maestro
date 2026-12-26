@@ -37,6 +37,10 @@ type serviceDetail struct {
 	// Events son los cambios de estado recientes, para un servicio sin logs
 	// (la línea de tiempo de los que tienen logs va por el visor).
 	Events []eventRow `json:"events"`
+	// Proposal es la propuesta abierta de su stack; nil si no hay.
+	// ProposalsHref son las anteriores; vacío si no hubo.
+	Proposal      *proposalRow `json:"proposal"`
+	ProposalsHref string       `json:"proposalsHref"`
 }
 
 type containerRow struct {
@@ -63,6 +67,8 @@ func (s *server) fullDetail(r *http.Request, svc catalog.Service) serviceDetail 
 	if d.LogsURL != "" {
 		d.Events = nil
 	}
+	host, project := composeOf(svc)
+	s.addProposals(r.Context(), &d, host, project)
 	return d
 }
 

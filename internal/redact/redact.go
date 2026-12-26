@@ -264,14 +264,40 @@ var (
 //   - el valor por defecto de ${VAR:-defecto} si VAR parece secreto o está
 //     censurada en el .env;
 //   - todo lo que tapa Text.
+//
+// Los valores censurados quedan aprendidos: una clave escrita acá y no en el
+// .env también se tapa si vuelve a aparecer, en otra línea o en un log.
 func (r *Redactor) Compose(content string) string {
+	// Dos pasadas: la primera aprende, para que valga también en las líneas
+	// de arriba de la que lo muestra.
+	r.compose(content)
+	return r.compose(content)
+}
+
+// plainWord es una palabra suelta en minúsculas.
+var plainWord = regexp.MustCompile(`^[a-z]{1,12}$`)
+
+// learnFrom aprende un valor del compose. Una palabra común que además está
+// en otra línea (POSTGRES_PASSWORD: immich, en el stack de Immich) no: no
+// protege nada y taparía el nombre del servicio en todos lados.
+func (r *Redactor) learnFrom(content, name, value string) {
+	if plainWord.MatchString(value) && strings.Count(content, value) > 1 {
+		return
+	}
+	r.learn(name, value)
+}
+
+func (r *Redactor) compose(content string) string {
 	lines := strings.Split(content, "\n")
 	secretNext := false // la línea anterior es un flag de secreto suelto en una lista
 	blockIndent := -1   // indentación de la clave cuyo bloque se está tapando
+	blockName := ""
+	flag := "" // el flag de la línea anterior
 	for i, line := range lines {
 		if blockIndent >= 0 {
 			if strings.TrimSpace(line) == "" || indent(line) > blockIndent {
-				if strings.TrimSpace(line) != "" {
+				if v := strings.TrimSpace(line); v != "" {
+					r.learnFrom(content, blockName, v)
 					lines[i] = line[:indent(line)] + Mark()
 				}
 				continue
@@ -281,13 +307,15 @@ func (r *Redactor) Compose(content string) string {
 		if m := listItemRe.FindStringSubmatch(line); m != nil {
 			value := strings.TrimSpace(stripComment(m[2]))
 			bare := unquote(value)
-			wasNext := secretNext
+			wasNext, name := secretNext, flag
+			flag = bare
 			secretNext = flagRe.MatchString(bare) && SecretName(bare)
 			if wasNext && !secretNext && !reference(bare) && !harmless(bare) {
 				q := ""
 				if c := quote(value); c != 0 {
 					q = string(c)
 				}
+				r.learnFrom(content, name, bare)
 				lines[i] = m[1] + q + Mark() + q
 				continue
 			}
@@ -300,6 +328,7 @@ func (r *Redactor) Compose(content string) string {
 				value = strings.TrimSuffix(value, q)
 			}
 			if !reference(value) && !harmless(value) {
+				r.learnFrom(content, m[3], value)
 				lines[i] = m[1] + q + m[3] + "=" + Mark() + q
 				continue
 			}
@@ -309,7 +338,7 @@ func (r *Redactor) Compose(content string) string {
 			case strings.HasPrefix(value, "|") || strings.HasPrefix(value, ">"):
 				// El bloque va más adentro que la clave (que en una lista
 				// está después del "- ").
-				blockIndent = len(m[1])
+				blockIndent, blockName = len(m[1]), m[3]
 				continue
 			case defaultRe.MatchString(unquote(value)) && defaultRe.FindString(unquote(value)) == unquote(value):
 				// ${VAR:-defecto} entero: queda la referencia, se tapa el
@@ -322,6 +351,7 @@ func (r *Redactor) Compose(content string) string {
 				if c := quote(value); c != 0 {
 					q = string(c)
 				}
+				r.learnFrom(content, sub[1], sub[3])
 				lines[i] = m[1] + m[2] + m[3] + m[4] + m[5] + " " + q + "${" + sub[1] + sub[2] + Mark() + "}" + q
 				continue
 			case !reference(unquote(value)) && !harmless(unquote(value)):
@@ -329,6 +359,7 @@ func (r *Redactor) Compose(content string) string {
 				if c := quote(value); c != 0 {
 					q = string(c)
 				}
+				r.learnFrom(content, m[3], unquote(value))
 				lines[i] = m[1] + m[2] + m[3] + m[4] + m[5] + " " + q + Mark() + q
 				continue
 			}
@@ -401,7 +432,7 @@ var (
 )
 
 // Text censura texto libre (una línea de log, un motivo, una URL): los
-// valores secretos que aprendió Env, credenciales en URLs, parámetros de
+// valores secretos que aprendieron Env y Compose, credenciales en URLs, parámetros de
 // query y asignaciones con nombre de secreto (password=…, "token":"…"),
 // argumentos (--password …), valores por defecto secretos de ${VAR:-…},
 // tokens de Authorization, JWT y cookies.

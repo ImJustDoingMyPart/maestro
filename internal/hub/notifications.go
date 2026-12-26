@@ -16,7 +16,7 @@ import (
 )
 
 // La campanita: las alarmas activas y, debajo, lo que pasó (alarmas
-// cerradas y las caídas de los servicios que avisan). Las caídas no se
+// cerradas, las caídas de los servicios que avisan y las propuestas). Las caídas no se
 // copian a otra tabla: salen de los eventos de estado, y el interruptor de
 // avisos se mira al leer.
 
@@ -140,8 +140,16 @@ func (s *server) notifications(ctx context.Context, now time.Time) apiNotificati
 			}
 		}
 	}
+	waiting, answered := s.proposalNotifications(ctx, now.Add(-notifMaxAge))
+	for _, n := range waiting {
+		n.Unread = n.at.After(seen)
+		out.Active = append(out.Active, n)
+		if out.Level == "" {
+			out.Level = n.Level
+		}
+	}
 	if s.notif != nil {
-		out.Items = s.notifHistory(ctx, now)
+		out.Items = s.notifHistory(ctx, now, answered)
 		for i := range out.Items {
 			out.Items[i].Unread = out.Items[i].at.After(seen)
 		}
@@ -156,9 +164,9 @@ func (s *server) notifications(ctx context.Context, now time.Time) apiNotificati
 	return out
 }
 
-func (s *server) notifHistory(ctx context.Context, now time.Time) []apiNotification {
+func (s *server) notifHistory(ctx context.Context, now time.Time, answered []apiNotification) []apiNotification {
 	since := now.Add(-notifMaxAge)
-	items := []apiNotification{}
+	items := append([]apiNotification{}, answered...)
 	alarms, err := s.notif.ClosedAlarms(ctx, since, notifLimit)
 	if err != nil {
 		s.logger.Error("reading closed alarms", "err", err)

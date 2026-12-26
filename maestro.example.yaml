@@ -16,6 +16,11 @@
 # Optional; at least 32 characters (openssl rand -hex 32).
 api_token: ${MAESTRO_API_TOKEN}
 
+# Token for the MCP server (/mcp), where an AI agent reads the reports and
+# proposes fixes that a person approves in Maestro. Without it /mcp does not
+# exist. At least 32 characters and different from api_token.
+# mcp_token: ${MAESTRO_MCP_TOKEN}
+
 # Telegram alerts when a service goes down and when it comes back. Optional.
 # token is the one from BotFather; chat, one or more chat_id separated by
 # spaces or commas (negative in groups and channels). Both are secrets.

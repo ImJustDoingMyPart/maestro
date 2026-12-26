@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
 	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
@@ -100,6 +101,24 @@ func (r *run) since(i int) (lines []runLine, done bool, wake <-chan struct{}) {
 		lines = r.lines[i:len(r.lines):len(r.lines)] // sin capacidad de más: nadie puede escribir en el arreglo compartido
 	}
 	return lines, r.done, r.wake
+}
+
+// wait espera a que termine y devuelve las últimas n líneas de la salida.
+func (r *run) wait(ctx context.Context, n int) (tail []string, err error) {
+	for {
+		lines, done, wake := r.since(0)
+		if done {
+			for _, l := range lines[max(0, len(lines)-n):] {
+				tail = append(tail, l.Line)
+			}
+			return tail, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-wake:
+		}
+	}
 }
 
 // running dice si la acción sigue, o si terminó hace menos de d.

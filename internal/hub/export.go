@@ -196,9 +196,9 @@ func (s *server) exportYAML(ctx context.Context, now time.Time) ([]byte, error) 
 	return buf.Bytes(), nil
 }
 
-// settingsPage es Ajustes: no tiene datos propios, es el shell.
+// settingsPage es Ajustes: lo único que lee del hub es si el MCP está prendido.
 func (s *server) settingsPage(w http.ResponseWriter, r *http.Request) {
-	s.page(w, r, http.StatusOK, pageData{Title: i18n.T("Settings", "Ajustes")})
+	s.page(w, r, http.StatusOK, pageData{Title: i18n.T("Settings", "Ajustes"), MCP: s.mcpToken != ""})
 }
 
 // exportPage atiende GET /export: el YAML en la página, para copiarlo.
