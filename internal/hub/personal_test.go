@@ -213,6 +213,19 @@ func TestPersonalDiscoQueFalla(t *testing.T) {
 	}
 }
 
+// Un disco extraíble lleno en una PC va a Telegram como en un servidor, y
+// sacarlo cierra la alarma.
+func TestPersonalDiscoExtraible(t *testing.T) {
+	b := newAlarmBench(t)
+	const key = "fs/pc//run/media/usuario/USB"
+	usb := agent.System{Metrics: &agent.HostMetrics{FS: []agent.FSUsage{{Mount: "/run/media/usuario/USB", Total: 100, Used: 99}}}}
+	b.personalTick(15*time.Second, usb)
+	b.personalTick(15*time.Second, agent.System{Metrics: &agent.HostMetrics{}})
+	if got, want := strings.Join(b.sent, "|"), "abre "+key+"|resuelve "+key; got != want {
+		t.Errorf("Telegram: %q, quería %q", got, want)
+	}
+}
+
 func TestHardwarePersonal(t *testing.T) {
 	warn := func(personal bool, ts ...agent.TempValue) bool {
 		t.Helper()
