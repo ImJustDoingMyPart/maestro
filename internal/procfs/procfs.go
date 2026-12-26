@@ -292,11 +292,21 @@ type Temp struct {
 	Chip    string // contenido de hwmonN/name, sin el salto de línea
 	Label   string // contenido de tempM_label; si no existe, "tempM"
 	Celsius float64
+	// Limit es la temperatura crítica que declara el sensor (tempM_crit),
+	// en grados; 0 si no la publica.
+	Limit float64
 }
+
+// maxLimitMilli es desde dónde un límite declarado no se cree.
+const maxLimitMilli = 125_000
 
 // ReadHwmon lee los sensores de temperatura de fsys, que es
 // /sys/class/hwmon: carpetas hwmonN con un archivo name y archivos
 // tempM_input (milésimas de grado) y, opcionalmente, tempM_label.
+//
+// El límite sale de tempM_crit. tempM_max no sirve: hay NVMe que declaran
+// 65261 °C. Uno que falta, no es un entero, es cero o menos o llega a
+// 125 °C queda en 0.
 //
 // Se ordenan por N y después por M, de menor a mayor como números (hwmon10
 // va después de hwmon2). Una carpeta sin name usa la carpeta como Chip. Un
@@ -364,7 +374,13 @@ func ReadHwmon(fsys fs.FS) ([]Temp, error) {
 			if b, err := fs.ReadFile(fsys, prefix+"_label"); err == nil {
 				label = strings.TrimSpace(string(b))
 			}
-			temps = append(temps, Temp{Chip: name, Label: label, Celsius: float64(milli) / 1000})
+			var limit float64
+			if b, err := fs.ReadFile(fsys, prefix+"_crit"); err == nil {
+				if crit, err := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64); err == nil && crit > 0 && crit < maxLimitMilli {
+					limit = float64(crit) / 1000
+				}
+			}
+			temps = append(temps, Temp{Chip: name, Label: label, Celsius: float64(milli) / 1000, Limit: limit})
 		}
 	}
 	return temps, nil

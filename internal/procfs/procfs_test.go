@@ -2,6 +2,7 @@ package procfs
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"math"
 	"slices"
@@ -270,12 +271,12 @@ func TestReadHwmon(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Temp{
-		{"acpitz", "temp1", 27.8},
-		{"coretemp", "Package id 0", -1.5},
-		{"coretemp", "Core 0", 45},
-		{"coretemp", "temp10", 50},
-		{"hwmon3", "temp1", 30},
-		{"nvme", "Composite", 41.85},
+		{"acpitz", "temp1", 27.8, 0},
+		{"coretemp", "Package id 0", -1.5, 0},
+		{"coretemp", "Core 0", 45, 0},
+		{"coretemp", "temp10", 50, 0},
+		{"hwmon3", "temp1", 30, 0},
+		{"nvme", "Composite", 41.85, 0},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("= %+v\nquería %+v", got, want)
@@ -351,6 +352,27 @@ func TestRate(t *testing.T) {
 	for _, tt := range tests {
 		if got := Rate(tt.prev, tt.cur, tt.el); math.Abs(got-tt.want) > 1e-9 {
 			t.Errorf("Rate(%d, %d, %v) = %v, quería %v", tt.prev, tt.cur, tt.el, got, tt.want)
+		}
+	}
+}
+
+func TestReadHwmonLimite(t *testing.T) {
+	file := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s + "\n")} }
+	fsys := fstest.MapFS{"hwmon0/name": file("nvme")}
+	want := []float64{87.85, 0, 0, 0, 0, 0}
+	for i, crit := range []string{"87850", "65261850", "125000", "0", "-273150", "x"} {
+		fsys[fmt.Sprintf("hwmon0/temp%d_input", i+1)] = file("40000")
+		fsys[fmt.Sprintf("hwmon0/temp%d_crit", i+1)] = file(crit)
+		// tempM_max no se lee.
+		fsys[fmt.Sprintf("hwmon0/temp%d_max", i+1)] = file("70000")
+	}
+	got, err := ReadHwmon(fsys)
+	if err != nil || len(got) != len(want) {
+		t.Fatalf("%+v, %v", got, err)
+	}
+	for i, s := range got {
+		if s.Limit != want[i] {
+			t.Errorf("temp%d: límite %v, quería %v", i+1, s.Limit, want[i])
 		}
 	}
 }

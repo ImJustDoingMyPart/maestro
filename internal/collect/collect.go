@@ -401,7 +401,7 @@ func (c *Collector) hostMetrics(prev, cur *rawSample) *agent.HostMetrics {
 			if seen[k]++; seen[k] > 1 {
 				label = fmt.Sprintf("%s (%d)", t.Label, seen[k])
 			}
-			m.Temps = append(m.Temps, agent.TempValue{Chip: t.Chip, Label: label, Celsius: t.Celsius})
+			m.Temps = append(m.Temps, agent.TempValue{Chip: t.Chip, Label: label, Celsius: t.Celsius, Limit: t.Limit})
 		}
 	}
 	return m

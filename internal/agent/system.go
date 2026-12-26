@@ -98,6 +98,9 @@ type TempValue struct {
 	Chip    string  `json:"chip"`
 	Label   string  `json:"label"`
 	Celsius float64 `json:"celsius"`
+	// Limit es la temperatura crítica que declara el sensor; 0 si no la
+	// publica o si el agent es de antes.
+	Limit float64 `json:"limit,omitempty"`
 }
 
 // ContainerStats son las métricas de un contenedor que corre. Las
