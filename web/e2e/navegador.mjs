@@ -131,6 +131,17 @@ try {
     await page.waitForLoadState("networkidle");
   }
 
+  // Una propuesta se lee sin abrir nada: el cambio va plegado, y el motivo
+  // del rechazo se pide recién al tocar Rechazar.
+  donde = "demo propuesta";
+  await page.goto(DEMO + "/proposals/1");
+  await verTexto("propuesta", "If you approve");
+  if (await page.locator("main details[open]").count()) falla("propuesta: hay un detalle abierto de entrada");
+  if (await page.locator("textarea").count()) falla("propuesta: el motivo del rechazo está a la vista sin tocar Rechazar");
+  await page.getByRole("button", { name: "Reject" }).click();
+  await page.locator("textarea").waitFor({ timeout: 5000 }).catch(() => falla("propuesta: Rechazar no pide el motivo"));
+  await page.getByRole("button", { name: "Cancel" }).click();
+
   // El demo arranca en inglés; el selector de Ajustes pasa todo (lo que
   // dibuja la interfaz y lo que manda el hub) a castellano.
   donde = "idioma";

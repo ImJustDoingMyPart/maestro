@@ -369,11 +369,12 @@ import Paleta from "./Paleta.svelte";
 
 {#snippet propuestas()}
   <Item.Group class="gap-2"><FilaPropuesta fila={propuesta} /><FilaPropuesta fila={sinRecuperar} /></Item.Group>
-  <div class="grid gap-8 lg:grid-cols-2">
-    {#each [propuesta, sinRecuperar] as p (p.id)}
-      <div class="flex min-w-0 flex-col gap-4"><PropuestaCuerpo {p} aprobar={nada} rechazar={nada} revertir={nada} /></div>
-    {/each}
-  </div>
+  {#each [{ titulo: "Esperando", p: propuesta }, { titulo: "Aplicada, sin recuperar", p: sinRecuperar }] as { titulo, p } (p.id)}
+    <div class="flex flex-col gap-2 pt-4">
+      <h3 class="text-titulo font-medio">{titulo}</h3>
+      <PropuestaCuerpo {p} aprobar={nada} rechazar={nada} revertir={nada} />
+    </div>
+  {/each}
 {/snippet}
 
 {#snippet vacio()}

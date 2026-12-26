@@ -171,6 +171,7 @@
 	   cada lado en el celular); lo angosto, como una hoja lateral o el texto
 	   de un vacío; el mínimo de un menú. */
 	--container-pagina: 80rem;
+	--container-lectura: 44rem;
 	--container-dialogo: min(28rem, 100vw - 2rem);
 	--container-angosto: 24rem;
 	/* La columna del login: la marca y un formulario de campos cortos. */

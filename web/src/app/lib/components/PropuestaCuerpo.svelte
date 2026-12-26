@@ -1,29 +1,29 @@
 <!--
-  Una propuesta entera: qué cambia, con qué riesgos, qué dijo el agente y qué
-  pasó después de aprobarla. Solo dibuja; los pedidos los hace
+  Una propuesta entera, en una sola caja y siempre en el mismo orden: en qué
+  está, qué problema hay (o qué pasó), qué ocurre si se aprueba, los detalles
+  plegados y, al pie, lo que se puede hacer. Solo dibuja; los pedidos los hace
   Propuesta.svelte (así el muestrario usa esta misma pieza).
 
-  El motivo y la evidencia los escribió un modelo que leyó logs: van como
-  texto, debajo del cambio y con su autor dicho, porque lo que se aprueba es
-  el cambio y no la explicación.
+  El cambio va plegado, pero lo que tiene de riesgoso queda siempre a la
+  vista. El motivo y la evidencia los escribió un modelo que leyó logs: van
+  como texto y con su autor dicho.
 -->
 <script lang="ts">
   import { tr } from "$lib/i18n.ts";
-  import type { Snippet } from "svelte";
   import Check from "@lucide/svelte/icons/check";
-  import CircleAlert from "@lucide/svelte/icons/circle-alert";
-  import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import Server from "@lucide/svelte/icons/server";
+  import FilePen from "@lucide/svelte/icons/file-pen";
+  import Terminal from "@lucide/svelte/icons/terminal";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import Undo from "@lucide/svelte/icons/undo-2";
   import X from "@lucide/svelte/icons/x";
   import type { ProposalDetail } from "$lib/api.gen.ts";
   import { dateTime } from "$lib/format.ts";
-  import { cn } from "$lib/utils.ts";
-  import { Badge } from "$lib/components/ui/badge/index.ts";
   import { Button } from "$lib/components/ui/button/index.ts";
-  import { Input } from "$lib/components/ui/input/index.ts";
+  import * as Card from "$lib/components/ui/card/index.ts";
+  import * as Dialog from "$lib/components/ui/dialog/index.ts";
   import { Label } from "$lib/components/ui/label/index.ts";
+  import { Textarea } from "$lib/components/ui/textarea/index.ts";
+  import Desplegable from "$lib/components/Desplegable.svelte";
   import Diff from "$lib/components/Diff.svelte";
   import Estado from "$lib/components/Estado.svelte";
   import Logs from "$lib/components/Logs.svelte";
@@ -36,8 +36,17 @@
     revertir,
   }: { p: ProposalDetail; ocupado?: boolean; aprobar: () => void; rechazar: (motivo: string) => void; revertir: () => void } = $props();
 
+  let pregunta = $state<"" | "rechazar" | "revertir">("");
   let motivo = $state("");
+  const espera = $derived(p.state === "pending");
   const corriendo = $derived(p.state === "applying" || p.state === "reverting");
+  const cambios = $derived.by(() => {
+    const ls = p.diff.split("\n").filter((l) => !/^(\+\+\+|---) /.test(l));
+    return { entran: ls.filter((l) => l.startsWith("+")).length, salen: ls.filter((l) => l.startsWith("-")).length };
+  });
+  // Maestro busca las líneas sin el "(×N)" que agrega el informe (report.Missing).
+  const sinRepeticion = (l: string) => l.replace(/ ?\(×\d+[^)]*\)/g, "").trim();
+  const sinEncontrar = $derived(p.unverified ?? []);
   const resultado = $derived(
     {
       applying: tr("Writing the file and running the command.", "Escribiendo el archivo y corriendo el comando."),
@@ -51,90 +60,125 @@
       failed: tr("Something failed on the way.", "Algo falló en el camino."),
     }[p.state] ?? "",
   );
-  const borde = $derived({ up: "ring-bien", down: "ring-mal", degraded: "ring-aviso" }[p.level as string] ?? "ring-border");
+
+  function responder() {
+    const que = pregunta;
+    pregunta = "";
+    if (que === "rechazar") rechazar(motivo);
+    else revertir();
+  }
 </script>
 
 {#snippet rotulo(texto: string)}
-  <h2 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">{texto}</h2>
+  <h3 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">{texto}</h3>
 {/snippet}
 
-{#snippet seccion(titulo: string, contenido: Snippet)}
-  <section class="flex flex-col gap-2">{@render rotulo(titulo)}{@render contenido()}</section>
+{#snippet riesgos()}
+  {#each p.risks ?? [] as r, i (i)}
+    <li class="flex gap-2"><TriangleAlert class="text-aviso mt-0.5 size-4 shrink-0" /><span class="min-w-0 break-words">{r.text}{#if r.value}<span class="text-muted-foreground block text-chico">{r.value}</span>{/if}</span></li>
+  {/each}
+  {#each p.warnings ?? [] as w, i (i)}
+    <li class="flex gap-2"><TriangleAlert class="text-aviso mt-0.5 size-4 shrink-0" /><span class="min-w-0 break-words">{w}</span></li>
+  {/each}
 {/snippet}
 
-<div class="flex flex-wrap items-center gap-2">
-  <Badge variant="outline"><Estado estado={p.level} soloPunto />{p.label}</Badge>
-  <Badge variant="outline" href={p.stackHref}><Server />{p.stack}</Badge>
-  {#if p.commit}<Badge variant="outline">commit {p.commit.slice(0, 7)}</Badge>{/if}
-  <span class="text-muted-foreground text-chico tabular-nums">{dateTime(p.created)}{p.expires ? " · " + tr("expires ", "vence ") + dateTime(p.expires) : ""}</span>
-</div>
+{#snippet cuantas()}<span class="text-bien">+{cambios.entran}</span> <span class="text-mal">−{cambios.salen}</span>{/snippet}
 
-{#if p.state !== "pending"}
-  <div class={cn("flex items-start gap-3 rounded-caja p-3 ring-1", borde)} role="status">
-    {#if p.level === "up"}<CircleCheck class="text-bien size-4 shrink-0" />{:else if p.level === "down"}<CircleAlert class="text-mal size-4 shrink-0" />{/if}
-    <div class="flex min-w-0 flex-1 flex-col gap-2">
-      <span>{resultado}</span>
-      {#if p.detail}<span class="text-muted-foreground text-chico break-words">{p.detail}</span>{/if}
-      {#if p.canRevert}
-        <div class="flex flex-wrap items-center gap-3">
-          <Button variant="outline" size="sm" disabled={ocupado} onclick={revertir}><Undo />{tr("Undo", "Volver atrás")}</Button>
-          <span class="nota text-muted-foreground flex-1 text-chico">{tr("Puts the previous compose file back and runs up. It does not recover data: if the new version changed a database, restore the backup.", "Pone el compose anterior y corre up. No recupera datos: si la versión nueva modificó una base, hay que restaurar el respaldo.")}</span>
-        </div>
-      {/if}
-    </div>
-  </div>
-{/if}
-
-{#if corriendo && p.run}
-  {#key p.run}<Logs stream={p.run} rotulo={tr("the output", "la salida")} fijo />{/key}
-{:else if p.output}
-  {#snippet salida()}<pre class="bg-muted max-h-svh overflow-auto rounded-caja p-3 text-chico break-words whitespace-pre-wrap">{p.output}</pre>{/snippet}
-  {@render seccion(tr("End of the output", "Final de la salida"), salida)}
-{/if}
-
-{#if p.risks?.length || p.warnings?.length}
-  <div class="ring-aviso flex items-start gap-3 rounded-caja p-3 ring-1" role="note">
-    <TriangleAlert class="text-aviso size-4 shrink-0" />
-    <ul class="flex min-w-0 flex-1 flex-col gap-2">
-      {#each p.risks ?? [] as r, i (i)}
-        <li class="flex flex-col"><span>{r.text}</span>{#if r.value}<span class="text-muted-foreground text-chico break-words">{r.value}</span>{/if}</li>
-      {/each}
-      {#each p.warnings ?? [] as w, i (i)}<li class="text-chico break-words">{w}</li>{/each}
-    </ul>
-  </div>
-{/if}
-
-{#snippet cambio()}
-  {#if p.diff}<Diff texto={p.diff} />{/if}
-  <p class="nota text-muted-foreground text-chico">{p.diff ? tr("Then it runs ", "Después corre ") : tr("Runs ", "Corre ")}<code class="text-foreground">{p.command}</code>{tr(" on the whole stack.", " en el stack entero.")}</p>
-{/snippet}
-{@render seccion(tr("What changes", "Qué cambia"), cambio)}
-
-{#snippet dicho()}
-  <div class="bg-card ring-border flex flex-col gap-3 rounded-caja p-4 ring-1">
-    <p class="nota break-words whitespace-pre-wrap">{p.reason}</p>
-    <pre class="text-muted-foreground border-t pt-3 text-chico break-words whitespace-pre-wrap">{p.evidence}</pre>
-  </div>
-  {#if p.unverified?.length}
-    <div class="ring-aviso flex items-start gap-3 rounded-caja p-3 ring-1" role="note">
-      <TriangleAlert class="text-aviso size-4 shrink-0" />
-      <div class="flex min-w-0 flex-1 flex-col gap-2">
-        <span>{tr("Maestro did not find these lines of the evidence in the reports of the stack:", "Maestro no encontró estas líneas de la evidencia en los informes del stack:")}</span>
-        {#each p.unverified as l, i (i)}<span class="text-muted-foreground text-chico break-words">{l}</span>{/each}
-      </div>
-    </div>
+{#snippet evidencia()}
+  <p class="text-muted-foreground text-chico">{tr("An AI agent wrote this from the logs. It can be wrong or be misled by them.", "Lo escribió un agente de IA a partir de los logs. Se puede equivocar o lo pueden engañar.")}</p>
+  <pre class="bg-muted rounded-caja p-3 text-chico break-words whitespace-pre-wrap">{#each p.evidence.split("\n") as l, i (i)}<span class={["block", sinEncontrar.includes(sinRepeticion(l)) && "text-aviso"]}>{l || " "}</span>{/each}</pre>
+  {#if sinEncontrar.length}
+    <p class="text-muted-foreground text-chico">{tr("In yellow, what Maestro did not find in the reports of the stack.", "En amarillo, lo que Maestro no encontró en los informes del stack.")}</p>
   {/if}
-  <p class="nota text-muted-foreground text-chico">{tr("Written by an AI agent. It can be wrong, or be misled by a log: decide by the change above.", "Lo escribió un agente de IA. Puede equivocarse, o un log lo puede haber engañado: decidí por el cambio de arriba.")}</p>
 {/snippet}
-{@render seccion(tr("What the agent says", "Qué dice el agente"), dicho)}
 
-{#if p.state === "pending"}
-  <div class="grid gap-2">
-    <Label for="motivo-{p.id}">{tr("If you reject it, why (optional)", "Si la rechazás, por qué (opcional)")}</Label>
-    <Input id="motivo-{p.id}" bind:value={motivo} maxlength={500} autocomplete="off" disabled={ocupado} placeholder={tr("The agent will read it", "Lo va a leer el agente")} />
-  </div>
-  <div class="flex flex-wrap justify-end gap-2">
-    <Button variant="outline" disabled={ocupado} onclick={() => rechazar(motivo)}><X />{tr("Reject", "Rechazar")}</Button>
-    <Button disabled={ocupado} onclick={aprobar}><Check />{tr("Approve and apply", "Aprobar y aplicar")}</Button>
-  </div>
-{/if}
+{#snippet faltan()}{#if sinEncontrar.length}<span class="text-aviso">{sinEncontrar.length} {tr("not found", "sin encontrar")}</span>{/if}{/snippet}
+
+<Card.Root class="max-w-lectura gap-0 py-0">
+  <Card.Header class="border-b py-4">
+    <Card.Title class="flex items-center gap-2"><Estado estado={p.level} soloPunto texto={p.label} />{p.label}</Card.Title>
+    <Card.Description class="text-chico"><a class="hover:underline" href={p.stackHref}>{p.stack}</a> · {p.expires ? tr("expires ", "vence ") + dateTime(p.expires) : dateTime(p.changed)}</Card.Description>
+  </Card.Header>
+
+  <Card.Content class="gap-6 py-4">
+    {#if espera}
+      <section class="flex flex-col gap-2">
+        {@render rotulo(tr("The problem, according to the agent", "El problema, según el agente"))}
+        <p class="nota break-words whitespace-pre-wrap">{p.reason}</p>
+      </section>
+      <section class="flex flex-col gap-2">
+        {@render rotulo(tr("If you approve", "Si aprobás"))}
+        <ul class="flex flex-col gap-2">
+          {#if p.diff}<li class="flex gap-2"><FilePen class="text-muted-foreground mt-0.5 size-4 shrink-0" />{tr("The compose file is changed", "Se cambia el compose")}</li>{/if}
+          <li class="flex gap-2"><Terminal class="text-muted-foreground mt-0.5 size-4 shrink-0" /><span class="min-w-0 break-words">{tr("It runs ", "Corre ")}{p.command}{tr(" on the whole stack", " en todo el stack")}</span></li>
+          {@render riesgos()}
+        </ul>
+      </section>
+    {:else}
+      <section class="flex flex-col gap-2" role="status">
+        {@render rotulo(p.open ? tr("What is happening", "Qué está pasando") : tr("What happened", "Qué pasó"))}
+        <p>{resultado}</p>
+        {#if p.detail}<p class="text-muted-foreground text-chico break-words">{p.detail}</p>{/if}
+      </section>
+      {#if corriendo && p.run}
+        {#key p.run}<Logs stream={p.run} rotulo={tr("the output", "la salida")} fijo />{/key}
+      {/if}
+    {/if}
+  </Card.Content>
+
+  {#if p.output && !corriendo}
+    <Desplegable titulo={tr("Output of the command", "Salida del comando")}>
+      <pre class="bg-muted max-h-svh overflow-auto rounded-caja p-3 text-chico break-words whitespace-pre-wrap">{p.output}</pre>
+    </Desplegable>
+  {/if}
+  {#if p.diff}
+    <Desplegable titulo={tr("What changes", "Qué cambia")} nota={cuantas}>
+      <Diff texto={p.diff} />
+      {#if !espera && (p.risks?.length || p.warnings?.length)}<ul class="flex flex-col gap-2">{@render riesgos()}</ul>{/if}
+      {#if p.commit}<p class="text-muted-foreground text-chico">commit {p.commit.slice(0, 7)}</p>{/if}
+    </Desplegable>
+  {/if}
+  {#if espera}
+    <Desplegable titulo={tr("Agent’s evidence", "Evidencia del agente")} nota={faltan}>{@render evidencia()}</Desplegable>
+  {:else}
+    <Desplegable titulo={tr("Why the agent proposed it", "Por qué lo propuso el agente")} nota={faltan}>
+      <p class="nota break-words whitespace-pre-wrap">{p.reason}</p>
+      {@render evidencia()}
+    </Desplegable>
+  {/if}
+
+  {#if espera}
+    <Card.Footer class="grid grid-cols-2 gap-2 border-t pb-4 sm:flex sm:justify-end">
+      <Button variant="outline" onclick={() => (pregunta = "rechazar")}><X />{tr("Reject", "Rechazar")}</Button>
+      <Button disabled={ocupado} onclick={aprobar}><Check />{tr("Approve", "Aprobar")}</Button>
+    </Card.Footer>
+  {:else if p.canRevert}
+    <Card.Footer class="flex justify-end border-t pb-4">
+      <Button variant="outline" onclick={() => (pregunta = "revertir")}><Undo />{tr("Undo", "Volver atrás")}</Button>
+    </Card.Footer>
+  {/if}
+</Card.Root>
+
+<Dialog.Root open={pregunta !== ""} onOpenChange={(o) => !o && (pregunta = "")}>
+  <Dialog.Content>
+    {#if pregunta === "rechazar"}
+      <Dialog.Header>
+        <Dialog.Title>{tr("Reject the proposal", "Rechazar la propuesta")}</Dialog.Title>
+        <Dialog.Description>{tr("Nothing is changed.", "No se cambia nada.")}</Dialog.Description>
+      </Dialog.Header>
+      <div class="grid gap-2">
+        <Label for="p-motivo">{tr("Why (optional, the agent will read it)", "Por qué (opcional, lo va a leer el agente)")}</Label>
+        <Textarea id="p-motivo" bind:value={motivo} maxlength={500} />
+      </div>
+    {:else}
+      <Dialog.Header>
+        <Dialog.Title>{tr("Undo the change", "Volver atrás")}</Dialog.Title>
+        <Dialog.Description>{tr("Puts the previous compose file back and runs up. It does not recover data: if the new version changed a database, restore the backup.", "Pone el compose anterior y corre up. No recupera datos: si la versión nueva modificó una base, hay que restaurar el respaldo.")}</Dialog.Description>
+      </Dialog.Header>
+    {/if}
+    <Dialog.Footer>
+      <Button variant="outline" onclick={() => (pregunta = "")}>{tr("Cancel", "Cancelar")}</Button>
+      <Button disabled={ocupado} onclick={responder}>{pregunta === "rechazar" ? tr("Reject", "Rechazar") : tr("Undo", "Volver atrás")}</Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
