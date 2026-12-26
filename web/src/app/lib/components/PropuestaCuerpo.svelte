@@ -22,6 +22,8 @@
   import { cn } from "$lib/utils.ts";
   import { Badge } from "$lib/components/ui/badge/index.ts";
   import { Button } from "$lib/components/ui/button/index.ts";
+  import { Input } from "$lib/components/ui/input/index.ts";
+  import { Label } from "$lib/components/ui/label/index.ts";
   import Diff from "$lib/components/Diff.svelte";
   import Estado from "$lib/components/Estado.svelte";
   import Logs from "$lib/components/Logs.svelte";
@@ -32,8 +34,9 @@
     aprobar,
     rechazar,
     revertir,
-  }: { p: ProposalDetail; ocupado?: boolean; aprobar: () => void; rechazar: () => void; revertir: () => void } = $props();
+  }: { p: ProposalDetail; ocupado?: boolean; aprobar: () => void; rechazar: (motivo: string) => void; revertir: () => void } = $props();
 
+  let motivo = $state("");
   const corriendo = $derived(p.state === "applying" || p.state === "reverting");
   const resultado = $derived(
     {
@@ -112,13 +115,26 @@
     <p class="nota break-words whitespace-pre-wrap">{p.reason}</p>
     <pre class="text-muted-foreground border-t pt-3 text-chico break-words whitespace-pre-wrap">{p.evidence}</pre>
   </div>
+  {#if p.unverified?.length}
+    <div class="ring-aviso flex items-start gap-3 rounded-caja p-3 ring-1" role="note">
+      <TriangleAlert class="text-aviso size-4 shrink-0" />
+      <div class="flex min-w-0 flex-1 flex-col gap-2">
+        <span>{tr("Maestro did not find these lines of the evidence in the reports of the stack:", "Maestro no encontró estas líneas de la evidencia en los informes del stack:")}</span>
+        {#each p.unverified as l, i (i)}<span class="text-muted-foreground text-chico break-words">{l}</span>{/each}
+      </div>
+    </div>
+  {/if}
   <p class="nota text-muted-foreground text-chico">{tr("Written by an AI agent. It can be wrong, or be misled by a log: decide by the change above.", "Lo escribió un agente de IA. Puede equivocarse, o un log lo puede haber engañado: decidí por el cambio de arriba.")}</p>
 {/snippet}
 {@render seccion(tr("What the agent says", "Qué dice el agente"), dicho)}
 
 {#if p.state === "pending"}
+  <div class="grid gap-2">
+    <Label for="motivo-{p.id}">{tr("If you reject it, why (optional)", "Si la rechazás, por qué (opcional)")}</Label>
+    <Input id="motivo-{p.id}" bind:value={motivo} maxlength={500} autocomplete="off" disabled={ocupado} placeholder={tr("The agent reads it before proposing again", "El agente lo lee antes de volver a proponer")} />
+  </div>
   <div class="flex flex-wrap justify-end gap-2">
-    <Button variant="outline" disabled={ocupado} onclick={rechazar}><X />{tr("Reject", "Rechazar")}</Button>
+    <Button variant="outline" disabled={ocupado} onclick={() => rechazar(motivo)}><X />{tr("Reject", "Rechazar")}</Button>
     <Button disabled={ocupado} onclick={aprobar}><Check />{tr("Approve and apply", "Aprobar y aplicar")}</Button>
   </div>
 {/if}

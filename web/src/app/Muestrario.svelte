@@ -119,7 +119,8 @@ import Paleta from "./Paleta.svelte";
     id: 12, href: "#", service: "Immich", stack: "debian-vm · immich", kind: "cambio en el compose", state: "pending", label: "Espera aprobación", level: "degraded", open: true,
     created: "2026-12-20T18:42:00Z", changed: "2026-12-20T18:42:00Z", detail: "", serviceHref: "#", stackHref: "#",
     reason: "La etiqueta de la imagen de la base no existe en el registro, así que el contenedor no se crea. La versión publicada es la 16.",
-    evidence: "database: manifest for postgres:166 not found: manifest unknown",
+    evidence: "database: manifest for postgres:166 not found: manifest unknown\nEl registro publica postgres:16",
+    unverified: ["El registro publica postgres:16"],
     diff: "@@ -12,5 +12,5 @@\n   database:\n-    image: postgres:166\n+    image: postgres:16\n     environment:\n       POSTGRES_PASSWORD: [censurado]",
     command: "docker compose up -d", risks: [{ text: "database: Imagen distinta", value: "postgres:16" }], warnings: [], run: "", output: "", commit: "", expires: "2026-12-23T18:42:00Z", canRevert: false,
   };

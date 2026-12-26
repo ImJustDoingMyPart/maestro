@@ -35,9 +35,9 @@
       // Un refresco que falla deja lo que había.
     }
   }
-  async function hacer(accion: string) {
+  async function hacer(accion: string, campos: Record<string, string> = {}) {
     ocupado = true;
-    error = await post(url + "/" + accion, {});
+    error = await post(url + "/" + accion, campos);
     await refrescar();
     ocupado = false;
   }
@@ -59,7 +59,7 @@
 <Marco titulo={p ? p.service + tr(": proposed fix", ": arreglo propuesto") : tr("Proposal", "Propuesta")} activo={tr("Settings", "Ajustes")} sub={p?.kind ?? ""} {acciones} {demo}>
   <Aviso texto={error || pagina.error} />
   {#if p}
-    <PropuestaCuerpo {p} ocupado={ocupado || demo} aprobar={() => hacer("approve")} rechazar={() => hacer("reject")} revertir={() => hacer("revert")} />
+    <PropuestaCuerpo {p} ocupado={ocupado || demo} aprobar={() => hacer("approve")} rechazar={(motivo) => hacer("reject", { reason: motivo })} revertir={() => hacer("revert")} />
   {:else if pagina.data}
     <Empty.Root class="border">
       <Empty.Header>

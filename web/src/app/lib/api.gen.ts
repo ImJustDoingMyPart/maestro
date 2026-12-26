@@ -461,6 +461,7 @@ export interface ProposalDetail {
   stackHref: string;
   reason: string;
   evidence: string;
+  unverified: string[] | null;
   diff: string;
   command: string;
   risks: ProposalRisk[] | null;
