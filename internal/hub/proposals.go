@@ -47,13 +47,22 @@ const (
 
 	// verifyTimeout es cuánto se espera a que el servicio se recupere, desde
 	// que terminó el comando: un arranque lento más las tres fallas seguidas
-	// de un check por minuto. verifyMax es el tope si sus checks corren menos
-	// seguido. verifyStable es cuánto tiene que estar bien sin cortes: un
+	// de un check por minuto (los que corren menos seguido se apuran, ver
+	// Recheck). verifyStable es cuánto tiene que estar bien sin cortes: un
 	// contenedor que se cae al rato de arrancar no cuenta como recuperado.
 	verifyTimeout = 5 * time.Minute
-	verifyMax     = 30 * time.Minute
 	verifyStable  = 45 * time.Second
 	verifyEvery   = 5 * time.Second
+
+	// resumeWindow es hasta cuándo se retoma sola una aprobada que quedó a
+	// medias. Más tarde ya no es lo que la persona esperaba que pasara.
+	resumeWindow = actionTimeout
+
+	// moveRetries y moveWait: 100, 200 y 400 ms.
+	moveRetries = 3
+	moveWait    = 100 * time.Millisecond
+
+	maxRejectLen = 500 // caracteres del motivo al rechazar
 
 	// outputTail es cuántas líneas de la salida se guardan.
 	outputTail = 40
@@ -74,7 +83,8 @@ type proposalStore interface {
 // recoverer dice si un servicio quedó bien. Lo cumple *Monitor.
 type recoverer interface {
 	Status(id string) status.Status
-	Recovered(id string, since time.Time) (ok bool, reason string, wait time.Duration)
+	Recovered(id string, since time.Time) (ok bool, reason string)
+	Recheck(id string, since time.Time)
 }
 
 // proposals maneja las propuestas de punta a punta.
@@ -87,6 +97,9 @@ type proposals struct {
 	logger *slog.Logger
 	// notify avisa por Telegram que hay una esperando; nil si no hay a quién.
 	notify func(p store.Proposal, svc catalog.Service)
+	// missing dice qué líneas de la evidencia no están en los informes del
+	// stack; nil no las busca.
+	missing func(ctx context.Context, svc catalog.Service, evidence string) []string
 
 	now     func() time.Time
 	timeout time.Duration // verifyTimeout, verifyStable y verifyEvery, más cortos en los tests
@@ -99,6 +112,7 @@ type proposals struct {
 
 	mu    sync.Mutex
 	runOf map[int64]string // propuesta → su último comando, para seguir la salida
+	busy  map[int64]bool   // las que tienen una goroutine trabajando
 	// proposing deja validar una por vez: cada validación corre un comando.
 	proposing sync.Mutex
 }
@@ -108,17 +122,18 @@ func newProposals(ctx context.Context, st proposalStore, stacks stackClient, sna
 		store: st, stacks: stacks, snap: snap, mon: mon, runs: newRunStore(), logger: logger,
 		now: time.Now, timeout: verifyTimeout, stable: verifyStable, every: verifyEvery,
 		tries: newFailLimiter(proposalTries, proposalWindow),
-		ctx:   ctx, runOf: map[int64]string{},
+		ctx:   ctx, runOf: map[int64]string{}, busy: map[int64]bool{},
 	}
 }
 
-// Run retoma lo que quedó a medias al apagarse el hub y, cada minuto, vence
-// las que esperaron demasiado.
+// Run retoma, al arrancar y cada minuto, lo que quedó a medias (el hub se
+// apagó, o la base falló justo al guardar el paso siguiente), y vence las que
+// esperaron demasiado.
 func (e *proposals) Run(ctx context.Context) {
-	e.resume(ctx)
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
+		e.resume(ctx)
 		e.expire(ctx)
 		if err := e.store.DeleteClosedProposals(ctx, e.now().Add(-proposalKeep)); err != nil && ctx.Err() == nil {
 			e.logger.Error("deleting old proposals", "err", err)
@@ -131,29 +146,111 @@ func (e *proposals) Run(ctx context.Context) {
 	}
 }
 
+// claim aparta una propuesta para trabajarla; false si ya hay quien.
+func (e *proposals) claim(id int64) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.busy[id] {
+		return false
+	}
+	e.busy[id] = true
+	return true
+}
+
+func (e *proposals) release(id int64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	delete(e.busy, id)
+}
+
+// resume sigue las aprobadas en las que nadie está trabajando.
 func (e *proposals) resume(ctx context.Context) {
 	open, err := e.store.OpenProposals(ctx)
 	if err != nil {
-		e.logger.Error("reading open proposals", "err", err)
+		if ctx.Err() == nil {
+			e.logger.Error("reading open proposals", "err", err)
+		}
 		return
 	}
 	for _, p := range open {
-		switch p.State {
-		case store.ProposalVerifying:
-			e.goRun(p, e.verify)
-		case store.ProposalApplying, store.ProposalReverting:
-			// El comando pudo haber terminado o no: el agent lo sigue
-			// aunque el hub se vaya, pero acá ya no se sabe cómo salió. Lo que
-			// sí se puede saber es si el archivo quedó cambiado.
-			if p.Kind == store.ProposalChange {
-				rctx, cancel := context.WithTimeout(ctx, reportTimeout)
-				if c, err := e.readCompose(rctx, p.Host, p.Project); err == nil {
-					p.Written = c.file.Hash == p.ResultHash
-				}
-				cancel()
-			}
-			p.Detail = i18n.T("the hub restarted in the middle of it: check the stack", "el hub se reinició en el medio: revisá el stack")
-			e.finish(p, store.ProposalFailed)
+		if p.State == store.ProposalPending || !e.claim(p.ID) {
+			continue
+		}
+		// Otra vez, ya apartada: pudo haber avanzado desde la lista.
+		p, err := e.store.Proposal(ctx, p.ID)
+		step := e.stepFor(p.State)
+		if err != nil || step == nil {
+			e.release(p.ID)
+			continue
+		}
+		e.logger.Info("resuming a proposal", "id", p.ID, "state", p.State)
+		e.goRun(p, step)
+	}
+}
+
+func (e *proposals) stepFor(s store.ProposalState) func(store.Proposal) {
+	switch s {
+	case store.ProposalVerifying:
+		return e.verify
+	case store.ProposalApplying:
+		return e.resumeApply
+	case store.ProposalReverting:
+		return e.resumeRevert
+	}
+	return nil
+}
+
+// resumeApply retoma una que se estaba aplicando. Escribir y up se pueden
+// repetir sin cambiar el resultado, así que se rehacen los dos; un restart
+// no, y solo se comprueba cómo quedó el servicio.
+func (e *proposals) resumeApply(p store.Proposal) {
+	if !e.waitIdle(&p) {
+		return
+	}
+	if p.Kind != store.ProposalRestart {
+		e.apply(p)
+		return
+	}
+	p.Applied = e.now()
+	if p, ok := e.move(p, store.ProposalVerifying); ok {
+		e.verify(p)
+	}
+}
+
+func (e *proposals) resumeRevert(p store.Proposal) {
+	if e.waitIdle(&p) {
+		e.revert(p)
+	}
+}
+
+// waitIdle espera a que el agent conteste y no tenga nada corriendo en el
+// stack: el comando de antes sigue aunque el hub se haya ido. Si se pasa el
+// plazo, la deja fallida, diciendo si el archivo quedó cambiado.
+func (e *proposals) waitIdle(p *store.Proposal) bool {
+	t := time.NewTicker(e.every)
+	defer t.Stop()
+	for {
+		ctx, cancel := context.WithTimeout(e.ctx, reportTimeout)
+		c, err := e.readCompose(ctx, p.Host, p.Project)
+		cancel()
+		late := e.now().Sub(p.Changed) > resumeWindow
+		if err == nil && p.Kind == store.ProposalChange {
+			p.Written = c.file.Hash == p.ResultHash
+			// Lo cambiaron a mano en el medio: no se sigue por encima.
+			late = late || (!p.Written && c.file.Hash != p.BaseHash)
+		}
+		if err == nil && !c.busy && !late {
+			return true
+		}
+		if late {
+			p.Detail = i18n.T("it was interrupted halfway: check the stack", "se cortó en el medio: revisá el stack")
+			e.finish(*p, store.ProposalFailed)
+			return false
+		}
+		select {
+		case <-e.ctx.Done():
+			return false
+		case <-t.C:
 		}
 	}
 }
@@ -175,10 +272,12 @@ func (e *proposals) expire(ctx context.Context) {
 	}
 }
 
-// goRun corre un paso en su goroutine. Un pánico deja la propuesta fallida,
+// goRun corre un paso de una propuesta ya apartada (claim) en su goroutine, y
+// al terminar la suelta. Un pánico deja la propuesta fallida,
 // no el hub caído ni la propuesta abierta para siempre.
 func (e *proposals) goRun(p store.Proposal, step func(store.Proposal)) {
 	e.wg.Go(func() {
+		defer e.release(p.ID)
 		defer func() {
 			if v := recover(); v != nil {
 				e.logger.Error("panic in a proposal", "proposal", p.ID, "panic", v, "stack", string(debug.Stack()))
@@ -193,13 +292,22 @@ func (e *proposals) goRun(p store.Proposal, step func(store.Proposal)) {
 }
 
 // move cambia el estado de p desde el que tiene. Escribe aunque el hub se
-// esté apagando: es lo que después se retoma.
+// esté apagando: es lo que después se retoma. Si la base falla prueba unas
+// veces más, y si no hay caso queda como estaba y la retoma resume.
 func (e *proposals) move(p store.Proposal, to store.ProposalState) (store.Proposal, bool) {
 	from := p.State
 	p.State, p.Changed = to, e.now()
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(e.ctx), storeTimeout)
-	defer cancel()
-	ok, err := e.store.MoveProposal(ctx, p, from)
+	save := func() (bool, error) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(e.ctx), storeTimeout)
+		defer cancel()
+		return e.store.MoveProposal(ctx, p, from)
+	}
+	ok, err := save()
+	for i := 0; err != nil && i < moveRetries; i++ {
+		e.logger.Warn("saving a proposal", "proposal", p.ID, "to", to, "err", err)
+		time.Sleep(moveWait << i)
+		ok, err = save()
+	}
 	if err != nil {
 		e.logger.Error("saving a proposal", "proposal", p.ID, "to", to, "err", err)
 		return p, false
@@ -263,6 +371,10 @@ func (e *proposals) Propose(ctx context.Context, req request) (store.Proposal, e
 		return zero, refuse("this service does not come from a compose stack: there is nothing to propose on it", "este servicio no sale de un stack de compose: no hay qué proponerle")
 	}
 
+	if ownStack(e.snap.Snapshot(), svc.Host, svc.Project) {
+		return zero, refuse("this stack is Maestro itself: applying a change would stop the one applying it. Explain the fix to the person instead", "este stack es el propio Maestro: aplicar un cambio frenaría al que lo aplica. Explicale el arreglo a la persona")
+	}
+
 	e.proposing.Lock()
 	defer e.proposing.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
@@ -303,6 +415,10 @@ func (e *proposals) Propose(ctx context.Context, req request) (store.Proposal, e
 		}
 	}
 
+	if e.missing != nil {
+		p.Unverified = e.missing(ctx, svc, p.Evidence)
+	}
+
 	id, err := e.store.AddProposal(ctx, p)
 	if errors.Is(err, store.ErrProposalOpen) {
 		return zero, refuse("this stack already has an open proposal", "este stack ya tiene una propuesta abierta")
@@ -317,6 +433,14 @@ func (e *proposals) Propose(ctx context.Context, req request) (store.Proposal, e
 		e.notify(p, svc)
 	}
 	return p, nil
+}
+
+// ownStack dice si en un stack corre el hub o el agent de su host.
+func ownStack(snap Snapshot, host, project string) bool {
+	return slices.ContainsFunc(snap.Services, func(svc catalog.Service) bool {
+		return svc.Source == catalog.SourceCompose && svc.Host == host && svc.Project == project &&
+			slices.ContainsFunc(svc.Containers, func(c catalog.Container) bool { return c.Self })
+	})
 }
 
 // makeRoom dice si el stack puede recibir una propuesta. Una pendiente que
@@ -402,8 +526,12 @@ func (e *proposals) agentError(c *composeRead, err error, what, host, project st
 	return refuse("could not talk to the host agent (see the hub log)", "no se pudo hablar con el agent del host (ver el log del hub)")
 }
 
-// Reject la descarta.
-func (e *proposals) Reject(ctx context.Context, id int64) error {
+// Reject la descarta. why es opcional: lo lee el agente la próxima vez.
+func (e *proposals) Reject(ctx context.Context, id int64, why string) error {
+	why = proposal.Clean(why)
+	if len([]rune(why)) > maxRejectLen {
+		return refuse("the reason is too long: at most %d characters", "el motivo es demasiado largo: como mucho %d caracteres", maxRejectLen)
+	}
 	p, err := e.store.Proposal(ctx, id)
 	if err != nil {
 		return err
@@ -411,6 +539,7 @@ func (e *proposals) Reject(ctx context.Context, id int64) error {
 	if p.State != store.ProposalPending {
 		return notPending()
 	}
+	p.Detail = why
 	if _, ok := e.move(p, store.ProposalRejected); !ok {
 		return notPending()
 	}
@@ -443,9 +572,13 @@ func (e *proposals) Approve(ctx context.Context, id int64) error {
 	if c.busy {
 		return e.agentError(c, agent.ErrBusy, "", "", "")
 	}
+	if !e.claim(p.ID) {
+		return notPending()
+	}
 	p.Watch = e.watch(p)
 	p, ok := e.move(p, store.ProposalApplying)
 	if !ok {
+		e.release(p.ID)
 		return notPending()
 	}
 	e.goRun(p, e.apply)
@@ -482,12 +615,10 @@ func (e *proposals) apply(p store.Proposal) {
 			e.fail(p, e.agentError(c, err, "applying a proposal", p.Host, p.Project))
 			return
 		}
+		// Se anota ya, con el commit. Si no se pudo, no frena: lo escrito se
+		// reconoce por el hash.
 		p.Written = true
-		// Se anota ya: si el hub se cae durante el up, se puede volver atrás.
-		p.State = store.ProposalApplying
-		if p, _ = e.move(p, store.ProposalApplying); !p.State.Open() {
-			return
-		}
+		p, _ = e.move(p, store.ProposalApplying)
 	}
 	if !e.runAction(&p, action) {
 		return
@@ -502,6 +633,9 @@ func (e *proposals) apply(p store.Proposal) {
 // write pasa el compose de la versión from a la to con change, por el mismo
 // camino que la pestaña Compose: valida, escribe y commitea.
 func (e *proposals) write(p *store.Proposal, c *composeRead, from, to string, change func(string, []proposal.Op) (string, error)) error {
+	if c.file.Hash == to {
+		return nil // ya estaba escrito: se retomó después de un corte
+	}
 	if c.file.Hash != from {
 		return agent.ErrConflict
 	}
@@ -532,7 +666,7 @@ func (e *proposals) runAction(p *store.Proposal, action string) bool {
 			e.mu.Unlock()
 			tail, werr := r.wait(e.ctx, outputTail)
 			if werr != nil {
-				return false // el hub se apaga: al volver, resume la da por fallida
+				return false // el hub se apaga: al volver, resume la sigue
 			}
 			for i, l := range tail {
 				tail[i] = c.red.Text(l)
@@ -552,7 +686,7 @@ func (e *proposals) runAction(p *store.Proposal, action string) bool {
 
 func (e *proposals) fail(p store.Proposal, err error) {
 	if e.ctx.Err() != nil {
-		return // el hub se apaga: resume mira cómo quedó
+		return // el hub se apaga: resume la sigue
 	}
 	var ref *errRefused
 	if errors.As(err, &ref) {
@@ -570,15 +704,14 @@ func (e *proposals) fail(p store.Proposal, err error) {
 // seguido, con datos de después del comando.
 func (e *proposals) verify(p store.Proposal) {
 	start := e.now()
-	limit := e.timeout
 	var goodSince time.Time
 	t := time.NewTicker(e.every)
 	defer t.Stop()
 	for {
-		reasons, wait := e.unhealthy(p)
-		if wait > 0 {
-			limit = max(limit, min(wait+time.Minute, verifyMax))
+		for _, id := range p.Watch {
+			e.mon.Recheck(id, p.Applied)
 		}
+		reasons := e.unhealthy(p)
 		now := e.now()
 		switch {
 		case len(reasons) > 0:
@@ -590,7 +723,7 @@ func (e *proposals) verify(p store.Proposal) {
 			e.finish(p, store.ProposalResolved)
 			return
 		}
-		if now.Sub(start) > limit && len(reasons) > 0 {
+		if now.Sub(start) > e.timeout && len(reasons) > 0 {
 			p.Detail = strings.Join(reasons, "; ")
 			e.finish(p, store.ProposalUnrecovered)
 			return
@@ -604,24 +737,23 @@ func (e *proposals) verify(p store.Proposal) {
 }
 
 // unhealthy dice qué falta para darla por recuperada; vacío si nada.
-func (e *proposals) unhealthy(p store.Proposal) (reasons []string, wait time.Duration) {
+func (e *proposals) unhealthy(p store.Proposal) (reasons []string) {
 	snap := e.snap.Snapshot()
 	if !snap.At.After(p.Applied) || !snap.HostOK(p.Host) {
-		return []string{i18n.T("no data from the host since the change", "sin datos del host desde el cambio")}, 0
+		return []string{i18n.T("no data from the host since the change", "sin datos del host desde el cambio")}
 	}
 	for _, id := range p.Watch {
 		if _, ok := findService(snap, id); !ok && id != p.Service {
 			continue // el cambio lo sacó del compose: estaba en el diff
 		}
-		ok, reason, w := e.mon.Recovered(id, p.Applied)
-		wait = max(wait, w)
+		ok, reason := e.mon.Recovered(id, p.Applied)
 		if !ok {
 			// Los motivos de un check pueden traer una URL con su clave.
 			var red redact.Redactor
 			reasons = append(reasons, id+": "+oneLine(red.Text(reason)))
 		}
 	}
-	return reasons, wait
+	return reasons
 }
 
 // revertible dice si se puede volver al archivo de antes.
@@ -647,9 +779,13 @@ func (e *proposals) Revert(ctx context.Context, id int64) error {
 	if c.busy {
 		return e.agentError(c, agent.ErrBusy, "", "", "")
 	}
+	if !e.claim(p.ID) {
+		return refuse("this proposal is still being worked on: reload the page", "todavía se está trabajando en esta propuesta: recargá la página")
+	}
 	p.Detail, p.Output = "", ""
 	p, ok := e.move(p, store.ProposalReverting)
 	if !ok {
+		e.release(p.ID)
 		return refuse("this stack already has an open proposal", "este stack ya tiene una propuesta abierta")
 	}
 	e.goRun(p, e.revert)
@@ -666,9 +802,7 @@ func (e *proposals) revert(p store.Proposal) {
 		return
 	}
 	p.Written = false
-	if p, _ = e.move(p, store.ProposalReverting); !p.State.Open() {
-		return
-	}
+	p, _ = e.move(p, store.ProposalReverting)
 	if e.runAction(&p, store.ProposalUp) {
 		e.finish(p, store.ProposalReverted)
 	}

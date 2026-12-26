@@ -32,9 +32,6 @@ type Spec struct {
 // Key identifica al check: un servicio tiene como mucho uno de cada tipo.
 func (s Spec) Key() Key { return Key{Service: s.Service, Kind: s.Kind} }
 
-// Every es cada cuánto corre.
-func (s Spec) Every() time.Duration { return s.interval() }
-
 func (s Spec) interval() time.Duration {
 	if s.Interval > 0 {
 		return s.Interval
@@ -102,7 +99,8 @@ type Runner struct {
 type job struct {
 	spec   Spec
 	cancel context.CancelFunc
-	push   chan Ping // solo en push; con lugar para uno
+	push   chan Ping     // solo en push; con lugar para uno
+	kick   chan struct{} // en los demás; con lugar para uno
 }
 
 // Ping es una llamada a /push/<token>. Down es el status=down de Uptime
@@ -143,9 +141,24 @@ func (r *Runner) Sync(specs []Spec) {
 		j := &job{spec: s, cancel: cancel}
 		if s.Kind == catalog.CheckPush {
 			j.push = make(chan Ping, 1)
+		} else {
+			j.kick = make(chan struct{}, 1)
 		}
 		r.jobs[k] = j
 		r.wg.Go(func() { r.run(ctx, j) })
+	}
+}
+
+// Kick corre ya un check, sin esperar su turno; el próximo se cuenta desde
+// ahora. Un push no se puede apurar.
+func (r *Runner) Kick(k Key) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if j := r.jobs[k]; j != nil && j.kick != nil {
+		select {
+		case j.kick <- struct{}{}:
+		default: // ya había un pedido esperando
+		}
 	}
 }
 
@@ -211,8 +224,13 @@ func (r *Runner) run(ctx context.Context, j *job) {
 		case <-ctx.Done():
 			return
 		case <-timer.C:
+		case <-j.kick:
 		}
 		r.once(ctx, j, probe)
+		select {
+		case <-j.kick: // lo pidieron mientras corría: ya está
+		default:
+		}
 		timer.Reset(j.spec.interval())
 	}
 }

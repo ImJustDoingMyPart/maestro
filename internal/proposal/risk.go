@@ -37,6 +37,9 @@ const (
 	RiskSecret     = "secret"     // usa en un lugar nuevo una variable secreta
 	RiskService    = "service"    // servicio nuevo
 	RiskRemoved    = "removed"    // servicio que se saca
+	RiskExternal   = "external"   // volumen o red de afuera del stack
+	RiskEnvFile    = "envfile"    // recibe las variables de un archivo
+	RiskCommand    = "command"    // cambia lo que corre el contenedor
 )
 
 // readsFiles son las claves con las que docker compose config abre otros
@@ -217,6 +220,28 @@ func protections(svc map[string]any) []string {
 			out = append(out, k+": "+text(v))
 		}
 	}
+	// Sin healthcheck o sin sus checks, cualquier cambio se da por bueno.
+	if h := mapping(svc["healthcheck"]); h != nil && !strings.EqualFold(text(h["disable"]), "true") && !strings.HasPrefix(text(h["test"]), `["NONE"`) {
+		out = append(out, "healthcheck")
+	}
+	for _, name := range labelNames(svc["labels"]) {
+		if strings.HasPrefix(name, "maestro.check.") {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// labelNames son los nombres de los labels, escritos como mapa o como lista.
+func labelNames(v any) []string {
+	if m := mapping(v); m != nil {
+		return slices.Sorted(maps.Keys(m))
+	}
+	var out []string
+	for _, l := range list(v) {
+		name, _, _ := strings.Cut(text(l), "=")
+		out = append(out, name)
+	}
 	return out
 }
 
@@ -245,6 +270,31 @@ func serviceRisks(svc map[string]any) []Risk {
 	for _, k := range []string{"cap_add", "devices", "device_cgroup_rules", "security_opt", "runtime", "cgroup_parent"} {
 		for _, v := range list(svc[k]) {
 			add(RiskCapability, k+": "+text(v))
+		}
+	}
+	if !off("gpus") {
+		add(RiskCapability, "gpus: "+text(svc["gpus"]))
+	}
+	for _, v := range list(mapping(mapping(mapping(svc["deploy"])["resources"])["reservations"])["devices"]) {
+		add(RiskCapability, "devices: "+text(v))
+	}
+	for _, k := range []string{"command", "entrypoint"} {
+		if v := text(svc[k]); v != "" {
+			add(RiskCommand, k+": "+v)
+		}
+	}
+	for _, v := range list(svc["env_file"]) {
+		if m := mapping(v); m != nil {
+			v = m["path"]
+		}
+		add(RiskEnvFile, text(v))
+	}
+	for _, k := range []string{"secrets", "configs"} {
+		for _, v := range list(svc[k]) {
+			if m := mapping(v); m != nil {
+				v = m["source"]
+			}
+			add(RiskSecret, k+": "+text(v))
 		}
 	}
 	for _, v := range list(svc["volumes"]) {
@@ -314,6 +364,23 @@ func topRisks(doc map[string]any) []Risk {
 					out = append(out, Risk{Kind: RiskMount, Value: k + "." + name + ": " + text(v)})
 				}
 			}
+		}
+	}
+	// Con external o con un nombre puesto a mano, un volumen o una red pueden
+	// ser los de otro stack: la base de otro servicio, por ejemplo.
+	for _, k := range []string{"volumes", "networks"} {
+		items := mapping(doc[k])
+		for _, name := range slices.Sorted(maps.Keys(items)) {
+			m := mapping(items[name])
+			ext := text(m["external"])
+			if (ext == "" || strings.EqualFold(ext, "false")) && text(m["name"]) == "" {
+				continue
+			}
+			real := name
+			if n := text(m["name"]); n != "" {
+				real = n
+			}
+			out = append(out, Risk{Kind: RiskExternal, Value: k + ": " + real})
 		}
 	}
 	return out

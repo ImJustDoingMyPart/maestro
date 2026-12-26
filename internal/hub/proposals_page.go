@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ImJustDoingMyPart/maestro/internal/agent"
@@ -51,6 +52,7 @@ type proposalDetail struct {
 	StackHref   string         `json:"stackHref"`
 	Reason      string         `json:"reason"`
 	Evidence    string         `json:"evidence"`
+	Unverified  []string       `json:"unverified"` // líneas de la evidencia que no están en los informes
 	Diff        string         `json:"diff"`
 	Command     string         `json:"command"` // lo que se corre al aprobar
 	Risks       []proposalRisk `json:"risks"`
@@ -136,13 +138,26 @@ func riskText(r proposal.Risk) string {
 	case proposal.RiskRoot:
 		t = i18n.T("Runs as root inside the container", "Corre como root adentro del contenedor")
 	case proposal.RiskLoosened:
-		t = i18n.T("Removes a protection (without user, most images run as root)", "Saca una protección (sin user, casi todas las imágenes corren como root)")
+		switch {
+		case r.Value == "user":
+			t = i18n.T("Removes a protection (without user, most images run as root)", "Saca una protección (sin user, casi todas las imágenes corren como root)")
+		case r.Value == "healthcheck" || strings.HasPrefix(r.Value, "maestro.check."):
+			t = i18n.T("Removes a check: a failure would no longer be noticed", "Saca una comprobación: una falla ya no se notaría")
+		default:
+			t = i18n.T("Removes a protection", "Saca una protección")
+		}
 	case proposal.RiskRun:
 		t = i18n.T("Runs a command when starting or stopping", "Corre un comando al arrancar o al parar")
 	case proposal.RiskSecret:
 		t = i18n.T("Uses a secret in a new place", "Usa un secreto en un lugar nuevo")
 	case proposal.RiskService:
 		t = i18n.T("New service", "Servicio nuevo")
+	case proposal.RiskExternal:
+		t = i18n.T("Uses a volume or a network from outside the stack", "Usa un volumen o una red de afuera del stack")
+	case proposal.RiskEnvFile:
+		t = i18n.T("Receives all the variables of a file, secrets included", "Recibe todas las variables de un archivo, con sus secretos")
+	case proposal.RiskCommand:
+		t = i18n.T("Changes what the container runs", "Cambia lo que corre el contenedor")
 	case proposal.RiskRemoved:
 		t = i18n.T("Removes a service", "Saca un servicio")
 	default:
@@ -179,7 +194,7 @@ func (s *server) proposalDetail(ctx context.Context, p store.Proposal) proposalD
 	d := proposalDetail{
 		proposalRow: proposalRowOf(p, s.serviceNames(ctx)),
 		StackHref:   stackPath(p.Host, p.Project),
-		Reason:      p.Reason, Evidence: p.Evidence, Diff: p.Diff, Warnings: p.Warnings,
+		Reason:      p.Reason, Evidence: p.Evidence, Unverified: p.Unverified, Diff: p.Diff, Warnings: p.Warnings,
 		Output: p.Output, Commit: p.Commit, CanRevert: revertible(p),
 		Command: "docker compose up -d",
 	}
@@ -251,6 +266,19 @@ func (s *server) proposalPage(w http.ResponseWriter, r *http.Request) {
 	}
 	d := s.proposalDetail(r.Context(), p)
 	s.page(w, r, http.StatusOK, pageData{Title: title, Proposal: &d})
+}
+
+// rejectProposal atiende POST /proposals/{id}/reject, con el motivo en
+// "reason" si la persona lo escribió.
+func (s *server) rejectProposal(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+	if err := r.ParseForm(); err != nil {
+		jsonError(w, http.StatusBadRequest, i18n.T("invalid form", "formulario inválido"), "")
+		return
+	}
+	s.proposalAction(func(ctx context.Context, id int64) error {
+		return s.props.Reject(ctx, id, r.PostFormValue("reason"))
+	})(w, r)
 }
 
 // proposalAction arma el handler de aprobar, rechazar y volver atrás.

@@ -215,7 +215,7 @@ func TestRisks(t *testing.T) {
 		{"puerto", "\"80:80\"", "\"80:80\", \"22:22\"", []Risk{{RiskPort, "a", "22:22"}}},
 		{"root", "x:1", "x:1\n    user: \"0:0\"", []Risk{{RiskRoot, "a", "0:0"}}},
 		{"hook", "x:1", "x:1\n    post_start: [{command: id}]", []Risk{{RiskRun, "a", `post_start: {"command":"id"}`}}},
-		{"secreto en otro lado", "x:1", "x:1\n    command: echo $${DB_PASSWORD}", []Risk{{RiskSecret, "", "DB_PASSWORD"}}},
+		{"secreto en otro lado", "x:1", "x:1\n    command: echo $${DB_PASSWORD}", []Risk{{RiskCommand, "a", "command: echo $${DB_PASSWORD}"}, {RiskSecret, "", "DB_PASSWORD"}}},
 		{"servicio nuevo", "volumes:\n  datos:", "  b:\n    image: y\nvolumes:\n  datos:", []Risk{{RiskService, "b", ""}, {RiskImage, "b", "y"}}},
 		{"por un merge", "services:", "x-p: &p {privileged: true}\nservices:\n  b:\n    <<: *p", []Risk{{RiskService, "b", ""}, {RiskPrivileged, "b", ""}}},
 	} {
@@ -260,5 +260,27 @@ func TestMaskDiff(t *testing.T) {
 func TestClean(t *testing.T) {
 	if got := Clean(" uno\u202e\x1b[31m\ndos\u200b\xff "); got != "uno[31m\ndos" {
 		t.Errorf("Clean = %q", got)
+	}
+}
+
+func TestRisksDeAfueraYComprobaciones(t *testing.T) {
+	base := "services:\n  web:\n    image: a:1\n    healthcheck:\n      test: curl localhost\n    labels:\n      maestro.check.http: http://web\n"
+	for name, c := range map[string]struct{ after, kind, value string }{
+		"volumen de otro stack": {base + "    volumes: ['v:/d']\nvolumes:\n  v:\n    external: true\n    name: immich_pg\n", RiskExternal, "volumes: immich_pg"},
+		"volumen por nombre":    {base + "volumes:\n  v:\n    name: immich_pg\n", RiskExternal, "volumes: immich_pg"},
+		"red externa":           {base + "networks:\n  caddy_net:\n    external: true\n", RiskExternal, "networks: caddy_net"},
+		"gpus":                  {base + "    gpus: all\n", RiskCapability, "gpus: all"},
+		"deploy":                {base + "    deploy: {resources: {reservations: {devices: [{capabilities: [gpu]}]}}}\n", RiskCapability, `devices: {"capabilities":["gpu"]}`},
+		"command":               {base + "    command: sleep 1\n", RiskCommand, "command: sleep 1"},
+		"entrypoint":            {base + "    entrypoint: sh\n", RiskCommand, "entrypoint: sh"},
+		"env_file":              {base + "    env_file: b.env\n", RiskEnvFile, "b.env"},
+		"secret":                {base + "    secrets: [db]\n", RiskSecret, "secrets: db"},
+		"sin healthcheck":       {strings.Replace(base, "test: curl localhost", "disable: true", 1), RiskLoosened, "healthcheck"},
+		"sin check":             {strings.Replace(base, "maestro.check.http: http://web", "otro: x", 1), RiskLoosened, "maestro.check.http"},
+	} {
+		got := Risks(base, c.after)
+		if len(got) != 1 || got[0].Kind != c.kind || got[0].Value != c.value {
+			t.Errorf("%s: %+v", name, got)
+		}
 	}
 }

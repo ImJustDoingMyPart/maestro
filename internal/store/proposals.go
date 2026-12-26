@@ -54,6 +54,7 @@ type Proposal struct {
 	State      ProposalState
 	Reason     string
 	Evidence   string
+	Unverified []string
 	BaseHash   string
 	ResultHash string
 	Ops        []proposal.Op
@@ -73,7 +74,7 @@ type Proposal struct {
 // ErrProposalOpen es que el stack ya tiene una propuesta abierta.
 var ErrProposalOpen = errors.New("the stack already has an open proposal")
 
-const proposalColumns = `id, host, project, service, kind, state, reason, evidence, base_hash, result_hash,
+const proposalColumns = `id, host, project, service, kind, state, reason, evidence, unverified, base_hash, result_hash,
 	ops, diff, risks, warnings, created, changed, applied, watch, written, commit_hash, detail, output`
 
 // AddProposal guarda una propuesta pendiente y devuelve su ID.
@@ -86,16 +87,20 @@ func (s *Store) AddProposal(ctx context.Context, p Proposal) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	unverified, err := json.Marshal(p.Unverified)
+	if err != nil {
+		return 0, err
+	}
 	warnings, err := json.Marshal(p.Warnings)
 	if err != nil {
 		return 0, err
 	}
 	res, err := s.db.ExecContext(ctx, `
-		INSERT INTO proposals (host, project, service, kind, state, reason, evidence, base_hash, result_hash,
+		INSERT INTO proposals (host, project, service, kind, state, reason, evidence, unverified, base_hash, result_hash,
 			ops, diff, risks, warnings, created, changed)
-		VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT DO NOTHING`,
-		p.Host, p.Project, p.Service, p.Kind, p.Reason, p.Evidence, p.BaseHash, p.ResultHash,
+		p.Host, p.Project, p.Service, p.Kind, p.Reason, p.Evidence, string(unverified), p.BaseHash, p.ResultHash,
 		string(ops), p.Diff, string(risks), string(warnings), ms(p.Created), ms(p.Created))
 	if err != nil {
 		return 0, err
@@ -182,17 +187,18 @@ func (s *Store) proposals(ctx context.Context, where string, args ...any) ([]Pro
 			p                           Proposal
 			state                       string
 			ops, risks, warnings, watch string
+			unverified                  string
 			created, changed            int64
 			applied                     sql.NullInt64
 		)
-		if err := rows.Scan(&p.ID, &p.Host, &p.Project, &p.Service, &p.Kind, &state, &p.Reason, &p.Evidence, &p.BaseHash, &p.ResultHash,
+		if err := rows.Scan(&p.ID, &p.Host, &p.Project, &p.Service, &p.Kind, &state, &p.Reason, &p.Evidence, &unverified, &p.BaseHash, &p.ResultHash,
 			&ops, &p.Diff, &risks, &warnings, &created, &changed, &applied, &watch, &p.Written, &p.Commit, &p.Detail, &p.Output); err != nil {
 			return nil, err
 		}
 		for _, f := range []struct {
 			src string
 			dst any
-		}{{ops, &p.Ops}, {risks, &p.Risks}, {warnings, &p.Warnings}, {watch, &p.Watch}} {
+		}{{ops, &p.Ops}, {unverified, &p.Unverified}, {risks, &p.Risks}, {warnings, &p.Warnings}, {watch, &p.Watch}} {
 			if err := json.NewDecoder(strings.NewReader(f.src)).Decode(f.dst); err != nil {
 				return nil, err
 			}

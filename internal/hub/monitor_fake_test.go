@@ -38,10 +38,11 @@ type fakePush struct {
 }
 
 func (f *fakeMonitor) Status(id string) status.Status { return snapStatus(id, f.snap) }
-func (f *fakeMonitor) Recovered(id string, since time.Time) (bool, string, time.Duration) {
+func (f *fakeMonitor) Recovered(id string, since time.Time) (bool, string) {
 	st := f.Status(id)
-	return st.State == status.Up, st.Reason(), 0
+	return st.State == status.Up, st.Reason()
 }
+func (f *fakeMonitor) Recheck(string, time.Time)    {}
 func (f *fakeMonitor) Checks(id string) []CheckView { return f.checks[id] }
 func (f *fakeMonitor) Push(token string, down bool, msg string) bool {
 	if f.tokens[token] {

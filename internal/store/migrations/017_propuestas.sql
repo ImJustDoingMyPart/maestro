@@ -15,6 +15,7 @@ CREATE TABLE proposals (
         'resolved', 'unrecovered', 'reverted', 'rejected', 'expired', 'failed')),
     reason      TEXT    NOT NULL, -- escritos por el agente
     evidence    TEXT    NOT NULL,
+    unverified  TEXT    NOT NULL, -- JSON: líneas de evidence que Maestro no encontró en los informes
     base_hash   TEXT    NOT NULL, -- el compose para el que se propuso
     result_hash TEXT    NOT NULL, -- cómo queda; '' si no cambia el archivo
     ops         TEXT    NOT NULL, -- JSON de []proposal.Op
@@ -27,7 +28,7 @@ CREATE TABLE proposals (
     watch       TEXT    NOT NULL DEFAULT '[]', -- JSON: qué servicios tienen que quedar bien
     written     INTEGER NOT NULL DEFAULT 0,    -- 1: el archivo quedó cambiado y se puede volver atrás
     commit_hash TEXT    NOT NULL DEFAULT '',
-    detail      TEXT    NOT NULL DEFAULT '',   -- por qué terminó así
+    detail      TEXT    NOT NULL DEFAULT '',   -- por qué terminó así; en una rechazada, lo que escribió la persona
     output      TEXT    NOT NULL DEFAULT ''    -- el final de la salida del último comando
 ) STRICT;
 

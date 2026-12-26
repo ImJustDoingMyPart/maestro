@@ -184,6 +184,19 @@ func (s *runStore) get(id string) (*run, bool) {
 	return r, ok
 }
 
+// lastFailed devuelve la última acción del stack si terminó mal.
+func (s *runStore) lastFailed(host, project string) (*run, bool) {
+	s.mu.Lock()
+	r, ok := s.last[host+"/"+project]
+	s.mu.Unlock()
+	if !ok {
+		return nil, false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r, r.done && (r.exit != 0 || r.errMsg != "")
+}
+
 // latest devuelve la última acción del stack si sigue corriendo o terminó
 // hace poco.
 func (s *runStore) latest(host, project string) (*run, bool) {

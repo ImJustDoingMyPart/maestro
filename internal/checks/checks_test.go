@@ -402,3 +402,25 @@ func TestRunnerPanicNoTiraElProceso(t *testing.T) {
 		t.Fatal("el check no siguió después del pánico")
 	}
 }
+
+// Kick corre un check de intervalo largo sin esperar su turno.
+func TestKick(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer srv.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	got := make(chan Result, 10)
+	r := NewRunner(ctx, Options{Sink: func(res Result) { got <- res }, Logger: slog.New(slog.DiscardHandler)})
+	defer func() { cancel(); r.Wait() }()
+	spec := Spec{Service: "web", Check: catalog.Check{Kind: catalog.CheckHTTP, Target: srv.URL, Interval: 24 * time.Hour}}
+	r.Sync([]Spec{spec})
+	r.Kick(spec.Key())
+	r.Kick(Key{Service: "nada", Kind: catalog.CheckHTTP})
+	select {
+	case res := <-got:
+		if !res.OK {
+			t.Errorf("%+v", res)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("el check no corrió")
+	}
+}

@@ -353,7 +353,7 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	if s.props != nil {
 		private.HandleFunc("GET /proposals", s.proposalsPage)
 		private.HandleFunc("GET /proposals/{id}", s.proposalPage)
-		private.HandleFunc("POST /proposals/{id}/reject", s.proposalAction(s.props.Reject))
+		private.HandleFunc("POST /proposals/{id}/reject", s.rejectProposal)
 		private.HandleFunc("POST /proposals/{id}/approve", s.confirmed(s.proposalAction(s.props.Approve)))
 		private.HandleFunc("POST /proposals/{id}/revert", s.confirmed(s.proposalAction(s.props.Revert)))
 	}

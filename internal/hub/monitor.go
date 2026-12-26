@@ -6,6 +6,7 @@ import (
 	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"log/slog"
 	"runtime/debug"
+	"slices"
 	"sync"
 	"time"
 
@@ -422,14 +423,13 @@ func (m *Monitor) Status(id string) status.Status {
 // haciendo cuando el cambio lo arregló (por eso solo cuentan los de los
 // últimos verifyStable), y un check que pasó antes del cambio
 // no dice nada de cómo quedó. Los push no cuentan, porque su próxima llamada
-// puede tardar días, ni un certificado por vencer. wait es cuánto puede
-// tardar el próximo resultado de sus checks.
-func (m *Monitor) Recovered(id string, since time.Time) (ok bool, reason string, wait time.Duration) {
+// puede tardar días, ni un certificado por vencer.
+func (m *Monitor) Recovered(id string, since time.Time) (ok bool, reason string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	svc, found := m.services[id]
 	if !found {
-		return false, i18n.T("the service no longer exists", "el servicio ya no existe"), 0
+		return false, i18n.T("the service no longer exists", "el servicio ya no existe")
 	}
 	in := buildInput(svc, m.hostOK[svc.Host], unitFor(svc, m.systems),
 		func(containerID string) *containerSeen {
@@ -453,19 +453,53 @@ func (m *Monitor) Recovered(id string, since time.Time) (ok bool, reason string,
 		if c.Kind == catalog.CheckPush {
 			continue
 		}
-		wait = max(wait, checks.Spec{Service: id, Check: c}.Every())
 		if cs := m.checks[checks.Key{Service: id, Kind: c.Kind}]; cs == nil || cs.last.At.Before(since) {
 			stale = fmt.Sprintf(i18n.T("check %s has not run since the change", "el check %s no volvió a correr desde el cambio"), c.Kind)
 		}
 	}
 	switch st := status.Evaluate(in, m.now(), m.params); {
 	case st.State != status.Up:
-		return false, st.Reason(), wait
+		return false, st.Reason()
 	case stale != "":
-		return false, stale, wait
+		return false, stale
 	}
-	return true, "", wait
+	return true, ""
 }
+
+// recheckEvery es cada cuánto se repite, como mucho, un check que falla
+// mientras se comprueba un cambio: el intervalo de siempre, para que apurarlo
+// no junte antes las fallas seguidas que dan el servicio por caído.
+const recheckEvery = checks.DefaultInterval
+
+// Recheck apura los checks de un servicio después de un comando que terminó
+// en since: los que no corrieron desde entonces y los que fallan y tienen un
+// intervalo largo. Espera a que sus contenedores estén corriendo, porque
+// antes la falla no diría nada.
+func (m *Monitor) Recheck(id string, since time.Time) {
+	m.mu.Lock()
+	var kick []checks.Key
+	svc := m.services[id]
+	ready := !slices.ContainsFunc(svc.Containers, func(c catalog.Container) bool {
+		return c.State != "running" || c.Health == "starting" || c.StartedAt.After(m.now().Add(-startGrace))
+	})
+	for _, c := range svc.Checks {
+		if !ready || c.Kind == catalog.CheckPush {
+			continue
+		}
+		k := checks.Key{Service: id, Kind: c.Kind}
+		if cs := m.checks[k]; cs == nil || cs.last.At.Before(since) || (cs.failures > 0 && m.now().Sub(cs.last.At) >= recheckEvery) {
+			kick = append(kick, k)
+		}
+	}
+	m.mu.Unlock()
+	for _, k := range kick {
+		m.runner.Kick(k)
+	}
+}
+
+// startGrace es lo que se le da a un contenedor recién arrancado antes de
+// apurar sus checks.
+const startGrace = 5 * time.Second
 
 // CheckView es el último resultado de un check, para mostrar.
 type CheckView struct {

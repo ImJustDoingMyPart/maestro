@@ -116,18 +116,20 @@ func (h *toyHealth) set(id, reason string) {
 }
 
 func (h *toyHealth) Status(id string) status.Status {
-	if ok, r, _ := h.Recovered(id, time.Time{}); !ok {
+	if ok, r := h.Recovered(id, time.Time{}); !ok {
 		return status.Status{State: status.Down, Reasons: []string{r}}
 	}
 	return status.Status{State: status.Up}
 }
 
-func (h *toyHealth) Recovered(id string, _ time.Time) (bool, string, time.Duration) {
+func (h *toyHealth) Recovered(id string, _ time.Time) (bool, string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	r := h.bad[id]
-	return r == "", r, 0
+	return r == "", r
 }
+
+func (h *toyHealth) Recheck(string, time.Time) {}
 
 type toy struct {
 	*proposals
@@ -318,11 +320,14 @@ func TestPropuestaUnaPorStackYVencidas(t *testing.T) {
 	}
 	y.now = time.Now
 	third := y.propose(t, change("nginx:1", "nginx:4"))
-	if err := y.Reject(ctx, third.ID); err != nil {
+	if err := y.Reject(ctx, third.ID, " usa otro\u200b puerto "); err != nil {
 		t.Fatal(err)
 	}
 	if err := y.Approve(ctx, third.ID); err == nil {
 		t.Error("se aprobó una rechazada")
+	}
+	if p, _ := y.st.Proposal(ctx, third.ID); p.Detail != "usa otro puerto" {
+		t.Errorf("motivo del rechazo: %q", p.Detail)
 	}
 }
 
@@ -361,8 +366,9 @@ func TestPropuestaSigueDespuesDeReiniciar(t *testing.T) {
 		want    store.ProposalState
 	}{
 		{store.ProposalVerifying, true, store.ProposalResolved},
-		{store.ProposalApplying, true, store.ProposalFailed},
-		{store.ProposalApplying, false, store.ProposalFailed},
+		{store.ProposalApplying, true, store.ProposalResolved},
+		{store.ProposalApplying, false, store.ProposalResolved},
+		{store.ProposalReverting, true, store.ProposalReverted},
 	} {
 		y := newToy(t)
 		p := y.propose(t, change("nginx:1", "nginx:2"))
@@ -374,9 +380,108 @@ func TestPropuestaSigueDespuesDeReiniciar(t *testing.T) {
 			t.Fatal("no se pudo preparar")
 		}
 		y.resume(context.Background())
-		if got := y.settle(t, p.ID); got.State != c.want || revertible(got) != c.written {
+		if got := y.settle(t, p.ID); got.State != c.want || revertible(got) != (c.want == store.ProposalResolved) {
 			t.Errorf("%s written=%v → %s, revertible %v", c.state, c.written, got.State, revertible(got))
 		}
+	}
+}
+
+// Lo que se cortó hace mucho, o con el archivo cambiado a mano, no se sigue.
+func TestPropuestaNoSeRetoma(t *testing.T) {
+	for name, prep := range map[string]func(*toy){
+		"tarde":  func(y *toy) { y.now = func() time.Time { return time.Now().Add(resumeWindow + time.Minute) } },
+		"a mano": func(y *toy) { y.files.content += "# a mano\n" },
+	} {
+		y := newToy(t)
+		p := y.propose(t, change("nginx:1", "nginx:2"))
+		if _, ok := y.move(p, store.ProposalApplying); !ok {
+			t.Fatal("no se pudo preparar")
+		}
+		prep(y)
+		y.resume(context.Background())
+		if got := y.settle(t, p.ID); got.State != store.ProposalFailed || y.files.writes != 0 || len(y.files.actions) != 0 {
+			t.Errorf("%s: %s, %v", name, got.State, y.files.actions)
+		}
+	}
+}
+
+// Un restart no se repite: solo se mira cómo quedó.
+func TestPropuestaRestartNoSeRepite(t *testing.T) {
+	y := newToy(t)
+	p := y.propose(t, request{Service: "web/web", Kind: store.ProposalRestart, Reason: "r", Evidence: "e"})
+	p.Watch = []string{"web/web"}
+	y.move(p, store.ProposalApplying)
+	y.resume(context.Background())
+	if got := y.settle(t, p.ID); got.State != store.ProposalResolved || len(y.files.actions) != 0 {
+		t.Errorf("%s, %v", got.State, y.files.actions)
+	}
+}
+
+// badStore falla al guardar un estado, las primeras n veces.
+type badStore struct {
+	proposalStore
+	to store.ProposalState
+	n  atomic.Int32
+}
+
+func (b *badStore) MoveProposal(ctx context.Context, p store.Proposal, from store.ProposalState) (bool, error) {
+	if p.State == b.to && b.n.Add(-1) >= 0 {
+		return false, errors.New("disk I/O error")
+	}
+	return b.proposalStore.MoveProposal(ctx, p, from)
+}
+
+// La base falla después del up: si alcanza con reintentar, sigue; si no, la
+// retoma la vuelta de cada minuto. Nunca queda abierta sin nadie.
+func TestPropuestaConLaBaseFallando(t *testing.T) {
+	for n, ups := range map[int32]int{2: 1, moveRetries + 1: 2} {
+		y := newToy(t)
+		p := y.propose(t, change("nginx:1", "nginx:2"))
+		bad := &badStore{proposalStore: y.store, to: store.ProposalVerifying}
+		bad.n.Store(n)
+		y.store = bad
+		if err := y.Approve(context.Background(), p.ID); err != nil {
+			t.Fatal(err)
+		}
+		y.wg.Wait()
+		y.resume(context.Background())
+		y.wg.Wait()
+		if got := y.settle(t, p.ID); got.State != store.ProposalResolved || len(y.files.actions) != ups || y.files.writes != 1 {
+			t.Errorf("%d fallas: %s, %v, %d escrituras", n, got.State, y.files.actions, y.files.writes)
+		}
+	}
+}
+
+// Mientras alguien la trabaja, la vuelta de cada minuto no la toca.
+func TestPropuestaNoSeRetomaDosVeces(t *testing.T) {
+	y := newToy(t)
+	gate := make(chan struct{})
+	y.files.gate = gate
+	p := y.propose(t, change("nginx:1", "nginx:2"))
+	if err := y.Approve(context.Background(), p.ID); err != nil {
+		t.Fatal(err)
+	}
+	y.resume(context.Background())
+	close(gate)
+	if got := y.settle(t, p.ID); got.State != store.ProposalResolved || len(y.files.actions) != 1 {
+		t.Errorf("%s, %v", got.State, y.files.actions)
+	}
+}
+
+// selfSnap es toySnap con el hub adentro del stack.
+type selfSnap struct{ toySnap }
+
+func (selfSnap) Snapshot() Snapshot {
+	s := toySnap{}.Snapshot()
+	s.Services[1].Containers = []catalog.Container{{ID: "x", Name: "db", State: "running", Self: true}}
+	return s
+}
+
+func TestPropuestaSobreMaestro(t *testing.T) {
+	y := newToy(t)
+	y.snap = selfSnap{}
+	if _, err := y.Propose(context.Background(), change("nginx:1", "nginx:2")); err == nil || !strings.Contains(err.Error(), "propio Maestro") {
+		t.Errorf("se aceptó: %v", err)
 	}
 }
 
@@ -515,11 +620,28 @@ func TestMCPHerramientas(t *testing.T) {
 	if _, bad := call("get_service_report", map[string]any{"service": "nada"}); !bad {
 		t.Error("informe de un servicio inexistente")
 	}
+	failed := newRun("vm", "web", "up", time.Now())
+	failed.append(runLine{Line: "manifest unknown con otro-secreto-largo"})
+	failed.finish(1, "", time.Now())
+	y.runs.add(failed)
+	old := y.propose(t, change("nginx:1", "nginx:9"))
+	if err := y.Reject(ctx, old.ID, "esa versión no"); err != nil {
+		t.Fatal(err)
+	}
+	rep, _ := call("get_service_report", map[string]any{"service": "web/web", "log_search": "otro-secreto-largo"})
+	for _, want := range []string{"manifest unknown con [censurado]", "Rechazada", "esa versión no", "+    image: nginx:9"} {
+		if !strings.Contains(rep, want) {
+			t.Errorf("el informe no trae %q:\n%s", want, rep)
+		}
+	}
 	edits := []map[string]string{{"old_text": "nginx:1", "new_text": "nginx:2"}}
-	text, bad := call("propose_change", map[string]any{"service": "web/web", "reason": "r", "evidence": "e", "edits": edits})
+	text, bad := call("propose_change", map[string]any{"service": "web/web", "reason": "r", "evidence": "image: nginx:1\nesto lo inventó", "edits": edits})
 	var out mcpProposal
 	if err := json.Unmarshal([]byte(text), &out); bad || err != nil || out.State != "pending" || out.ID == 0 {
 		t.Fatalf("propose_change: %s", text)
+	}
+	if len(out.Unverified) != 1 || out.Unverified[0] != "esto lo inventó" {
+		t.Errorf("evidencia sin encontrar: %q", out.Unverified)
 	}
 	if text, bad := call("propose_action", map[string]any{"service": "web/web", "action": "down", "reason": "r", "evidence": "e"}); !bad {
 		t.Errorf("down no se propone: %s", text)
@@ -633,13 +755,13 @@ func TestRecovered(t *testing.T) {
 	}
 	apply()
 	future := time.Now().Add(time.Hour)
-	if ok, reason, wait := m.Recovered("web/web", future); ok || reason == "" || wait != 20*time.Millisecond {
-		t.Errorf("sin un check posterior: %v %q %v", ok, reason, wait)
+	if ok, reason := m.Recovered("web/web", future); ok || reason == "" {
+		t.Errorf("sin un check posterior: %v %q", ok, reason)
 	}
 	since := time.Now()
 	ok := false
 	for range 200 {
-		if ok, _, _ = m.Recovered("web/web", since); ok {
+		if ok, _ = m.Recovered("web/web", since); ok {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -651,21 +773,61 @@ func TestRecovered(t *testing.T) {
 	m.mu.Lock()
 	m.containers["a"].restartedAt = time.Now()
 	m.mu.Unlock()
-	if ok, _, _ := m.Recovered("web/web", since); ok {
+	if ok, _ := m.Recovered("web/web", since); ok {
 		t.Error("recién reiniciado no está recuperado")
 	}
 	m.mu.Lock()
 	m.containers["a"].restartedAt = time.Now().Add(-2 * verifyStable)
 	m.mu.Unlock()
-	if ok, reason, _ := m.Recovered("web/web", time.Now().Add(-time.Hour)); !ok && !strings.Contains(reason, "check") {
+	if ok, reason := m.Recovered("web/web", time.Now().Add(-time.Hour)); !ok && !strings.Contains(reason, "check") {
 		t.Errorf("un reinicio viejo sigue contando: %q", reason)
 	}
 	svc.Containers[0].State = "exited"
 	apply()
-	if ok, reason, _ := m.Recovered("web/web", since); ok || reason == "" {
+	if ok, reason := m.Recovered("web/web", since); ok || reason == "" {
 		t.Errorf("con el contenedor parado: %v %q", ok, reason)
 	}
-	if ok, _, _ := m.Recovered("no/existe", since); ok {
+	if ok, _ := m.Recovered("no/existe", since); ok {
 		t.Error("un servicio que no existe no está recuperado")
+	}
+}
+
+// Un check de un día no deja la comprobación esperando: se apura cuando el
+// contenedor ya arrancó, y no se repite si salió bien.
+func TestRecheck(t *testing.T) {
+	st, _ := openStore(t)
+	m, _ := newTestMonitor(t, st)
+	var hits atomic.Int32
+	web := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
+	defer web.Close()
+	svc := catalog.Service{
+		ID: "web/web", Source: catalog.SourceCompose, Host: "vm", Project: "web",
+		Containers: []catalog.Container{{ID: "a", Name: "web", State: "created", Host: "vm"}},
+		Checks:     []catalog.Check{{Kind: catalog.CheckHTTP, Target: web.URL, Interval: 24 * time.Hour}},
+	}
+	update := func() {
+		m.Update(Snapshot{At: time.Now(), Hosts: []HostStatus{{Name: "vm", OK: true}}, Services: []catalog.Service{svc}})
+	}
+	update()
+	since := time.Now()
+	m.Recheck("web/web", since)
+	time.Sleep(50 * time.Millisecond)
+	if n := hits.Load(); n != 0 {
+		t.Errorf("corrió %d veces sin el contenedor arriba", n)
+	}
+	svc.Containers[0].State = "running"
+	update()
+	m.Recheck("web/web", since)
+	ok := false
+	for range 200 {
+		if ok, _ = m.Recovered("web/web", since); ok {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	m.Recheck("web/web", since)
+	time.Sleep(50 * time.Millisecond)
+	if n := hits.Load(); !ok || n != 1 {
+		t.Errorf("recuperado %v con %d corridas", ok, n)
 	}
 }

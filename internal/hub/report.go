@@ -54,7 +54,7 @@ func (s *server) serviceReport(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, i18n.T("no such service", "servicio inexistente"), http.StatusNotFound)
 		return
 	}
-	md := report.Render(s.buildReport(r.Context(), svc, time.Now()))
+	md := report.Render(s.buildReport(r.Context(), svc, time.Now(), reportTail))
 	// text/plain y no text/markdown: el navegador lo muestra en vez de
 	// bajarlo, y para curl da lo mismo.
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -79,7 +79,7 @@ func (s *server) apiAuthorized(r *http.Request) bool {
 // viene de afuera (el compose, el .env, los logs, los motivos, los
 // resultados de los checks, las URLs) pasa por el mismo Redactor, que
 // primero aprende los valores secretos del .env.
-func (s *server) buildReport(ctx context.Context, svc catalog.Service, now time.Time) report.Report {
+func (s *server) buildReport(ctx context.Context, svc catalog.Service, now time.Time, tail int) report.Report {
 	ctx, cancel := context.WithTimeout(ctx, reportTimeout)
 	defer cancel()
 	var red redact.Redactor
@@ -91,7 +91,7 @@ func (s *server) buildReport(ctx context.Context, svc catalog.Service, now time.
 		Group:       svc.Group,
 		Host:        svc.Host,
 		WindowHours: int(historySpan / time.Hour),
-		LogsTail:    reportTail,
+		LogsTail:    tail,
 	}
 
 	// Los archivos primero: el .env le enseña al Redactor qué tapar en lo
@@ -112,12 +112,18 @@ func (s *server) buildReport(ctx context.Context, svc catalog.Service, now time.
 		rc := report.Container{
 			Name: c.Name, Image: c.Image, State: c.State, Health: c.Health,
 			StartedAt: c.StartedAt, Restarts: c.Restarts, ExitCode: c.LastExitCode,
+			Error: oneLine(red.Text(c.Error)), OOMKilled: c.OOMKilled,
 		}
 		if rc.ExitCode == nil && c.State != "running" && c.State != "created" {
 			code := c.ExitCode
 			rc.ExitCode = &code
 		}
 		rep.Containers = append(rep.Containers, rc)
+	}
+
+	if svc.Source == catalog.SourceCompose {
+		rep.Failed = s.reportFailed(ctx, svc, &red)
+		rep.Proposals = s.reportProposals(ctx, svc, rep.Failed == nil, &red)
 	}
 
 	rep.Checks, rep.Events = s.reportHistory(ctx, svc, now, &red)
@@ -131,7 +137,7 @@ func (s *server) buildReport(ctx context.Context, svc catalog.Service, now time.
 	if d.LogsURL == "" {
 		rep.LogsNote = cmp.Or(d.NoLogs, i18n.T("The service has no containers: there are no logs to read.", "El servicio no tiene contenedores: no hay logs que leer."))
 	} else {
-		rep.Logs, rep.LogsNote = s.reportLogs(ctx, svc.Containers, &red)
+		rep.Logs, rep.LogsNote = s.reportLogs(ctx, svc.Containers, tail, &red)
 	}
 	return rep
 }
@@ -172,6 +178,64 @@ func (s *server) reportFiles(ctx context.Context, svc catalog.Service, red *reda
 		out = append(out, *envOut)
 	}
 	return out, ""
+}
+
+// reportFailed es el último comando de compose del stack, si falló: sin eso,
+// una imagen que no existe no deja ningún rastro en los contenedores.
+func (s *server) reportFailed(ctx context.Context, svc catalog.Service, red *redact.Redactor) *report.Command {
+	r, failed := s.runs.lastFailed(svc.Host, svc.Project)
+	if !failed {
+		return nil
+	}
+	tail, err := r.wait(ctx, outputTail)
+	if err != nil {
+		return nil
+	}
+	for i, l := range tail {
+		tail[i] = red.Text(l)
+	}
+	text, _ := r.summary()
+	return &report.Command{Name: r.Action, At: r.Started, Result: red.Text(text), Output: strings.Join(tail, "\n")}
+}
+
+const (
+	// reportProposals es cuántas propuestas anteriores entran, y
+	// reportChange, cuántas líneas del cambio de cada una.
+	reportProposals = 5
+	reportChange    = 12
+)
+
+// reportProposals son las últimas propuestas del stack, para que un agente no
+// repita una que se rechazó o que no sirvió. Con output, la última lleva la
+// salida de su comando, si falló.
+func (s *server) reportProposals(ctx context.Context, svc catalog.Service, output bool, red *redact.Redactor) []report.Proposal {
+	if s.props == nil {
+		return nil
+	}
+	ps, err := s.props.store.Proposals(ctx, svc.Host, svc.Project, reportProposals)
+	if err != nil {
+		s.logger.Error("report: reading proposals", "err", err)
+		return nil
+	}
+	var out []report.Proposal
+	for i, p := range ps {
+		rp := report.Proposal{
+			ID: p.ID, At: p.Changed, Kind: proposalKindLabel(p.Kind), State: proposalStateLabel(p.State),
+			Detail: oneLine(red.Text(p.Detail)), Reason: oneLine(red.Text(p.Reason)),
+		}
+		var change []string
+		for l := range strings.Lines(p.Diff) {
+			if len(change) < reportChange && (l[0] == '+' || l[0] == '-') && !strings.HasPrefix(l, "+++ ") && !strings.HasPrefix(l, "--- ") {
+				change = append(change, red.Text(strings.TrimRight(l, "\n")))
+			}
+		}
+		rp.Change = strings.Join(change, "\n")
+		if i == 0 && output && p.State == store.ProposalFailed {
+			rp.Output = red.Text(p.Output)
+		}
+		out = append(out, rp)
+	}
+	return out
 }
 
 // reportHistory arma los checks y los cambios de estado de la ventana.
@@ -235,13 +299,13 @@ func lastResult(v CheckView) string {
 	if v.Last.OK {
 		return cmp.Or("ok · "+v.Last.Detail, "ok")
 	}
-	return "falla: " + v.Last.Detail
+	return i18n.T("failing: ", "falla: ") + v.Last.Detail
 }
 
 // reportLogs lee las últimas reportTail líneas de cada contenedor, las
 // intercala por hora y las censura. Si ningún contenedor respondió, la nota
 // dice por qué.
-func (s *server) reportLogs(ctx context.Context, cs []catalog.Container, red *redact.Redactor) ([]report.LogLine, string) {
+func (s *server) reportLogs(ctx context.Context, cs []catalog.Container, tail int, red *redact.Redactor) ([]report.LogLine, string) {
 	type raw struct {
 		at        time.Time
 		container string
@@ -262,7 +326,7 @@ func (s *server) reportLogs(ctx context.Context, cs []catalog.Container, red *re
 				mu.Unlock()
 			})
 			var mine []raw
-			err := s.readLogs(ctx, c, agent.LogOptions{Tail: reportTail}, func(l agent.LogLine) bool {
+			err := s.readLogs(ctx, c, agent.LogOptions{Tail: tail}, func(l agent.LogLine) bool {
 				name := ""
 				if multi {
 					name = c.Name
