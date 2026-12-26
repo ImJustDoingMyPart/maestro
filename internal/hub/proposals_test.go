@@ -434,6 +434,19 @@ func TestMCPToken(t *testing.T) {
 			t.Errorf("token %q: %d", token, res.StatusCode)
 		}
 	}
+	// Detrás de un proxy en la misma máquina, el Host es el de afuera.
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	req.Host = "maestro.example.org"
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set("Authorization", "Bearer "+testMCPToken)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := body(t, res); res.StatusCode != 200 || !strings.Contains(b, "propose_change") {
+		t.Errorf("detrás de un proxy: %d %s", res.StatusCode, b)
+	}
 	// Con la sesión de la persona tampoco: cada credencial, a lo suyo.
 	c := loggedIn(t, srv)
 	if code := postCode(t, c, srv, "/mcp"); code != 401 {
@@ -612,7 +625,7 @@ func TestRecovered(t *testing.T) {
 	defer web.Close()
 	svc := catalog.Service{
 		ID: "web/web", Source: catalog.SourceCompose, Host: "vm", Project: "web",
-		Containers: []catalog.Container{{ID: "a", Name: "web", State: "running"}},
+		Containers: []catalog.Container{{ID: "a", Name: "web", State: "running", Host: "vm"}},
 		Checks:     []catalog.Check{{Kind: catalog.CheckHTTP, Target: web.URL, Interval: 20 * time.Millisecond}},
 	}
 	apply := func() {

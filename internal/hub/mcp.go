@@ -59,6 +59,10 @@ func (s *server) mcpHandler() http.Handler {
 	// no en SSE, porque ninguna herramienta manda nada por partes.
 	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, &mcp.StreamableHTTPOptions{
 		Stateless: true, JSONResponse: true, MaxRequestBodyBytes: mcpMaxBody, Logger: s.logger,
+		// Rechaza un Host de afuera si el hub escucha en 127.0.0.1, que es lo
+		// normal detrás de un proxy en la misma máquina. Cuida a los
+		// servidores sin credencial; acá sin el token no se llega.
+		DisableLocalhostProtection: true,
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
