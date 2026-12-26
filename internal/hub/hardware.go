@@ -7,6 +7,7 @@ import (
 	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"math"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -202,6 +203,13 @@ type smartRow struct {
 	GivenTo string   `json:"givenTo"` // "entero a Debian"
 }
 
+// memoryRow es un módulo de RAM.
+type memoryRow struct {
+	Name   string `json:"name"`   // "Kingston 16 GB DDR4-2666 CL16"
+	Detail string `json:"detail"` // el código del fabricante y la ranura
+	Slow   string `json:"slow"`   // "a 2666 de 3200 MT/s", si corre más lento de lo que admite
+}
+
 type guestRow struct {
 	Kind    string     `json:"kind"`
 	Name    string     `json:"name"`
@@ -245,9 +253,11 @@ type stackUse struct {
 type hostHardware struct {
 	Name        string         `json:"name"`
 	OK          bool           `json:"ok"`
-	Personal    bool           `json:"personal"` // PC de uso diario: sin respuesta es apagada
-	NoSystem    bool           `json:"noSystem"` // el agent no manda métricas (es de antes de la etapa 7)
-	Waiting     bool           `json:"waiting"`  // manda, pero todavía no tiene dos muestras
+	Personal    bool           `json:"personal"`  // PC de uso diario: sin respuesta es apagada
+	AgentDown   bool           `json:"agentDown"` // no responde el agent, pero la máquina está prendida
+	Stale       bool           `json:"stale"`     // responde, pero sus datos no avanzan
+	NoSystem    bool           `json:"noSystem"`  // el agent no manda métricas (es de antes de la etapa 7)
+	Waiting     bool           `json:"waiting"`   // manda, pero todavía no tiene dos muestras
 	Info        agent.HostInfo `json:"info"`
 	Uptime      string         `json:"uptime"`
 	At          time.Time      `json:"at"`
@@ -258,6 +268,8 @@ type hostHardware struct {
 	FSChart     *chartSpec     `json:"fsChart"`
 	Pools       []poolRow      `json:"pools"`
 	SMART       []smartRow     `json:"smart"`
+	Memory      []memoryRow    `json:"memory"`
+	MemorySlots string         `json:"memorySlots"` // "2 de 4 ranuras ocupadas"
 	Guests      []guestRow     `json:"guests"`
 	GuestCharts []chartSpec    `json:"guestCharts"`
 	Containers  []stackUse     `json:"containers"` // los stacks y contenedores que más memoria usan
@@ -290,6 +302,7 @@ func (h *hostHardware) sections() {
 	add("charts", i18n.T("Over time", "En el tiempo"), len(h.Charts) > 0)
 	add("guests", i18n.T("LXCs and VMs", "LXC y VMs"), len(h.GuestCards) > 0)
 	add("containers", i18n.T("Top memory users", "Lo que más memoria usa"), len(h.Containers) > 0)
+	add("memory", i18n.T("Memory", "Memoria"), len(h.Memory) > 0)
 }
 
 // maxLines es cuántas líneas tiene como mucho un gráfico: los colores de
@@ -389,7 +402,7 @@ func buildHardware(snap Snapshot, now time.Time) []hostHardware {
 
 	var out []hostHardware
 	for _, h := range snap.Hosts {
-		hh := hostHardware{Name: h.Name, OK: h.OK, Personal: h.Personal}
+		hh := hostHardware{Name: h.Name, OK: h.OK, Personal: h.Personal, AgentDown: h.AgentDown, Stale: h.Stale}
 		sys, ok := snap.Systems[h.Name]
 		if !ok {
 			hh.NoSystem = true
@@ -410,6 +423,7 @@ func buildHardware(snap Snapshot, now time.Time) []hostHardware {
 		}
 		hh.SMART = smartRows(sys.SMART)
 		hh.Pools = poolRows(sys.Pools)
+		hh.Memory, hh.MemorySlots = memoryRows(sys.Memory)
 		hh.Guests, hh.GuestCharts = guestRows(h.Name, sys.Guests, shownFound)
 		hh.Containers, hh.MoreCount = topStacks(h.Name, sys.Containers, byContainer)
 		out = append(out, hh)
@@ -446,6 +460,78 @@ func markVirtual(hosts []hostHardware, systems map[string]agent.System) {
 			f.Virtual = known && f.Virtual && !slices.Contains(passed, f.diskSize)
 		}
 	}
+}
+
+// memoryRows arma las filas de los módulos de RAM y la cuenta de ranuras.
+func memoryRows(mem *agent.Memory) ([]memoryRow, string) {
+	if mem == nil || len(mem.Modules) == 0 {
+		return nil, ""
+	}
+	join := func(sep string, parts ...string) string {
+		return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), sep)
+	}
+	var out []memoryRow
+	for _, m := range mem.Modules {
+		size := humanBytes(float64(m.Size))
+		// Un módulo mide GB enteros: "16 GB" y no "16,0 GB".
+		if gb := m.Size >> 30; gb > 0 && m.Size == gb<<30 {
+			size = fmt.Sprintf("%d GB", gb)
+		}
+		// La del nombre es la mayor: con XMP o EXPO, la que declara el
+		// módulo puede ser la de base, menor que la que usa.
+		kind := m.Type
+		if v := max(m.SpeedMTs, m.RatedMTs); v > 0 {
+			kind = fmt.Sprintf("%s-%d", m.Type, v)
+		}
+		r := memoryRow{Name: join(" ", brandName(m.Manufacturer), size, kind, casLatency(m.Type, m.Part)), Detail: join(" · ", m.Part, m.Slot, m.Bank)}
+		if m.SpeedMTs > 0 && m.SpeedMTs < m.RatedMTs {
+			r.Slow = fmt.Sprintf(i18n.T("at %d of %d MT/s", "a %d de %d MT/s"), m.SpeedMTs, m.RatedMTs)
+		}
+		out = append(out, r)
+	}
+	return out, fmt.Sprintf(i18n.T("%d of %d slots in use", "%d de %d ranuras ocupadas"), len(mem.Modules), max(mem.Slots, len(mem.Modules)))
+}
+
+var (
+	hexMaker = regexp.MustCompile(`^(0x)?[0-9A-Fa-f]*[0-9][0-9A-Fa-f]*$`)
+	casCode  = regexp.MustCompile(`(?:^|[^A-Za-z])CL?(\d\d)(?:\D|$)`)
+)
+
+// brandName da la marca como se escribe: "PATRIOT" pasa a "Patriot". Las
+// siglas de hasta cinco letras (ADATA) quedan igual, y un código JEDEC sin
+// traducir ("04CB") no dice nada y se omite.
+func brandName(s string) string {
+	if hexMaker.MatchString(s) {
+		return ""
+	}
+	words := strings.Fields(s)
+	for i, w := range words {
+		if len(w) > 5 && !strings.ContainsFunc(w, func(r rune) bool { return r < 'A' || r > 'Z' }) {
+			words[i] = w[:1] + strings.ToLower(w[1:])
+		}
+	}
+	return strings.Join(words, " ")
+}
+
+// casLatency saca la latencia del código del módulo, donde muchos
+// fabricantes la escriben como "C16". La placa no la informa. Vacía si el
+// código no la trae o si el número no puede ser la de ese tipo de memoria.
+func casLatency(kind, part string) string {
+	lo, hi := 0, -1
+	switch kind {
+	case "DDR3":
+		lo, hi = 7, 14
+	case "DDR4":
+		lo, hi = 10, 24
+	case "DDR5":
+		lo, hi = 26, 60
+	}
+	for _, m := range casCode.FindAllStringSubmatch(part, -1) {
+		if n, _ := strconv.Atoi(m[1]); n >= lo && n <= hi {
+			return fmt.Sprintf("CL%d", n)
+		}
+	}
+	return ""
 }
 
 func poolRows(pools []agent.Pool) []poolRow {

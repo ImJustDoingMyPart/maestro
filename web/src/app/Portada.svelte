@@ -54,6 +54,7 @@
   import { Switch } from "$lib/components/ui/switch/index.ts";
   import * as Table from "$lib/components/ui/table/index.ts";
   import * as Tabs from "$lib/components/ui/tabs/index.ts";
+  import CajaTabla from "$lib/components/CajaTabla.svelte";
   import Estado from "$lib/components/Estado.svelte";
   import Hoja from "$lib/components/Hoja.svelte";
   import Horas from "$lib/components/Horas.svelte";
@@ -485,7 +486,7 @@
         </Empty.Header>
       </Empty.Root>
     {:else if !celu.si}
-      <div class="ring-border overflow-hidden rounded-caja ring-1">
+      <CajaTabla>
         <Table.Root
           {@attach sortable(
             editando && {
@@ -570,7 +571,7 @@
             <tbody><tr><td colspan="8">{@render vacio()}</td></tr></tbody>
           {/if}
         </Table.Root>
-      </div>
+      </CajaTabla>
     {:else}
       <!-- En modo edición, la lista del teléfono se ordena como la tabla:
            los servicios por su manija (también a otro grupo) y los grupos

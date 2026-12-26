@@ -11,6 +11,7 @@ package collect
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -90,6 +91,15 @@ type Collector struct {
 	storageAt  time.Time
 	storage    proxmoxStorage
 	storageErr string
+	fsCache    []agent.FSUsage
+
+	// Lo que puede tardar o no volver (ver job).
+	statsJob   job[[]ContainerCounters]
+	unitsJob   job[[]agent.Unit]
+	guestsJob  job[[]agent.Guest]
+	storageJob job[proxmoxStorage]
+	smartJob   job[[]agent.SMARTDisk]
+	fsJob      job[[]agent.FSUsage]
 
 	mu  sync.RWMutex
 	cur agent.System
@@ -176,8 +186,6 @@ func (c *Collector) safeSample(ctx context.Context) {
 			c.log.Error("panic in the collector", "panic", r, "stack", string(debug.Stack()))
 		}
 	}()
-	ctx, cancel := context.WithTimeout(ctx, c.opts.Interval)
-	defer cancel()
 	c.sample(ctx, time.Now())
 }
 
@@ -192,56 +200,54 @@ func (c *Collector) sample(ctx context.Context, now time.Time) {
 	}
 	sys.Docker = c.opts.Docker != nil
 	sys.Host = c.hostInfo()
+	sys.Memory = c.memory()
 
-	// Lo lento (Docker, systemd, pvesh, smartctl) corre al mismo tiempo
-	// que la lectura de /proc.
-	var (
-		wg       sync.WaitGroup
-		stats    []ContainerCounters
-		statsErr error
-		units    []agent.Unit
-		unitsErr error
-	)
+	// Lo lento (Docker, systemd, pvesh, smartctl, statfs) corre al mismo
+	// tiempo que la lectura de /proc, y la muestra lo espera hasta wait. Lo
+	// que venía demorado de una vuelta anterior no se espera: se usa si ya
+	// terminó, y así una fuente trabada no atrasa las demás.
+	timer, cancel := context.WithTimeout(ctx, c.opts.Interval*2/3)
+	defer cancel()
+	wait := func(started bool) <-chan struct{} {
+		if started {
+			return timer.Done()
+		}
+		return closed
+	}
+	var statsNew, unitsNew bool
 	if c.opts.Docker != nil {
-		wg.Go(func() { stats, statsErr = c.opts.Docker.Stats(ctx) })
+		c.statsJob.ready() // una lectura demorada ya es vieja
+		statsNew = c.statsJob.start(ctx, c.opts.Interval, c.opts.Docker.Stats)
 	}
 	if c.opts.Units != nil {
-		wg.Go(func() { units, unitsErr = c.opts.Units.Units(ctx) })
+		c.unitsJob.ready()
+		unitsNew = c.unitsJob.start(ctx, c.opts.Interval, c.opts.Units.Units)
 	}
-	// pveGet también es lento: va en su goroutine, con las VMs de la vuelta
-	// anterior (la copia se toma antes de que la de arriba las pise). En la
-	// primera muestra todavía no hay.
+	// Con las VMs de la vuelta anterior; en la primera muestra todavía no hay.
+	storageNew, guestsNew, smartNew := false, false, false
 	if guests := c.guestCache; c.opts.Proxmox && guests != nil && now.Sub(c.storageAt) >= smartEvery {
-		c.storageAt = now
 		node := sys.Host.Hostname
-		wg.Go(func() {
-			s, err := readStorage(ctx, node, guests)
-			c.storageErr = ""
-			if err != nil {
-				c.storageErr = err.Error()
-				return
-			}
-			c.storage = s
-		})
+		if storageNew = c.storageJob.start(ctx, time.Minute, func(ctx context.Context) (proxmoxStorage, error) {
+			return readStorage(ctx, node, guests)
+		}); storageNew {
+			c.storageAt = now
+		}
 	}
 	if c.opts.Proxmox && now.Sub(c.guestsAt) >= guestsEvery {
-		wg.Go(func() {
+		if guestsNew = c.guestsJob.start(ctx, 20*time.Second, readGuests); guestsNew {
 			c.guestsAt = now
-			g, err := readGuests(ctx)
-			c.guestErr = ""
-			if err != nil {
-				c.guestErr = err.Error()
-				return
-			}
-			c.guestCache = g
-		})
+		}
 	}
 	if c.opts.SMART && now.Sub(c.smartAt) >= smartEvery {
-		wg.Go(func() {
+		if smartNew = c.smartJob.start(ctx, smartEvery, func(ctx context.Context) ([]agent.SMARTDisk, error) {
+			return readSMART(ctx, c.opts.Sys, now), nil
+		}); smartNew {
 			c.smartAt = now
-			c.smartCache = readSMART(ctx, c.opts.Sys, now)
-		})
+		}
 	}
+	fsNew := c.fsJob.start(ctx, c.opts.Interval, func(context.Context) ([]agent.FSUsage, error) {
+		return c.filesystems(), nil
+	})
 
 	raw, err := c.readRaw(now)
 	if err != nil {
@@ -254,22 +260,50 @@ func (c *Collector) sample(ctx context.Context, now time.Time) {
 	if raw != nil {
 		c.prev = raw
 	}
-	wg.Wait()
 
-	if statsErr != nil {
-		fail("docker", statsErr)
-	} else if c.opts.Docker != nil {
-		sys.Containers = c.containerRates(stats, now)
+	if c.opts.Docker != nil {
+		if stats, err := c.statsJob.wait(wait(statsNew)); err != nil {
+			fail("docker", err)
+		} else {
+			sys.Containers = c.containerRates(stats, now)
+		}
 	}
-	if unitsErr != nil {
-		fail("systemd", unitsErr)
-	} else if c.opts.Units != nil {
-		sys.Units = units
-		if sys.Units == nil {
+	if c.opts.Units != nil {
+		if units, err := c.unitsJob.wait(wait(unitsNew)); err != nil {
+			fail("systemd", err)
+		} else if sys.Units = units; units == nil {
 			sys.Units = []agent.Unit{}
 		}
 	}
+	// El espacio que no llegó queda con el valor anterior: sin él parecería
+	// que el disco se desmontó.
+	if fs, err := c.fsJob.wait(wait(fsNew)); err == nil {
+		c.fsCache = fs
+	} else {
+		fail("statfs", err)
+	}
+	if metrics != nil {
+		metrics.FS = c.fsCache
+	}
 	if c.opts.Proxmox {
+		if c.storageJob.ch != nil {
+			if st, err := c.storageJob.wait(wait(storageNew)); late(err, now.Sub(c.storageAt)) {
+				// sigue en curso
+			} else if err != nil {
+				c.storageErr = err.Error()
+			} else {
+				c.storage, c.storageErr = st, ""
+			}
+		}
+		if c.guestsJob.ch != nil {
+			if g, err := c.guestsJob.wait(wait(guestsNew)); late(err, now.Sub(c.guestsAt)) {
+				// sigue en curso
+			} else if err != nil {
+				c.guestErr = err.Error()
+			} else {
+				c.guestCache, c.guestErr = g, ""
+			}
+		}
 		if c.guestErr != "" {
 			errs = append(errs, "proxmox: "+c.guestErr)
 		}
@@ -280,6 +314,15 @@ func (c *Collector) sample(ctx context.Context, now time.Time) {
 		sys.Pools = c.storage.pools
 	}
 	if c.opts.SMART {
+		if c.smartJob.ch != nil {
+			if disks, err := c.smartJob.wait(wait(smartNew)); late(err, now.Sub(c.smartAt)) {
+				// sigue en curso
+			} else if err != nil {
+				fail("smartctl", err)
+			} else {
+				c.smartCache = disks
+			}
+		}
 		sys.SMART = slices.Clone(c.smartCache)
 		for i, d := range sys.SMART {
 			if g, ok := c.storage.disks[d.Device]; ok {
@@ -312,7 +355,15 @@ func (c *Collector) publish(s agent.System) {
 const (
 	guestsEvery = 30 * time.Second
 	smartEvery  = 10 * time.Minute
+	// lateAfter es cuánto puede tardar una de ellas sin que sea un problema.
+	lateAfter = time.Minute
 )
+
+// late dice si una lectura espaciada sigue en curso dentro de lo normal:
+// mientras tanto valen los datos anteriores, sin avisar nada.
+func late(err error, elapsed time.Duration) bool {
+	return errors.Is(err, errLate) && elapsed < lateAfter
+}
 
 func (c *Collector) open(name string) (*os.File, error) {
 	return os.Open(filepath.Join(c.opts.Proc, name))
@@ -347,7 +398,9 @@ func (c *Collector) readRaw(now time.Time) (*rawSample, error) {
 }
 
 // hostMetrics arma las métricas entre dos muestras, más lo que se lee en
-// el momento (memoria, carga, espacio, temperaturas).
+// el momento (memoria, carga, temperaturas). Las temperaturas se leen acá y
+// no en un job: si un sensor no contesta, la muestra no sale y el hub ve que
+// los datos no avanzan, en vez de recibir una temperatura vieja como nueva.
 func (c *Collector) hostMetrics(prev, cur *rawSample) *agent.HostMetrics {
 	el := cur.at.Sub(prev.at)
 	m := &agent.HostMetrics{CPU: procfs.CPUPercent(prev.cpu, cur.cpu)}
@@ -389,22 +442,37 @@ func (c *Collector) hostMetrics(prev, cur *rawSample) *agent.HostMetrics {
 		}
 		m.Disks = append(m.Disks, agent.DiskRate{Name: d.Name, Read: procfs.Rate(p.ReadBytes, d.ReadBytes, el), Write: procfs.Rate(p.WriteBytes, d.WriteBytes, el)})
 	}
-	m.FS = c.filesystems()
 	if temps, err := procfs.ReadHwmon(os.DirFS(filepath.Join(c.opts.Sys, "class/hwmon"))); err == nil && !c.lxc {
-		// Dos chips con el mismo nombre (dos módulos de RAM, dos GPUs) dan
-		// sensores con el mismo chip y nombre: el segundo lleva " (2)",
-		// así cada uno es una serie distinta.
-		seen := map[string]int{}
-		for _, t := range temps {
-			label := t.Label
-			k := t.Chip + "/" + t.Label
-			if seen[k]++; seen[k] > 1 {
-				label = fmt.Sprintf("%s (%d)", t.Label, seen[k])
-			}
+		for i, label := range sensorLabels(temps) {
+			t := temps[i]
 			m.Temps = append(m.Temps, agent.TempValue{Chip: t.Chip, Label: label, Celsius: t.Celsius, Limit: t.Limit, Disk: t.Disk})
 		}
 	}
 	return m
+}
+
+// sensorLabels da el nombre de cada sensor. Dos chips iguales (dos módulos
+// de RAM, dos GPUs) dan sensores con el mismo chip y nombre: el segundo
+// lleva " (2)", así cada uno es una serie distinta. Se numeran por la ruta
+// del dispositivo, porque el número de hwmon puede cambiar en cada arranque
+// y los historiales se cruzarían.
+func sensorLabels(temps []procfs.Temp) []string {
+	order := make([]int, len(temps))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return strings.Compare(temps[a].Path, temps[b].Path) })
+	labels := make([]string, len(temps))
+	seen := map[string]int{}
+	for _, i := range order {
+		t := temps[i]
+		labels[i] = t.Label
+		k := t.Chip + "/" + t.Label
+		if seen[k]++; seen[k] > 1 {
+			labels[i] = fmt.Sprintf("%s (%d)", t.Label, seen[k])
+		}
+	}
+	return labels
 }
 
 // ShowInterface dice si una interfaz de red se muestra. Se dejan afuera

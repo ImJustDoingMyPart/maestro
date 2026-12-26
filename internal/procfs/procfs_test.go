@@ -271,12 +271,12 @@ func TestReadHwmon(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Temp{
-		{"acpitz", "temp1", 27.8, 0, ""},
-		{"coretemp", "Package id 0", -1.5, 0, ""},
-		{"coretemp", "Core 0", 45, 0, ""},
-		{"coretemp", "temp10", 50, 0, ""},
-		{"hwmon3", "temp1", 30, 0, ""},
-		{"nvme", "Composite", 41.85, 0, ""},
+		{"acpitz", "temp1", 27.8, 0, "", ""},
+		{"coretemp", "Package id 0", -1.5, 0, "", ""},
+		{"coretemp", "Core 0", 45, 0, "", ""},
+		{"coretemp", "temp10", 50, 0, "", ""},
+		{"hwmon3", "temp1", 30, 0, "", ""},
+		{"nvme", "Composite", 41.85, 0, "", ""},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("= %+v\nquería %+v", got, want)
@@ -294,7 +294,7 @@ func TestReadHwmon(t *testing.T) {
 		"devices/platform/coretemp.0/hwmon/hwmon0/name":        {Data: []byte("coretemp\n")},
 		"devices/platform/coretemp.0/hwmon/hwmon0/temp1_input": {Data: []byte("42000\n")},
 	}
-	if got, err := ReadHwmon(linked); err != nil || len(got) != 1 || got[0].Chip != "coretemp" || got[0].Celsius != 42 {
+	if got, err := ReadHwmon(linked); err != nil || len(got) != 1 || got[0].Chip != "coretemp" || got[0].Celsius != 42 || got[0].Path != "devices/platform/coretemp.0" {
 		t.Fatalf("symlink: %+v, %v", got, err)
 	}
 

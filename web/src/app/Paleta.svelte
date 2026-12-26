@@ -106,6 +106,11 @@
     return 0;
   }
 
+  // El foco va al buscador apenas existe: el diálogo se lo da recién unos
+  // milisegundos después, y lo que se escribía en ese rato se perdía.
+  let buscador = $state<HTMLInputElement | null>(null);
+  $effect(() => buscador?.focus());
+
   function elegir(o: Opcion) {
     abierta = false;
     o.hacer();
@@ -116,7 +121,7 @@
   <Dialog.Content showCloseButton={false} class="gap-0 overflow-hidden p-0">
     <Dialog.Title class="sr-only">{tr("Go to…", "Ir a…")}</Dialog.Title>
     <Command.Root filter={filtro}>
-      <Command.Input placeholder={tr("Search for a screen or a service", "Buscar una pantalla o un servicio")} />
+      <Command.Input bind:ref={buscador} placeholder={tr("Search for a screen or a service", "Buscar una pantalla o un servicio")} />
       <Command.List>
         <Command.Empty>{tr("Nothing by that name.", "Nada con ese nombre.")}</Command.Empty>
         {#each [{ h: tr("Screens", "Pantallas"), l: pantallas }, { h: tr("Services", "Servicios"), l: servicios }, { h: tr("Compose and metrics", "Compose y métricas"), l: pestanas }, { h: tr("Actions", "Acciones"), l: acciones }] as g (g.h)}

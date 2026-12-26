@@ -29,6 +29,7 @@
   import { Label } from "$lib/components/ui/label/index.ts";
   import { Switch } from "$lib/components/ui/switch/index.ts";
   import * as Table from "$lib/components/ui/table/index.ts";
+  import CajaTabla from "$lib/components/CajaTabla.svelte";
   import Estado from "$lib/components/Estado.svelte";
   import Grafico from "$lib/components/Grafico.svelte";
   import Ojo from "$lib/components/Ojo.svelte";
@@ -36,6 +37,7 @@
   import Sigla from "$lib/components/Sigla.svelte";
   import Marco from "./Marco.svelte";
   import Aviso from "./Aviso.svelte";
+  import Memoria from "./Memoria.svelte";
   import TarjetaHw from "./TarjetaHw.svelte";
   import Icono, { type ObjetivoIcono } from "./Icono.svelte";
 
@@ -52,13 +54,19 @@
   const h = $derived(hosts.find((x) => x.name === elegido));
   const editable = $derived(!demo && !!pagina.data?.live);
   // Una PC de uso diario que no responde está apagada o sin red: no es una
-  // falla, y lo que se ve es su último dato.
+  // falla. Si la máquina contesta y el agent no, sí hay algo que mirar.
   const apagada = (x: HostHardware) => x.personal && !x.ok;
-  const sinRespuesta = tr("Off or offline", "Apagada o sin conexión");
-  const punto = (x: HostHardware) => ({ estado: x.ok ? "up" : x.personal ? "stopped" : "down", texto: apagada(x) ? sinRespuesta : undefined });
+  const punto = (x: HostHardware): { estado: string; texto?: string } => {
+    if (x.stale) return { estado: "degraded", texto: tr("Stale data", "Datos viejos") };
+    if (x.ok) return { estado: "up" };
+    if (!x.personal) return { estado: "down", texto: tr("Not responding", "Sin respuesta") };
+    if (x.agentDown) return { estado: "degraded", texto: tr("On, agent not responding", "Prendida, sin agent") };
+    return { estado: "stopped", texto: tr("Off or offline", "Apagada o sin conexión") };
+  };
   function detalle(x: HostHardware): string {
-    const ultimo = apagada(x) && dateTime(x.at);
-    const tiempo = apagada(x) ? ultimo && tr("last data: ", "último dato: ") + ultimo : x.uptime && tr("up for ", "encendido hace ") + x.uptime;
+    const viejo = apagada(x) || x.stale;
+    const ultimo = viejo && dateTime(x.at);
+    const tiempo = viejo ? ultimo && tr("last data: ", "último dato: ") + ultimo : x.uptime && tr("up for ", "encendido hace ") + x.uptime;
     return [x.info.cpu_model, tiempo].filter(Boolean).join(" · ");
   }
 
@@ -209,8 +217,7 @@
         <span class="font-medio">{h.name}{#if h.info.hostname && h.info.hostname !== h.name}<span class="text-muted-foreground ms-2">{h.info.hostname}</span>{/if}</span>
         <span class="text-muted-foreground truncate text-chico">{detalle(h)}</span>
       </div>
-      {#if apagada(h)}<Estado estado="stopped" texto={sinRespuesta} />
-      {:else if !h.ok}<Estado estado="down" texto={tr("Not responding", "Sin respuesta")} />{/if}
+      {#if !h.ok || h.stale}<Estado {...punto(h)} />{/if}
     </div>
 
     <!-- De una PC apagada desde antes de que arrancara el hub no hay nada
@@ -257,6 +264,8 @@
                 </div>
               {:else if sec.id === "section:containers"}
                 {@render contenedores(h)}
+              {:else if sec.id === "section:memory"}
+                <Memoria modulos={h.memory ?? []} ranuras={h.memorySlots} />
               {/if}
             </div>
           {/if}
@@ -280,7 +289,7 @@
 {/snippet}
 
 {#snippet contenedores(host: HostHardware)}
-  <div class="ring-border overflow-hidden rounded-caja ring-1">
+  <CajaTabla>
     <Table.Root>
       <Table.Header class="bg-muted">
         <Table.Row class="hover:bg-transparent">
@@ -333,5 +342,5 @@
         {/if}
       </Table.Body>
     </Table.Root>
-  </div>
+  </CajaTabla>
 {/snippet}

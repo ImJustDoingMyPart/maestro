@@ -32,6 +32,9 @@ type System struct {
 	// Pools son los espacios comunes de Proxmox (LVM-thin, ZFS) de donde
 	// salen los discos virtuales; nil sin --proxmox.
 	Pools []Pool `json:"pools,omitempty"`
+	// Memory son los módulos de RAM; nil en una VM o una LXC, si la placa
+	// no los declara o si el agent es de antes.
+	Memory *Memory `json:"memory,omitempty"`
 	// Docker dice si el agent lee Docker. Sin Docker (una LXC, el host de
 	// Proxmox), /v1/containers da una lista vacía.
 	Docker bool `json:"docker"`
@@ -47,6 +50,27 @@ type HostInfo struct {
 	CPUModel string  `json:"cpu_model"`
 	Threads  int     `json:"threads"`
 	UptimeS  float64 `json:"uptime_s"`
+}
+
+// Memory es la RAM instalada, según la ficha de la placa madre (SMBIOS).
+type Memory struct {
+	Slots   int            `json:"slots"` // ranuras, ocupadas o no
+	Modules []MemoryModule `json:"modules"`
+}
+
+// MemoryModule es un módulo de RAM. Los textos son los que grabó el
+// fabricante; vacíos si no dice nada.
+type MemoryModule struct {
+	Slot         string `json:"slot"` // "DIMM 1"
+	Bank         string `json:"bank"` // "P0 CHANNEL A"
+	Manufacturer string `json:"manufacturer"`
+	Part         string `json:"part"`
+	Type         string `json:"type"` // "DDR5"
+	Size         uint64 `json:"size"` // bytes
+	// SpeedMTs es la velocidad a la que corre y RatedMTs la que declara el
+	// módulo, en millones de transferencias por segundo; 0 si no se sabe.
+	SpeedMTs uint64 `json:"speed_mts"`
+	RatedMTs uint64 `json:"rated_mts"`
 }
 
 // HostMetrics son las métricas de una muestra del host.

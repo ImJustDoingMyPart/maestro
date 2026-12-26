@@ -32,6 +32,7 @@
   import { Textarea } from "$lib/components/ui/textarea/index.ts";
 import type { ApiCard, ApiPortada, HwCard } from "$lib/api.gen.ts";
 import type { ProposalDetail } from "$lib/api.gen.ts";
+import Memoria from "./Memoria.svelte";
 import TarjetaHw from "./TarjetaHw.svelte";
 import Paleta from "./Paleta.svelte";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.ts";
@@ -136,6 +137,10 @@ import Paleta from "./Paleta.svelte";
       ["broker", "up", ""], ["camara", "stopped", "camara apagado"], ["webserver", "down", "check http falla: timeout (10s)"], ["redis", "degraded", "redis reiniciado (exit 137)"],
     ].map(([name, state, reason]) => ({ key: name, name, state, reason, href: "" })),
   } as unknown as ApiCard;
+  const modulos = [
+    { name: "Kingston 16 GB DDR4-3200 CL16", detail: "KHX3200C16D4/16GX · DIMM 0 · CHANNEL A", slow: "a 2666 de 3200 MT/s" },
+    { name: "Patriot 16 GB DDR5-6000", detail: "6000 Series · DIMM 1 · P0 CHANNEL A", slow: "" },
+  ];
   let rango = $state("24h");
   let avisar = $state(true);
 </script>
@@ -165,6 +170,10 @@ import Paleta from "./Paleta.svelte";
   </div>
 {/snippet}
 
+{#snippet memoria()}
+  <Memoria {modulos} ranuras="2 de 4 ranuras ocupadas" />
+{/snippet}
+
 {#snippet letra()}
   <span>Nombres, datos y controles: Immich · debian-vm · 2,1 GB</span>
   <p class="nota text-muted-foreground">Una ayuda se escribe en oraciones y explica qué pasa o qué conviene hacer.</p>
@@ -175,6 +184,9 @@ import Paleta from "./Paleta.svelte";
     {#each estados as e (e)}<Estado estado={e} />{/each}
     <!-- Hardware: una PC de uso diario que no responde. -->
     <Estado estado="stopped" texto="Apagada o sin conexión" />
+    <Estado estado="degraded" texto="Prendida, sin agent" />
+    <!-- Hardware: el agent responde, pero sus datos no avanzan. -->
+    <Estado estado="degraded" texto="Datos viejos" />
   </div>
   <Horas horas={conProblemas} grande />
 {/snippet}
@@ -418,6 +430,7 @@ import Paleta from "./Paleta.svelte";
   {@render familia("Formularios", formularios)}
   {@render familia("Cajas", cajas)}
   {@render familia("Almacenamiento", discos, "Tarjetas de Hardware: sistema de archivos, espacio común del SSD y discos físicos.")}
+  {@render familia("Memoria", memoria, "Módulos de RAM de un host, en las filas de Descubiertos. El primero corre por debajo de lo que admite.")}
   {@render familia("Filas", filas)}
   {@render familia("Servicios de un stack", serviciosDeStack, "Lo que se ve al desplegar un stack en la portada y en su hoja: primero lo que anda mal.")}
   {@render familia("Flotantes", flotantes)}

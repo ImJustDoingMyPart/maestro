@@ -127,7 +127,7 @@ Tocar una tarjeta de la portada lleva a `/services/<id>` (por ejemplo `/services
 
 El agent toma una muestra cada 15 segundos y el hub guarda cada una (una sola vez, aunque la pida dos) como series de tiempo en su base.
 
-- **Hardware** (`/hardware`): un host por vez, con una pestaña por host (`/hardware?host=pve`). Arriba, la CPU, la RAM, el swap, la carga (sobre la cantidad de hilos) y la temperatura más alta en el momento, cada una con su barra; gráficos de CPU, memoria, red (por interfaz), discos (lectura y escritura por disco entero) y temperaturas de hwmon, con un gráfico por grupo de sensores (procesador, placa de video, memoria, discos y placa madre; hasta ocho líneas cada uno, las más calientes si hay más); el espacio de cada sistema de archivos; el SMART de los discos; en un Proxmox, sus LXC y VMs con su CPU y RAM; y los contenedores que más memoria usan, con link a su servicio.
+- **Hardware** (`/hardware`): un host por vez, con una pestaña por host (`/hardware?host=pve`). Arriba, la CPU, la RAM, el swap, la carga (sobre la cantidad de hilos) y la temperatura más alta en el momento, cada una con su barra; gráficos de CPU, memoria, red (por interfaz), discos (lectura y escritura por disco entero) y temperaturas de hwmon, con un gráfico por grupo de sensores (procesador, placa de video, memoria, discos y placa madre; hasta ocho líneas cada uno, las más calientes si hay más); el espacio de cada sistema de archivos; el SMART de los discos; los módulos de RAM instalados; en un Proxmox, sus LXC y VMs con su CPU y RAM; y los contenedores que más memoria usan, con link a su servicio.
 - **Modo edición de Hardware** (botón "Editar"): los mosaicos y los gráficos se ordenan arrastrando y cualquier mosaico, gráfico o sección (Almacenamiento, LXC y VMs, Contenedores) se oculta con el ojo. Vale por host y se guarda en la base del hub; lo oculto se ve apagado mientras se edita, para poder mostrarlo de nuevo. "Mostrar primero" fija el host de entrada: va primero en las pestañas y es el que se ve al abrir `/hardware`.
 - Mosaicos, sistemas de archivos, discos y LXC/VMs son la misma tarjeta: ícono, título y estado arriba (el estado como en la portada), un número grande, una barra (vacía si no aplica) y una línea de detalle. Los mosaicos que quedan solos en su fila van centrados; las tarjetas de almacenamiento y de LXC/VMs y los gráficos que quedan solos ocupan el ancho entero.
 - Un gráfico tiene como mucho ocho líneas, una por color de una paleta fija validada para daltonismo (con tonos propios para el tema oscuro). La leyenda muestra el último valor de cada línea y, con el mouse encima, el de ese momento.
@@ -137,6 +137,7 @@ El agent toma una muestra cada 15 segundos y el hub guarda cada una (una sola ve
 - Las interfaces de red que crean Docker y Proxmox para cada contenedor o invitado (`veth`, `tap`, `fwbr`, `docker0`, `br-…`) no se muestran: van y vienen, y su tráfico ya pasa por la interfaz física o el puente principal. Los sistemas de archivos son los de disco (ext4, xfs, btrfs, zfs…), uno por dispositivo. Dos sensores con el mismo chip y nombre (dos módulos de RAM iguales) llevan " (2)".
 - **Almacenamiento de Proxmox** (`--proxmox`): los espacios comunes (LVM-thin, ZFS) muestran su tamaño, lo ocupado de verdad y lo asignado a VM y LXC; cada disco físico muestra su capacidad y, si se entregó entero, a qué VM. Dentro de esa VM, un disco que de verdad es virtual queda marcado (la VM se reconoce por su nombre).
 - **SMART** (`--smart`, como root): `smartctl -n standby` cada 10 minutos, así un disco en reposo no se despierta para leerlo. Se muestra la autoevaluación, la temperatura, las horas encendido y los sectores reasignados, pendientes e incorregibles (en NVMe, los errores de medio); con sectores malos el disco sale degradado aunque la autoevaluación pase. Una VM no ve el SMART de los discos físicos: lo lee el agent del host de Proxmox.
+- **Módulos de RAM**: una fila por módulo con la marca, el tamaño, el tipo, la velocidad y la latencia (`Kingston 16 GB DDR4-2666 CL16`), y debajo el código del fabricante y la ranura. Si corre más lento de lo que admite, se ven las dos velocidades. La placa madre declara estos datos (SMBIOS) y el agent los lee de udev, sin ser root. La latencia es la que figura en el código (`C16`), y se omite si el código no la trae. Una VM o una LXC no manda módulos, porque la RAM es del host físico.
 
 ## Descubiertos
 
@@ -185,19 +186,20 @@ Las alarmas salen de las muestras de los agents. Un **aviso** queda en la campan
 | Señal | Aviso | Crítica | Se cierra debajo de |
 |---|---|---|---|
 | Temperatura de CPU o placa (el sensor más caliente) | 80 °C, 5 min | 90 °C, 2 min | 75 °C |
-| Temperatura de un disco | 60 °C, 10 min | 70 °C, 5 min | 55 °C |
+| Temperatura de un disco (SMART, cada 10 min) | 60 °C, dos lecturas seguidas | 70 °C, dos lecturas seguidas | 55 °C |
 | Memoria | 90 %, 10 min | 95 %, 10 min | 85 % |
 | Espacio de un sistema de archivos | 90 % | 95 % | 88 % |
 | Autoevaluación SMART | | falló | cuando vuelve a pasar |
 | Agent sin responder | | 3 min | cuando responde |
 
-Los sectores malos avisan cuando el contador sube, no por su valor: suben los reasignados (aviso), los pendientes o los incorregibles (crítica). Con un agent sin responder, las demás alarmas de ese host quedan como estaban hasta tener datos.
+Los sectores malos avisan cuando el contador sube, no por su valor: suben los reasignados (aviso), los pendientes o los incorregibles (crítica). Con un agent sin responder, las demás alarmas de ese host quedan como estaban hasta tener datos, marcadas como último dato conocido. Pasa lo mismo si el agent responde pero sus muestras no avanzan durante más de un minuto, y Hardware muestra entonces ese host con "Datos viejos".
 
 ### Computadoras personales
 
 Un host con `personal: true` es una computadora que se apaga, se suspende y se exige a propósito. Se diferencia de un servidor en esto:
 
-- Si no responde no hay alarma y la portada no marca ningún problema. Hardware la muestra como "Apagada o sin conexión", con la hora de su último dato.
+- Si no responde no hay alarma y la portada no marca ningún problema. Hardware la muestra como "Apagada o sin conexión", con la hora de su último dato, o como "Prendida, sin agent" si la máquina rechaza la conexión.
+- Mientras está apagada, las alarmas que dejó abiertas se listan en gris y no pintan la campanita.
 - No hay alarma de memoria.
 - Cada sensor de temperatura se mide contra el límite crítico que declara (`tempN_crit`), con un aviso 10 °C antes durante 10 minutos y una crítica al alcanzarlo durante 2. Al que no publica ninguno se le toman 105 °C.
 - Un disco NVMe que publica su límite sigue esa regla en lugar de la de temperatura de disco.

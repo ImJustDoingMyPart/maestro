@@ -127,7 +127,7 @@ Tapping a card leads to `/services/<id>` (for instance `/services/media-stack/je
 
 The agent takes a sample every 15 seconds and the hub stores each one (only once, even if asked for twice) as time series in its database.
 
-- **Hardware** (`/hardware`): one host at a time, with a tab per host (`/hardware?host=pve`). At the top, current CPU, RAM, swap, load (over the number of threads) and highest temperature, each with its bar; charts of CPU, memory, network (per interface), disks (reads and writes per whole disk) and hwmon temperatures, with one chart per sensor group (processor, graphics card, memory, disks and motherboard; up to eight lines each, the hottest ones if there are more); space on each file system; disk SMART; on a Proxmox host, its LXCs and VMs with their CPU and RAM; and the containers using the most memory, linked to their service.
+- **Hardware** (`/hardware`): one host at a time, with a tab per host (`/hardware?host=pve`). At the top, current CPU, RAM, swap, load (over the number of threads) and highest temperature, each with its bar; charts of CPU, memory, network (per interface), disks (reads and writes per whole disk) and hwmon temperatures, with one chart per sensor group (processor, graphics card, memory, disks and motherboard; up to eight lines each, the hottest ones if there are more); space on each file system; disk SMART; the installed RAM modules; on a Proxmox host, its LXCs and VMs with their CPU and RAM; and the containers using the most memory, linked to their service.
 - **Hardware edit mode** (the "Edit" switch): tiles and charts are reordered by dragging, and any tile, chart or section (Storage, LXCs and VMs, Containers) can be hidden with the eye. It applies per host and is stored in the hub's database; hidden items look dimmed while editing, so you can bring them back. "Show first" pins the entry host, which goes first in the tabs and opens with `/hardware`.
 - Tiles, file systems, disks and LXCs/VMs are the same card: icon, title and state on top (the state as on the home page), a big number, a bar (empty if it does not apply) and a line of detail. Tiles left alone on their row are centered; storage and LXC/VM cards and charts left alone take the full width.
 - A chart has at most eight lines, one per color of a fixed palette validated for color blindness (with its own shades for the dark theme). The legend shows the last value of each line and, on hover, the value at that moment.
@@ -137,6 +137,7 @@ The agent takes a sample every 15 seconds and the hub stores each one (only once
 - The network interfaces Docker and Proxmox create for each container or guest (`veth`, `tap`, `fwbr`, `docker0`, `br-…`) are not shown, since they come and go and their traffic already crosses the physical interface or the main bridge. File systems are the on-disk ones (ext4, xfs, btrfs, zfs…), one per device. Two sensors with the same chip and name (two identical RAM modules) get " (2)".
 - **Proxmox storage** (`--proxmox`): the shared spaces (LVM-thin, ZFS) show their size, what is really used and what is assigned to VMs and LXCs; each physical disk shows its capacity and, if it was passed through whole, to which VM. Inside that VM, a disk that really is virtual is marked as such (the VM is recognized by its name).
 - **SMART** (`--smart`, as root): `smartctl -n standby` every 10 minutes, so a sleeping disk is not woken up to be read. It shows the self-assessment, temperature, power-on hours and reallocated, pending and uncorrectable sectors (on NVMe, media errors); a disk with bad sectors shows as degraded even if the self-assessment passes. A VM cannot see the SMART of physical disks; the agent on the Proxmox host reads it.
+- **RAM modules**: one row per module with its brand, size, type, speed and latency (`Kingston 16 GB DDR4-2666 CL16`), and below it the manufacturer's part number and the slot. If it runs slower than its rated speed, both speeds show. The motherboard declares this data (SMBIOS) and the agent reads it from udev, without root. The latency is the one in the part number (`C16`), and it is left out when the part number does not carry it. A VM or an LXC sends no modules, because the RAM belongs to the physical host.
 
 ## Discovered
 
@@ -185,19 +186,20 @@ Alarms come from the agents' samples. A **warning** stays in the bell; a **criti
 | Signal | Warning | Critical | Clears below |
 |---|---|---|---|
 | CPU or board temperature (hottest sensor) | 80 °C, 5 min | 90 °C, 2 min | 75 °C |
-| Disk temperature | 60 °C, 10 min | 70 °C, 5 min | 55 °C |
+| Disk temperature (SMART, every 10 min) | 60 °C, two readings in a row | 70 °C, two readings in a row | 55 °C |
 | Memory | 90 %, 10 min | 95 %, 10 min | 85 % |
 | Space on a file system | 90 % | 95 % | 88 % |
 | SMART self-assessment | | failed | when it passes again |
 | Agent not answering | | 3 min | when it answers |
 
-Bad sectors alert when the counter goes up, not by its value: reallocated ones give a warning, pending or uncorrectable ones a critical alarm. With an agent not answering, the other alarms of that host stay as they were until there is data.
+Bad sectors alert when the counter goes up, not by its value: reallocated ones give a warning, pending or uncorrectable ones a critical alarm. With an agent not answering, the other alarms of that host stay as they were until there is data, marked as last known data. The same happens when the agent answers but its samples stop advancing for over a minute, and Hardware then shows the host with "Stale data".
 
 ### Personal computers
 
 A host with `personal: true` is a computer that gets switched off, suspended and pushed hard on purpose. It differs from a server in this:
 
-- When it does not answer there is no alarm and the home page reports no problem. Hardware shows it as "Off or offline", with the time of its last data.
+- When it does not answer there is no alarm and the home page reports no problem. Hardware shows it as "Off or offline", with the time of its last data, or as "On, agent not responding" if the machine rejects the connection.
+- While it is off, the alarms it left open are listed in gray and do not color the bell.
 - There is no memory alarm.
 - Each temperature sensor is measured against the critical limit it declares (`tempN_crit`), with a warning 10 °C below it for 10 minutes and a critical alarm on reaching it for 2. A sensor that publishes none gets 105 °C.
 - An NVMe disk that publishes its limit follows that rule instead of the disk temperature one.

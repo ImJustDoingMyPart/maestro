@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/ImJustDoingMyPart/maestro/internal/journal"
@@ -178,6 +179,14 @@ func (e *statusError) Error() string { return e.msg }
 func IsStatus(err error, code int) bool {
 	se := (*statusError)(nil)
 	return errors.As(err, &se) && se.code == code
+}
+
+// MachineUp dice si, por cómo falló un pedido, la máquina está prendida y lo
+// que falla es el agent: algo contestó (un rechazo de la conexión, otro
+// certificado, un código de error). Apagada o sin red no contesta nadie.
+func MachineUp(err error) bool {
+	se := (*statusError)(nil)
+	return errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, errFingerprint) || errors.As(err, &se)
 }
 
 // Stacks lista los stacks de la carpeta del agent (ver StackLister).
