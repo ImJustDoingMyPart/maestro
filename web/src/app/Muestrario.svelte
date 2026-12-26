@@ -148,6 +148,8 @@ import Paleta from "./Paleta.svelte";
 {#snippet estado()}
   <div class="flex flex-wrap gap-3">
     {#each estados as e (e)}<Estado estado={e} />{/each}
+    <!-- Hardware: una PC de uso diario que no responde. -->
+    <Estado estado="stopped" texto="Apagada o sin conexión" />
   </div>
   <Horas horas={conProblemas} grande />
 {/snippet}

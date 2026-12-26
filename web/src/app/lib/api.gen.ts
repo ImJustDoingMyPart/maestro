@@ -290,6 +290,7 @@ export interface HiddenRow {
 export interface HostHardware {
   name: string;
   ok: boolean;
+  personal: boolean;
   noSystem: boolean;
   waiting: boolean;
   info: AgentHostInfo;

@@ -245,6 +245,7 @@ type stackUse struct {
 type hostHardware struct {
 	Name        string         `json:"name"`
 	OK          bool           `json:"ok"`
+	Personal    bool           `json:"personal"` // PC de uso diario: sin respuesta es apagada
 	NoSystem    bool           `json:"noSystem"` // el agent no manda métricas (es de antes de la etapa 7)
 	Waiting     bool           `json:"waiting"`  // manda, pero todavía no tiene dos muestras
 	Info        agent.HostInfo `json:"info"`
@@ -388,7 +389,7 @@ func buildHardware(snap Snapshot, now time.Time) []hostHardware {
 
 	var out []hostHardware
 	for _, h := range snap.Hosts {
-		hh := hostHardware{Name: h.Name, OK: h.OK}
+		hh := hostHardware{Name: h.Name, OK: h.OK, Personal: h.Personal}
 		sys, ok := snap.Systems[h.Name]
 		if !ok {
 			hh.NoSystem = true
@@ -403,7 +404,7 @@ func buildHardware(snap Snapshot, now time.Time) []hostHardware {
 		if m == nil {
 			hh.Waiting = true
 		} else {
-			hh.Tiles = hostTiles(sys, m)
+			hh.Tiles = hostTiles(sys, m, h.Personal)
 			hh.Charts = hostCharts(h.Name, m)
 			hh.FS, hh.FSChart = fsRows(h.Name, m.FS)
 		}
@@ -468,7 +469,7 @@ func fmtPct(v float64) string { return i18n.Decimal(fmt.Sprintf("%.0f %%", v)) }
 
 func fmtRate(v float64) string { return humanBytes(v) + "/s" }
 
-func hostTiles(sys agent.System, m *agent.HostMetrics) []tile {
+func hostTiles(sys agent.System, m *agent.HostMetrics, personal bool) []tile {
 	cores := ""
 	if sys.Host.Threads > 0 {
 		cores = plural(sys.Host.Threads, i18n.T("thread", "hilo"), i18n.T("threads", "hilos"))
@@ -494,7 +495,13 @@ func hostTiles(sys agent.System, m *agent.HostMetrics) []tile {
 	}
 	if len(m.Temps) > 0 {
 		hot := slices.MaxFunc(m.Temps, func(a, b agent.TempValue) int { return cmp.Compare(a.Celsius, b.Celsius) })
-		ts = append(ts, newTile("temp", i18n.T("Temperature", "Temperatura"), "thermostat", fmt.Sprintf("%.0f °C", hot.Celsius), i18n.T("highest: ", "la más alta: ")+hot.Chip+" · "+hot.Label, math.Min(100, math.Max(0, hot.Celsius)), hot.Celsius >= 80))
+		warn := hot.Celsius >= 80
+		if personal {
+			// El margen de la alarma, contra el límite de cada sensor.
+			_, over, ok := closestSensor(m.Temps)
+			warn = ok && over >= personalTempRule.warnAt
+		}
+		ts = append(ts, newTile("temp", i18n.T("Temperature", "Temperatura"), "thermostat", fmt.Sprintf("%.0f °C", hot.Celsius), i18n.T("highest: ", "la más alta: ")+hot.Chip+" · "+hot.Label, math.Min(100, math.Max(0, hot.Celsius)), warn))
 	}
 	return ts
 }

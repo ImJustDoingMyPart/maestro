@@ -196,3 +196,30 @@ func TestPersonalDiscoQueFalla(t *testing.T) {
 		t.Errorf("%+v, Telegram: %q", b.e.Active(), b.sent)
 	}
 }
+
+func TestHardwarePersonal(t *testing.T) {
+	warn := func(personal bool, ts ...agent.TempValue) bool {
+		t.Helper()
+		hw := buildHardware(Snapshot{Hosts: []HostStatus{{Name: "pc", Personal: personal}},
+			Systems: map[string]agent.System{"pc": temps(ts...)}}, time.Now())
+		if hw[0].Personal != personal {
+			t.Errorf("Personal = %v", hw[0].Personal)
+		}
+		for _, tl := range hw[0].Tiles {
+			if tl.ID == "tile:temp" {
+				return tl.Warn
+			}
+		}
+		t.Fatal("sin el mosaico de temperatura")
+		return false
+	}
+	if warn(true, cpuTemp(90), gpuTemp(95)) {
+		t.Error("en alerta con 15 °C de margen")
+	}
+	if !warn(true, cpuTemp(95)) || !warn(true, gpuTemp(100)) {
+		t.Error("sin alerta a 10 °C del límite")
+	}
+	if !warn(false, cpuTemp(80)) {
+		t.Error("un servidor cambió de umbral")
+	}
+}

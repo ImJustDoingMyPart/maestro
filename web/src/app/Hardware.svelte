@@ -22,6 +22,7 @@
   import type { HostHardware, PageData } from "$lib/api.gen.ts";
   import { post } from "$lib/api.ts";
   import { cargar } from "$lib/cargar.svelte.ts";
+  import { dateTime } from "$lib/format.ts";
   import { sortable } from "$lib/sortable.ts";
   import { cn } from "$lib/utils.ts";
   import * as Empty from "$lib/components/ui/empty/index.ts";
@@ -50,6 +51,16 @@
   const elegido = $derived(pagina.data?.hwHost ?? "");
   const h = $derived(hosts.find((x) => x.name === elegido));
   const editable = $derived(!demo && !!pagina.data?.live);
+  // Una PC de uso diario que no responde está apagada o sin red: no es una
+  // falla, y lo que se ve es su último dato.
+  const apagada = (x: HostHardware) => x.personal && !x.ok;
+  const sinRespuesta = tr("Off or offline", "Apagada o sin conexión");
+  const punto = (x: HostHardware) => ({ estado: x.ok ? "up" : x.personal ? "stopped" : "down", texto: apagada(x) ? sinRespuesta : undefined });
+  function detalle(x: HostHardware): string {
+    const ultimo = apagada(x) && dateTime(x.at);
+    const tiempo = apagada(x) ? ultimo && tr("last data: ", "último dato: ") + ultimo : x.uptime && tr("up for ", "encendido hace ") + x.uptime;
+    return [x.info.cpu_model, tiempo].filter(Boolean).join(" · ");
+  }
 
   onMount(() => {
     // Seguir editando al pasar a otro host desde su pestaña.
@@ -176,11 +187,11 @@
              apretado un enlace abre el menú del navegador y no el arrastre. -->
         {#if editando}
           <button type="button" data-host={x.name} class={clase} aria-current={x.name === elegido ? "page" : undefined} onclick={() => { pestania(); ir(url); }}>
-            <Estado estado={x.ok ? "up" : "down"} soloPunto />{x.name}
+            <Estado {...punto(x)} soloPunto />{x.name}
           </button>
         {:else}
           <a data-host={x.name} href={url} aria-current={x.name === elegido ? "page" : undefined} class={clase}>
-            <Estado estado={x.ok ? "up" : "down"} soloPunto />{x.name}
+            <Estado {...punto(x)} soloPunto />{x.name}
           </a>
         {/if}
       {/each}
@@ -196,12 +207,15 @@
       <span class="bg-muted flex size-10 items-center justify-center rounded-caja"><Server class="size-4" /></span>
       <div class="flex min-w-0 flex-1 flex-col">
         <span class="font-medio">{h.name}{#if h.info.hostname && h.info.hostname !== h.name}<span class="text-muted-foreground ms-2">{h.info.hostname}</span>{/if}</span>
-        <span class="text-muted-foreground truncate text-chico">{[h.info.cpu_model, h.uptime && tr("up for ", "encendido hace ") + h.uptime].filter(Boolean).join(" · ")}</span>
+        <span class="text-muted-foreground truncate text-chico">{detalle(h)}</span>
       </div>
-      {#if !h.ok}<Estado estado="down" texto={tr("Not responding", "Sin respuesta")} />{/if}
+      {#if apagada(h)}<Estado estado="stopped" texto={sinRespuesta} />
+      {:else if !h.ok}<Estado estado="down" texto={tr("Not responding", "Sin respuesta")} />{/if}
     </div>
 
-    {#if h.noSystem || h.waiting}
+    <!-- De una PC apagada desde antes de que arrancara el hub no hay nada
+         que mostrar, y no es que el agent sea viejo. -->
+    {#if (h.noSystem || h.waiting) && !apagada(h)}
       <Empty.Root class="border">
         <Empty.Header>
           <Empty.Media variant="icon"><Hourglass /></Empty.Media>
