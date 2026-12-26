@@ -20,6 +20,26 @@ import (
 // Mark reemplaza a cada valor censurado.
 func Mark() string { return i18n.T("[redacted]", "[censurado]") }
 
+// HasMark dice si s tiene la marca de censura, en cualquiera de los dos
+// idiomas (el del hub puede haber cambiado desde que se leyó el texto).
+func HasMark(s string) bool {
+	return strings.Contains(s, "[redacted]") || strings.Contains(s, "[censurado]")
+}
+
+// variableRe es el uso de una variable en un compose: $VAR o ${VAR…}.
+var variableRe = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)`)
+
+// References son los nombres de las variables que usa una línea de compose.
+// Una escapada ($$VAR, que compose no reemplaza) también cuenta: el
+// contenedor la resuelve al correr.
+func References(line string) []string {
+	var out []string
+	for _, m := range variableRe.FindAllStringSubmatch(line, -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
 // minKnownLen es el largo mínimo de un valor del .env para buscarlo en el
 // resto del texto. Uno más corto taparía pedazos de cualquier línea.
 const minKnownLen = 4
