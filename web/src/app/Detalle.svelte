@@ -12,6 +12,7 @@
   import Logs from "$lib/components/Logs.svelte";
   import { Button } from "$lib/components/ui/button/index.ts";
   import Estado from "$lib/components/Estado.svelte";
+  import FilaPropuesta from "$lib/components/FilaPropuesta.svelte";
   import Horas from "$lib/components/Horas.svelte";
   import ServiciosStack from "$lib/components/ServiciosStack.svelte";
   import Sigla from "$lib/components/Sigla.svelte";
@@ -47,6 +48,7 @@
 </header>
 <div class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4">
   {#if card.reason && card.state !== "up"}<p>{card.reason}</p>{/if}
+  {#if card.proposal}<FilaPropuesta fila={card.proposal} />{/if}
   <section class="flex flex-col gap-2"><Horas horas={card.hours} grande /></section>
   {#if card.cpu != null}
     <section class="grid grid-cols-2 gap-3">
@@ -78,9 +80,9 @@
 <footer class="flex gap-2 border-t p-4">
   {#if card.href}<Button href={card.href} size="lg" class="flex-1">{tr("Open the page", "Abrir la página")}</Button>{/if}
   {#if card.upHref}
-    <Button variant="outline" size="lg" onclick={() => act({ kind: "up", href: card.upHref ?? "", name: card.name })}><Play />{tr("Start", "Levantar")}</Button>
+    <Button variant="outline" size="lg" class={card.href ? "" : "flex-1"} onclick={() => act({ kind: "up", href: card.upHref ?? "", name: card.name })}><Play />{tr("Start", "Levantar")}</Button>
   {:else if card.url}
-    <Button variant="outline" size="lg" href={card.url} target="_blank" rel="noopener"><ExternalLink />{tr("Open", "Abrir")}</Button>
+    <Button variant="outline" size="lg" class={card.href ? "" : "flex-1"} href={card.url} target="_blank" rel="noopener"><ExternalLink />{tr("Open", "Abrir")}</Button>
   {/if}
   <MenuServicio {card} {act} variante="outline" />
 </footer>

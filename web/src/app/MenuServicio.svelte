@@ -1,6 +1,6 @@
 <!--
   Menú de un servicio de la portada (la última columna de la tabla, y el
-  pie de la hoja de detalle). Cada opción que fija maestro.yaml sale
+  pie de la hoja de detalle, donde mide como los botones de al lado). Cada opción que fija maestro.yaml sale
   apagada con su motivo. Las acciones las hace la portada (act).
 -->
 <script lang="ts" module>
@@ -64,7 +64,7 @@
 <DropdownMenu.Root>
   <DropdownMenu.Trigger>
     {#snippet child({ props })}
-      <Button {...props} variant={variante} size="icon-sm" aria-label={tr("Actions for ", "Acciones de ") + x.name}><Ellipsis /></Button>
+      <Button {...props} variant={variante} size={variante === "outline" ? "icon-lg" : "icon-sm"} aria-label={tr("Actions for ", "Acciones de ") + x.name}><Ellipsis /></Button>
     {/snippet}
   </DropdownMenu.Trigger>
   <DropdownMenu.Content align="end">

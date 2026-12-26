@@ -78,14 +78,15 @@ type Command struct {
 
 // Proposal es una propuesta anterior de un agente.
 type Proposal struct {
-	ID     int64
-	At     time.Time
-	Kind   string // en palabras: "cambio en el compose"
-	State  string // en palabras: "Rechazada"
-	Detail string // por qué terminó así
-	Reason string // lo que dijo el agente
-	Change string // las líneas que cambiaba, con + y -
-	Output string // el final de la salida, si falló
+	Rejected bool // Detail es lo que contestó la persona
+	ID       int64
+	At       time.Time
+	Kind     string // en palabras: "cambio en el compose"
+	State    string // en palabras: "Rechazada"
+	Detail   string // por qué terminó así
+	Reason   string // lo que dijo el agente
+	Change   string // las líneas que cambiaba, con + y -
+	Output   string // el final de la salida, si falló
 }
 
 // Container es una réplica del servicio.
@@ -236,8 +237,12 @@ func Render(r Report) string {
 			head := fmt.Sprintf("### #%d · %s · %s · %s", p.ID, fmtTime(p.At), p.Kind, p.State)
 			add(head)
 			var items []string
+			label := i18n.T("- **Result**: ", "- **Resultado**: ")
+			if p.Rejected {
+				label = i18n.T("- **The person's answer**: ", "- **Respuesta de la persona**: ")
+			}
 			if p.Detail != "" {
-				items = append(items, i18n.T("- **Result**: ", "- **Resultado**: ")+p.Detail)
+				items = append(items, label+p.Detail)
 			}
 			if p.Reason != "" {
 				items = append(items, i18n.T("- **Reason the agent gave**: ", "- **Motivo que dio el agente**: ")+p.Reason)

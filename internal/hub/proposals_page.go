@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -236,6 +237,8 @@ func (s *server) proposalsPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, i18n.T("internal error", "error interno"), http.StatusInternalServerError)
 		return
 	}
+	// Por fecha del último cambio, que es la que se lee en cada fila.
+	slices.SortStableFunc(ps, func(a, b store.Proposal) int { return b.Changed.Compare(a.Changed) })
 	names := s.serviceNames(r.Context())
 	rows := []proposalRow{}
 	for _, p := range ps {
@@ -310,8 +313,78 @@ func (s *server) proposalAction(do func(context.Context, int64) error) http.Hand
 	}
 }
 
-// addProposals pone en la cabecera de un servicio o de un stack su propuesta
-// abierta y, si hubo otras, el link al historial.
+// standingSpan es hasta cuándo un arreglo que no sirvió sigue pidiendo
+// atención. Más tarde, una caída del mismo servicio ya es otro problema.
+const standingSpan = proposalTTL
+
+// standing son las propuestas que todavía le piden algo a la persona, como
+// mucho una por stack: las abiertas, y las que se aplicaron sin arreglar el
+// servicio mientras siga mal. La portada, la página del servicio y los avisos
+// usan esta misma lista, así dicen siempre lo mismo.
+func (s *server) standing(ctx context.Context) []store.Proposal {
+	if s.props == nil {
+		return nil
+	}
+	out, err := s.props.store.OpenProposals(ctx)
+	if err != nil {
+		s.logger.Error("reading open proposals", "err", err)
+	}
+	closed, err := s.props.store.ClosedProposals(ctx, time.Now().Add(-standingSpan), proposalsLimit)
+	if err != nil {
+		s.logger.Error("reading closed proposals", "err", err)
+	}
+	seen := map[string]bool{}
+	for _, p := range out {
+		seen[p.Host+"/"+p.Project] = true
+	}
+	for _, p := range closed { // de la más nueva a la más vieja
+		key := p.Host + "/" + p.Project
+		// Una rechazada o vencida no cambió nada: no tapa a la anterior.
+		if seen[key] || p.State == store.ProposalRejected || p.State == store.ProposalExpired {
+			continue
+		}
+		seen[key] = true
+		if (p.State == store.ProposalUnrecovered || p.State == store.ProposalFailed) && s.stillBad(p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// stillBad dice si sigue mal alguno de los servicios que la propuesta tenía
+// que dejar bien. Uno apagado a propósito no cuenta.
+func (s *server) stillBad(p store.Proposal) bool {
+	snap := s.poller.Snapshot()
+	return slices.ContainsFunc(append([]string{p.Service}, p.Watch...), func(id string) bool {
+		if _, ok := findService(snap, id); !ok {
+			return false
+		}
+		st := State(s.mon.Status(id).State)
+		return st != StateUp && st != StateStopped
+	})
+}
+
+// proposalsOnCards pone en cada tarjeta de la portada la propuesta que pide
+// algo: va en la que tiene el servicio que se quiere arreglar.
+func (s *server) proposalsOnCards(ctx context.Context, groups []group) {
+	ps := s.standing(ctx)
+	if len(ps) == 0 {
+		return
+	}
+	names := s.serviceNames(ctx)
+	for _, g := range groups {
+		for i := range g.Services {
+			c := &g.Services[i]
+			if j := slices.IndexFunc(ps, func(p store.Proposal) bool { return slices.Contains(c.ids, p.Service) }); j >= 0 {
+				row := proposalRowOf(ps[j], names)
+				c.Proposal = &row
+			}
+		}
+	}
+}
+
+// addProposals pone en la cabecera de un servicio o de un stack la propuesta
+// que pide algo y, si hubo otras, el link al historial.
 func (s *server) addProposals(ctx context.Context, d *serviceDetail, host, project string) {
 	if s.props == nil || host == "" || project == "" {
 		return
@@ -324,10 +397,9 @@ func (s *server) addProposals(ctx context.Context, d *serviceDetail, host, proje
 	if len(ps) == 0 {
 		return
 	}
-	// La abierta es siempre una de las últimas, salvo que se esté volviendo
-	// atrás una vieja.
-	if p := s.props.openFor(ctx, host, project); p != nil {
-		row := proposalRowOf(*p, s.serviceNames(ctx))
+	standing := s.standing(ctx)
+	if i := slices.IndexFunc(standing, func(p store.Proposal) bool { return p.Host == host && p.Project == project }); i >= 0 {
+		row := proposalRowOf(standing[i], s.serviceNames(ctx))
 		d.Proposal = &row
 		if len(ps) == 1 {
 			return
@@ -343,22 +415,20 @@ func composeOf(svc catalog.Service) (host, project string) {
 	return svc.Host, svc.Project
 }
 
-// proposalNotifications son las que esperan respuesta (activas) y las que
-// terminaron de aplicarse (historial). Las rechazadas y las vencidas no van:
+// proposalNotifications son las que piden algo (activas: esperan respuesta, o
+// se aplicaron y el servicio sigue mal) y las que terminaron de aplicarse
+// (historial). Las rechazadas y las vencidas no van:
 // una la cerró la persona y la otra ya no pide nada.
 func (s *server) proposalNotifications(ctx context.Context, since time.Time) (active, items []apiNotification) {
 	if s.props == nil {
 		return nil, nil
 	}
-	open, err := s.props.store.OpenProposals(ctx)
-	if err != nil {
-		s.logger.Error("reading open proposals", "err", err)
-	}
+	standing := s.standing(ctx)
 	closed, err := s.props.store.ClosedProposals(ctx, since, notifLimit)
 	if err != nil {
 		s.logger.Error("reading closed proposals", "err", err)
 	}
-	if len(open)+len(closed) == 0 {
+	if len(standing)+len(closed) == 0 {
 		return nil, nil
 	}
 	names := s.serviceNames(ctx)
@@ -370,12 +440,17 @@ func (s *server) proposalNotifications(ctx context.Context, since time.Time) (ac
 			Detail: row.Label + " · " + row.Kind, Href: row.Href, At: row.Changed, at: p.Changed,
 		}
 	}
-	for _, p := range open {
-		if p.State == store.ProposalPending {
+	shown := map[int64]bool{}
+	for _, p := range standing {
+		if p.State == store.ProposalPending || !p.State.Open() {
 			active = append(active, note(p))
+			shown[p.ID] = true
 		}
 	}
 	for _, p := range closed {
+		if shown[p.ID] {
+			continue
+		}
 		switch p.State {
 		case store.ProposalResolved, store.ProposalUnrecovered, store.ProposalReverted, store.ProposalFailed:
 			items = append(items, note(p))

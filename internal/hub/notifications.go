@@ -154,7 +154,7 @@ func (s *server) notifications(ctx context.Context, now time.Time) apiNotificati
 	for _, n := range waiting {
 		n.Unread = n.at.After(seen)
 		out.Active = append(out.Active, n)
-		if out.Level == "" {
+		if out.Level == "" || (out.Level == StateDegraded && n.Level == StateDown) {
 			out.Level = n.Level
 		}
 	}

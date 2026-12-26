@@ -106,6 +106,8 @@ type serviceCard struct {
 	CPU   *float64  `json:"cpu"`
 	Mem   *float64  `json:"mem"`
 	Hours []float64 `json:"hours"`
+	// Proposal es la propuesta de un agente que pide algo; nil si no hay.
+	Proposal *proposalRow `json:"proposal"`
 	// ids son los servicios de la tarjeta (uno, o los del stack) y
 	// containers, sus contenedores.
 	ids        []string

@@ -41,6 +41,7 @@ import Paleta from "./Paleta.svelte";
   import FilaPropuesta from "$lib/components/FilaPropuesta.svelte";
   import Horas from "$lib/components/Horas.svelte";
   import Marca from "$lib/components/Marca.svelte";
+  import MarcaPropuesta from "$lib/components/MarcaPropuesta.svelte";
   import PropuestaCuerpo from "$lib/components/PropuestaCuerpo.svelte";
   import ServiciosStack from "$lib/components/ServiciosStack.svelte";
   import Sigla from "$lib/components/Sigla.svelte";
@@ -389,6 +390,7 @@ import Paleta from "./Paleta.svelte";
 {/snippet}
 
 {#snippet propuestas()}
+  <div class="flex flex-wrap gap-2"><MarcaPropuesta fila={propuesta} /><MarcaPropuesta fila={{ ...propuesta, state: "verifying", label: "Comprobando el servicio", level: "unknown" }} /><MarcaPropuesta fila={sinRecuperar} /></div>
   <Item.Group class="gap-2"><FilaPropuesta fila={propuesta} /><FilaPropuesta fila={sinRecuperar} /></Item.Group>
   {#each [{ titulo: "Esperando", p: propuesta }, { titulo: "Aplicada, sin recuperar", p: sinRecuperar }] as { titulo, p } (p.id)}
     <div class="flex flex-col gap-2 pt-4">
@@ -432,6 +434,6 @@ import Paleta from "./Paleta.svelte";
   {@render familia("Filas", filas)}
   {@render familia("Servicios de un stack", serviciosDeStack, "Lo que se ve al desplegar un stack en la portada y en su hoja: primero lo que anda mal.")}
   {@render familia("Flotantes", flotantes)}
-  {@render familia("Propuestas", propuestas, "Un arreglo que propone un agente de IA: en una lista, esperando y después de aplicado.")}
+  {@render familia("Propuestas", propuestas, "Un arreglo que propone un agente de IA: la marca en la portada, en una lista, esperando y después de aplicado.")}
   {@render familia("Vacío", vacio)}
 </main>

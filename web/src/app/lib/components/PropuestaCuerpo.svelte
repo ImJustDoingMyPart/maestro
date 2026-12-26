@@ -53,7 +53,7 @@
       verifying: tr("The command finished. Waiting for the service to stay healthy, for up to a few minutes.", "El comando terminó. Se espera a que el servicio quede sano, por unos minutos como mucho."),
       reverting: tr("Putting the previous file back and running up.", "Poniendo el archivo anterior y corriendo up."),
       resolved: tr("It was applied and the service is healthy.", "Se aplicó y el servicio está sano."),
-      unrecovered: tr("It was applied, but the service is still not healthy.", "Se aplicó, pero el servicio sigue sin estar sano."),
+      unrecovered: tr("It was applied, but the service did not get healthy in time.", "Se aplicó, pero el servicio no quedó sano a tiempo."),
       reverted: tr("The previous file is back in place.", "Volvió el archivo anterior."),
       rejected: tr("It was rejected. Nothing was changed.", "Se rechazó. No se cambió nada."),
       expired: tr("It can no longer be applied. Nothing was changed.", "Ya no se puede aplicar. No se cambió nada."),
@@ -119,7 +119,14 @@
       <section class="flex flex-col gap-2" role="status">
         {@render rotulo(p.open ? tr("What is happening", "Qué está pasando") : tr("What happened", "Qué pasó"))}
         <p>{resultado}</p>
-        {#if p.detail}<p class="text-muted-foreground text-chico break-words">{p.detail}</p>{/if}
+        {#if p.detail}<p class="text-muted-foreground text-chico break-words">{p.state === "rejected" ? tr("Your answer to the agent: ", "Tu respuesta al agente: ") : ""}{p.detail}</p>{/if}
+        {#if p.state === "unrecovered" || p.state === "failed"}
+          <p class="nota">
+            {p.canRevert
+              ? tr("The change is still in the compose file. You can undo it, or leave it and ask the agent for another fix: it will see this one and how it ended.", "El cambio sigue en el compose. Podés volver atrás, o dejarlo y pedirle otro arreglo al agente: va a ver este y cómo terminó.")
+              : tr("The compose file is as it was before. You can ask the agent for another fix: it will see this one and how it ended.", "El compose está como antes. Podés pedirle otro arreglo al agente: va a ver este y cómo terminó.")}
+          </p>
+        {/if}
       </section>
       {#if corriendo && p.run}
         {#key p.run}<Logs stream={p.run} rotulo={tr("the output", "la salida")} fijo />{/key}

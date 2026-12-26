@@ -173,6 +173,16 @@ try {
   await page.locator("textarea").waitFor({ timeout: 5000 }).catch(() => falla("propuesta: Rechazar no pide el motivo"));
   await page.getByRole("button", { name: "Cancel" }).click();
 
+  // La portada marca el servicio, su hoja muestra la propuesta y los botones
+  // del pie miden lo mismo.
+  donde = "demo propuesta en la portada";
+  await page.goto(DEMO + "/");
+  await page.locator("tr[data-key], [data-key]", { hasText: "Fix to review" }).first().click();
+  const hoja = page.getByRole("dialog");
+  await hoja.getByRole("link", { name: "Review" }).waitFor({ timeout: 5000 }).catch(() => falla("hoja: no muestra la propuesta"));
+  const altos = await hoja.locator("footer [data-slot=button], footer [data-slot=dropdown-menu-trigger]").evaluateAll((bs) => bs.map((b) => b.offsetHeight));
+  if (altos.length < 2 || new Set(altos).size !== 1) falla(`hoja: los botones del pie no miden lo mismo: ${altos}`);
+
   // El demo arranca en inglés; el selector de Ajustes pasa todo (lo que
   // dibuja la interfaz y lo que manda el hub) a castellano.
   donde = "idioma";

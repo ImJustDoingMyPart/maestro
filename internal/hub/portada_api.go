@@ -84,6 +84,8 @@ type apiCard struct {
 	CPU            *float64    `json:"cpu"` // porcentaje de un núcleo; null sin medición
 	Mem            *float64    `json:"mem"` // bytes; null sin medición
 	Hours          []float64   `json:"hours" ts:"nonnull"`
+	// Proposal es la propuesta de un agente que pide algo; null si no hay.
+	Proposal *proposalRow `json:"proposal"`
 }
 
 type apiMember struct {
@@ -138,7 +140,7 @@ func cardJSON(c serviceCard) apiCard {
 		SeparateLocked: c.SeparateLocked, EditHref: c.EditHref, Found: c.Found,
 		HiddenLocked: c.HiddenLocked, Alert: c.Alert, AlertLocked: c.AlertLocked,
 		CanBeOff: c.CanBeOff, OnDemand: c.OnDemand, OnDemandLocked: c.OnDemandLocked,
-		UpHref: c.UpHref, Host: c.Host, CPU: c.CPU, Mem: c.Mem, Hours: c.Hours,
+		UpHref: c.UpHref, Host: c.Host, CPU: c.CPU, Mem: c.Mem, Hours: c.Hours, Proposal: c.Proposal,
 	}
 	if ac.Hours == nil {
 		ac.Hours = []float64{}

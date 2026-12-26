@@ -407,6 +407,7 @@ func (s *server) servicesData(ctx context.Context) pageData {
 	p := s.loadPrefs(ctx)
 	data.Groups, data.HiddenCount = buildGroups(applyNames(withShown(snap, p.Shown), p.Names), s.mon.Status, p)
 	decorateGroups(s.icons, data.Groups, s.chosenIcons(ctx))
+	s.proposalsOnCards(ctx, data.Groups)
 	data.Summary = summarize(data.Groups)
 	now := time.Now()
 	events, err := s.mon.RecentEvents(ctx, now.Add(-horasPortada*time.Hour))

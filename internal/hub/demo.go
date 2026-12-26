@@ -190,6 +190,7 @@ func newDemoHandler(logger *slog.Logger, ic *icons.Resolver) (http.Handler, erro
 	mux.HandleFunc("GET /api/portada", func(w http.ResponseWriter, r *http.Request) {
 		groups := demoLive(time.Now())
 		decorateGroups(ic, groups, nil)
+		demoOnCard(groups)
 		writeJSON(w, http.StatusOK, portadaJSON(pageData{
 			Demo: true, Live: true, Groups: groups, Summary: summarize(groups),
 			FoundPending: len(demoFound()) - 1, Updated: time.Now(),
@@ -273,6 +274,18 @@ func ServeDemo(ctx context.Context, addr string, logger *slog.Logger) error {
 		return err
 	}
 	return httpserver.Run(ctx, addr, h, logger)
+}
+
+// demoOnCard pone la propuesta inventada en la tarjeta de Radarr.
+func demoOnCard(groups []group) {
+	row := demoProposal(time.Now()).proposalRow
+	for _, g := range groups {
+		for i := range g.Services {
+			if g.Services[i].Name == row.Service {
+				g.Services[i].Proposal = &row
+			}
+		}
+	}
 }
 
 // demoProposal es una propuesta inventada: Radarr, que en el demo está caído

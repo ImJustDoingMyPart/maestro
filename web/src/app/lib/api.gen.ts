@@ -69,6 +69,7 @@ export interface ApiCard {
   cpu: number | null;
   mem: number | null;
   hours: number[];
+  proposal: ProposalRow | null;
 }
 
 export interface ApiGroup {
@@ -560,6 +561,7 @@ export interface ServiceCard {
   cpu: number | null;
   mem: number | null;
   hours: number[] | null;
+  proposal: ProposalRow | null;
 }
 
 export interface ServiceDetail {

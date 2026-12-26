@@ -844,17 +844,21 @@ func (e *proposals) revert(p store.Proposal) {
 	}
 }
 
-// refresh vence una pendiente si su archivo cambió, para que la página no
+// refresh vence una pendiente si el compose o el .env cambió, para que la página no
 // ofrezca aprobar algo que ya no se puede aplicar.
 func (e *proposals) refresh(ctx context.Context, p store.Proposal) store.Proposal {
 	if p.State != store.ProposalPending {
 		return p
 	}
 	c, err := e.readCompose(ctx, p.Host, p.Project)
-	if err != nil || c.file.Hash == p.BaseHash {
+	if err != nil {
 		return p // sin el agent no se sabe: se mira otra vez al aprobar
 	}
-	p.Detail = fileChanged()
+	why := c.changedSince(p)
+	if why == "" {
+		return p
+	}
+	p.Detail = why
 	if next, ok := e.move(p, store.ProposalExpired); ok {
 		return next
 	}
@@ -870,18 +874,4 @@ func (e *proposals) lastRun(id int64) string {
 		return ""
 	}
 	return run
-}
-
-// openFor es la abierta de un stack; nil si no hay.
-func (e *proposals) openFor(ctx context.Context, host, project string) *store.Proposal {
-	open, err := e.store.OpenProposals(ctx)
-	if err != nil {
-		e.logger.Error("reading open proposals", "err", err)
-		return nil
-	}
-	i := slices.IndexFunc(open, func(p store.Proposal) bool { return p.Host == host && p.Project == project })
-	if i < 0 {
-		return nil
-	}
-	return &open[i]
 }

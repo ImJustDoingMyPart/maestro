@@ -56,6 +56,7 @@
   import * as Tabs from "$lib/components/ui/tabs/index.ts";
   import CajaTabla from "$lib/components/CajaTabla.svelte";
   import Estado from "$lib/components/Estado.svelte";
+  import MarcaPropuesta from "$lib/components/MarcaPropuesta.svelte";
   import Hoja from "$lib/components/Hoja.svelte";
   import Horas from "$lib/components/Horas.svelte";
   import ServiciosStack from "$lib/components/ServiciosStack.svelte";
@@ -321,7 +322,7 @@
 
 {#snippet nombreYMotivo(c: ApiCard)}
   <div class="flex min-w-0 flex-col">
-    <span class="truncate font-medio">{c.name}</span>
+    <span class="flex min-w-0 items-center gap-2"><span class="truncate font-medio">{c.name}</span>{#if c.proposal && celu.si}<MarcaPropuesta fila={c.proposal} />{/if}</span>
     <span class={cn("truncate text-chico", c.reason && c.state !== "up" ? "text-foreground" : "text-muted-foreground")}>
       {c.reason && c.state !== "up" ? c.reason : c.description}
     </span>
@@ -552,7 +553,7 @@
                       {@render botonDesplegar(c)}
                     </div>
                   </Table.Cell>
-                  <Table.Cell><Estado estado={c.state} /></Table.Cell>
+                  <Table.Cell><div class="flex items-center gap-2"><Estado estado={c.state} />{#if c.proposal}<MarcaPropuesta fila={c.proposal} />{/if}</div></Table.Cell>
                   <Table.Cell class="text-muted-foreground hidden lg:table-cell">{c.host || "—"}</Table.Cell>
                   <Table.Cell class="hidden tabular-nums md:table-cell">{cpu(c.cpu)}</Table.Cell>
                   <Table.Cell class="hidden tabular-nums md:table-cell">{bytes(c.mem)}</Table.Cell>

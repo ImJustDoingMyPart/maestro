@@ -220,7 +220,7 @@ func (s *server) reportProposals(ctx context.Context, svc catalog.Service, outpu
 	var out []report.Proposal
 	for i, p := range ps {
 		rp := report.Proposal{
-			ID: p.ID, At: p.Changed, Kind: proposalKindLabel(p.Kind), State: proposalStateLabel(p.State),
+			ID: p.ID, At: p.Changed, Kind: proposalKindLabel(p.Kind), State: proposalStateLabel(p.State), Rejected: p.State == store.ProposalRejected,
 			Detail: oneLine(red.Text(p.Detail)), Reason: oneLine(red.Text(p.Reason)),
 		}
 		var change []string

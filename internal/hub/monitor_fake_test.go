@@ -30,6 +30,7 @@ type fakeMonitor struct {
 	live    chan store.StateEvent
 	tokens  map[string]bool
 	pushes  []fakePush
+	st      map[string]status.State // pisa el estado que sale de la foto
 }
 
 type fakePush struct {
@@ -37,7 +38,12 @@ type fakePush struct {
 	down       bool
 }
 
-func (f *fakeMonitor) Status(id string) status.Status { return snapStatus(id, f.snap) }
+func (f *fakeMonitor) Status(id string) status.Status {
+	if st, ok := f.st[id]; ok {
+		return status.Status{State: st}
+	}
+	return snapStatus(id, f.snap)
+}
 func (f *fakeMonitor) Recovered(id string, since time.Time) (bool, string) {
 	st := f.Status(id)
 	return st.State == status.Up, st.Reason()

@@ -855,3 +855,43 @@ func TestRecheck(t *testing.T) {
 		t.Errorf("recuperado %v con %d corridas", ok, n)
 	}
 }
+
+// Un arreglo que no sirvió sigue pidiendo algo en la portada, en el servicio y
+// en los avisos hasta que el servicio anda; uno rechazado después no lo tapa.
+func TestPropuestaQueNoSirvioSigueALaVista(t *testing.T) {
+	y := newToy(t)
+	ctx := context.Background()
+	y.health.set("web/web", "no arranca")
+	p := y.propose(t, change("nginx:1", "nginx:2"))
+	if err := y.Approve(ctx, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := y.settle(t, p.ID); got.State != store.ProposalUnrecovered {
+		t.Fatalf("quedó %s", got.State)
+	}
+	if err := y.Reject(ctx, y.propose(t, change("nginx:2", "nginx:3")).ID, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	mon := &fakeMonitor{snap: toySnap{}.Snapshot(), st: map[string]status.State{"web/web": status.Down, "web/db": status.Up}}
+	s := &server{props: y.proposals, poller: toySnap{}, mon: mon, prefs: y.st, logger: slog.New(slog.DiscardHandler)}
+	look := func() (card *proposalRow, d serviceDetail, active, items []apiNotification) {
+		groups := []group{{Services: []serviceCard{{ids: []string{"router"}}, {ids: []string{"web/db", "web/web"}}}}}
+		s.proposalsOnCards(ctx, groups)
+		if groups[0].Services[0].Proposal != nil {
+			t.Error("la marca salió en otra tarjeta")
+		}
+		s.addProposals(ctx, &d, "vm", "web")
+		active, items = s.proposalNotifications(ctx, time.Now().Add(-time.Hour))
+		return groups[0].Services[1].Proposal, d, active, items
+	}
+	card, d, active, items := look()
+	if card == nil || card.ID != p.ID || d.Proposal == nil || d.Proposal.ID != p.ID || len(active) != 1 || len(items) != 0 {
+		t.Errorf("con el servicio caído: %v %v %v %v", card, d.Proposal, active, items)
+	}
+	mon.st["web/web"] = status.Up
+	card, d, active, items = look()
+	if card != nil || d.Proposal != nil || d.ProposalsHref == "" || len(active) != 0 || len(items) != 1 {
+		t.Errorf("con el servicio arriba: %v %v %v %v", card, d.Proposal, active, items)
+	}
+}

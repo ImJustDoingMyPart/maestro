@@ -48,7 +48,7 @@ const mcpInstructions = `Maestro watches the services of a small home server. Us
 How to work:
 1. list_services shows what is failing. get_service_report gives everything known about one service: state, checks, compose file, .env and recent logs.
 2. Find the cause in the report. It can be in another service of the same stack (a database, a proxy): read its report too. If the log lines are not enough, ask for more with log_lines or look for a text with log_search.
-3. Check the earlier proposals in the report. Do not repeat one that was rejected or did not work, unless something changed; say in the reason what is different.
+3. Check the earlier proposals in the report. Do not repeat one that was rejected or did not work, unless something changed; say in the reason what is different. When a person rejected one, their reason is a requirement for the next. A change that was applied and did not work is still in the compose file unless its state is undone: if it did not help, take it out in the same proposal.
 4. Propose the smallest change that fixes that cause, with propose_change or propose_action.
 5. A person reads the proposal in Maestro and approves or rejects it. You cannot apply anything yourself, and there is no need to ask for approval by other means. get_proposal tells what happened.
 
@@ -153,7 +153,7 @@ type mcpProposal struct {
 	Meaning      string   `json:"meaning"`
 	Service      string   `json:"service"`
 	Kind         string   `json:"kind"`
-	Detail       string   `json:"detail,omitempty"`
+	Detail       string   `json:"detail,omitempty" jsonschema:"why it ended that way; in a rejected one, what the person answered"`
 	Output       string   `json:"output,omitempty" jsonschema:"end of the output of the last command"`
 	Warnings     []string `json:"compose_warnings,omitempty"`
 	Unverified   []string `json:"evidence_not_found,omitempty" jsonschema:"lines of the evidence that are not in the reports of the stack; the person sees this"`
