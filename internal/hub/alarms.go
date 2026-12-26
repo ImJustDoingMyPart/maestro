@@ -52,6 +52,10 @@ const (
 	// maxSensorC descarta las lecturas imposibles: hay sensores sin
 	// conectar que informan 127 °C o más.
 	maxSensorC = 125
+	// assumedLimitC es el límite que se le supone, en un host personal, a
+	// un sensor que no publica el suyo. Da margen a un Ryzen 7600, que
+	// trabaja a 95 °C por diseño: recién ahí avisa.
+	assumedLimitC = 105
 )
 
 // alarmRule son los umbrales de una señal. Sin hasWarn, solo hay crítico.
@@ -78,6 +82,9 @@ var (
 	fsRule       = alarmRule{hasWarn: true, warnAt: 90, critAt: 95, margin: 2}
 	agentRule    = alarmRule{critAt: 1, critFor: 3 * time.Minute}
 	smartRule    = alarmRule{critAt: 1}
+	// personalTempRule es la de un host personal: el valor es la
+	// temperatura menos el límite del sensor.
+	personalTempRule = alarmRule{hasWarn: true, warnAt: -10, critAt: 0, warnFor: 10 * time.Minute, critFor: 2 * time.Minute, margin: 5}
 )
 
 // alarmReading es el valor actual de una señal. Con hold no hay dato pero
@@ -133,6 +140,37 @@ func hottestSensor(temps []agent.TempValue) (agent.TempValue, bool) {
 	return hot, found
 }
 
+func sensorLimit(t agent.TempValue) float64 {
+	if t.Limit <= 0 || t.Limit >= maxSensorC {
+		return assumedLimitC
+	}
+	return t.Limit
+}
+
+// closestSensor es, en un host personal, el sensor al que le queda menos
+// para su límite (que no tiene por qué ser el más caliente) y cuánto se
+// pasó de él, negativo si no llegó. Entran los NVMe, que publican el suyo;
+// los demás discos tienen su regla.
+func closestSensor(temps []agent.TempValue) (agent.TempValue, float64, bool) {
+	var close agent.TempValue
+	var over float64
+	found := false
+	for _, t := range temps {
+		if t.Chip == "drivetemp" || t.Celsius <= 0 || t.Celsius >= maxSensorC {
+			continue
+		}
+		if o := t.Celsius - sensorLimit(t); !found || o > over {
+			close, over, found = t, o, true
+		}
+	}
+	return close, over, found
+}
+
+// nvmeHasLimit dice si algún sensor NVMe publica su límite.
+func nvmeHasLimit(temps []agent.TempValue) bool {
+	return slices.ContainsFunc(temps, func(t agent.TempValue) bool { return t.Chip == "nvme" && t.Limit > 0 })
+}
+
 func sensorName(t agent.TempValue) string {
 	if t.Label == "" {
 		return t.Chip
@@ -147,6 +185,8 @@ func alarmReadings(snap Snapshot) ([]alarmReading, map[string]bool) {
 	var out []alarmReading
 	covered := map[string]bool{}
 	for _, h := range snap.Hosts {
+		// Se marca también en un host personal, que no emite esta señal:
+		// así se cierra una alarma abierta de antes.
 		covered[h.Name+"/"+sourceAgent] = true
 		r := alarmReading{key: kindAgent + "/" + h.Name, host: h.Name, kind: kindAgent, rule: agentRule,
 			title: i18n.T("The agent on ", "El agent de ") + h.Name + i18n.T(" is not responding", " no responde")}
@@ -157,7 +197,10 @@ func alarmReadings(snap Snapshot) ([]alarmReading, map[string]bool) {
 				r.detail = fmt.Sprintf(i18n.T("Last data %s ago", "Último dato hace %s"), ago(snap.At.Sub(h.LastOK)))
 			}
 		}
-		out = append(out, r)
+		// Una PC de uso diario que no responde está apagada o suspendida.
+		if !h.Personal {
+			out = append(out, r)
+		}
 		if !h.OK {
 			continue
 		}
@@ -165,25 +208,47 @@ func alarmReadings(snap Snapshot) ([]alarmReading, map[string]bool) {
 		if !ok {
 			continue
 		}
+		// En un host personal, un NVMe con límite propio se vigila como
+		// sensor, sin la regla de los discos (crítica a 70 °C).
+		nvmeAsSensor := false
 		if m := sys.Metrics; m != nil {
 			covered[h.Name+"/"+sourceMetrics] = true
-			out = append(out, metricReadings(h.Name, m)...)
+			out = append(out, metricReadings(h, m)...)
+			nvmeAsSensor = h.Personal && nvmeHasLimit(m.Temps)
 		}
 		if sys.SMART != nil {
 			covered[h.Name+"/"+sourceSMART] = true
-			out = append(out, smartReadings(h.Name, sys.SMART)...)
+			out = append(out, smartReadings(h.Name, sys.SMART, nvmeAsSensor)...)
 		}
 	}
 	return out, covered
 }
 
-func metricReadings(host string, m *agent.HostMetrics) []alarmReading {
-	var out []alarmReading
-	if t, ok := hottestSensor(m.Temps); ok {
-		out = append(out, alarmReading{key: kindTemp + "/" + host, host: host, kind: kindTemp, rule: tempRule, value: t.Celsius,
-			title: i18n.T("High temperature on ", "Temperatura alta en ") + host, detail: fmt.Sprintf("%s: %.0f °C", sensorName(t), t.Celsius)})
+// tempReading es la señal de temperatura de un host: una sola, con la misma
+// clave sea cual sea su regla.
+func tempReading(h HostStatus, temps []agent.TempValue) (alarmReading, bool) {
+	r := alarmReading{key: kindTemp + "/" + h.Name, host: h.Name, kind: kindTemp,
+		title: i18n.T("High temperature on ", "Temperatura alta en ") + h.Name}
+	if h.Personal {
+		t, over, ok := closestSensor(temps)
+		r.rule, r.value = personalTempRule, over
+		r.detail = fmt.Sprintf(i18n.T("%s: %.0f °C (limit %.0f °C)", "%s: %.0f °C (límite %.0f °C)"), sensorName(t), t.Celsius, sensorLimit(t))
+		return r, ok
 	}
-	if m.MemTotal > 0 {
+	t, ok := hottestSensor(temps)
+	r.rule, r.value = tempRule, t.Celsius
+	r.detail = fmt.Sprintf("%s: %.0f °C", sensorName(t), t.Celsius)
+	return r, ok
+}
+
+func metricReadings(h HostStatus, m *agent.HostMetrics) []alarmReading {
+	host := h.Name
+	var out []alarmReading
+	if r, ok := tempReading(h, m.Temps); ok {
+		out = append(out, r)
+	}
+	// Una PC con juegos o compilaciones llena la memoria a propósito.
+	if m.MemTotal > 0 && !h.Personal {
 		p := pct(float64(m.MemUsed), float64(m.MemTotal))
 		out = append(out, alarmReading{key: kindMem + "/" + host, host: host, kind: kindMem, rule: memRule, value: p,
 			title:  i18n.T("High memory on ", "Memoria alta en ") + host,
@@ -201,7 +266,7 @@ func metricReadings(host string, m *agent.HostMetrics) []alarmReading {
 	return out
 }
 
-func smartReadings(host string, disks []agent.SMARTDisk) []alarmReading {
+func smartReadings(host string, disks []agent.SMARTDisk, nvmeAsSensor bool) []alarmReading {
 	var out []alarmReading
 	for _, d := range disks {
 		id := diskID(d)
@@ -217,7 +282,10 @@ func smartReadings(host string, disks []agent.SMARTDisk) []alarmReading {
 			health.value = 1
 			health.detail = diskName(d) + i18n.T(": the SMART self-assessment failed", ": la autoevaluación SMART falló")
 		}
-		out = append(out, temp, health)
+		if !nvmeAsSensor || !strings.HasPrefix(d.Device, "/dev/nvme") {
+			out = append(out, temp)
+		}
+		out = append(out, health)
 	}
 	return out
 }
@@ -254,6 +322,8 @@ type alarmEngine struct {
 	counters  map[string]int64
 	last      time.Time // hora de la última foto vista
 	lastPrune time.Time
+	// personal son los hosts de uso diario, según la última foto.
+	personal map[string]bool
 }
 
 // newAlarmEngine sigue donde quedó: las alarmas abiertas y los contadores
@@ -283,6 +353,10 @@ func (e *alarmEngine) Observe(snap Snapshot) {
 		return
 	}
 	e.last = snap.At
+	e.personal = map[string]bool{}
+	for _, h := range snap.Hosts {
+		e.personal[h.Name] = h.Personal
+	}
 	readings, covered := alarmReadings(snap)
 	seen := make(map[string]bool, len(readings))
 	for _, r := range readings {
@@ -409,6 +483,11 @@ func (e *alarmEngine) close(a *store.Alarm, at time.Time) {
 
 // tell manda a Telegram lo crítico.
 func (e *alarmEngine) tell(a store.Alarm, resolved bool) {
+	// Mientras se ajustan los umbrales de una PC con el uso real, sus
+	// temperaturas quedan en la campanita. Sacar al terminar la prueba.
+	if a.Kind == kindTemp && e.personal[a.Host] {
+		return
+	}
 	if e.notify != nil && a.Level == levelCrit {
 		e.notify(a, resolved)
 	}
