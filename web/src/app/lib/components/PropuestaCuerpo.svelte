@@ -131,7 +131,7 @@
 {#if p.state === "pending"}
   <div class="grid gap-2">
     <Label for="motivo-{p.id}">{tr("If you reject it, why (optional)", "Si la rechazás, por qué (opcional)")}</Label>
-    <Input id="motivo-{p.id}" bind:value={motivo} maxlength={500} autocomplete="off" disabled={ocupado} placeholder={tr("The agent reads it before proposing again", "El agente lo lee antes de volver a proponer")} />
+    <Input id="motivo-{p.id}" bind:value={motivo} maxlength={500} autocomplete="off" disabled={ocupado} placeholder={tr("The agent will read it", "Lo va a leer el agente")} />
   </div>
   <div class="flex flex-wrap justify-end gap-2">
     <Button variant="outline" disabled={ocupado} onclick={() => rechazar(motivo)}><X />{tr("Reject", "Rechazar")}</Button>
