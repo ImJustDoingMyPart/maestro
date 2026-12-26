@@ -29,6 +29,7 @@
   import { Label } from "$lib/components/ui/label/index.ts";
   import { Switch } from "$lib/components/ui/switch/index.ts";
   import * as Table from "$lib/components/ui/table/index.ts";
+  import CajaTabla from "$lib/components/CajaTabla.svelte";
   import Estado from "$lib/components/Estado.svelte";
   import Grafico from "$lib/components/Grafico.svelte";
   import Ojo from "$lib/components/Ojo.svelte";
@@ -36,6 +37,7 @@
   import Sigla from "$lib/components/Sigla.svelte";
   import Marco from "./Marco.svelte";
   import Aviso from "./Aviso.svelte";
+  import Memoria from "./Memoria.svelte";
   import TarjetaHw from "./TarjetaHw.svelte";
   import Icono, { type ObjetivoIcono } from "./Icono.svelte";
 
@@ -262,6 +264,8 @@
                 </div>
               {:else if sec.id === "section:containers"}
                 {@render contenedores(h)}
+              {:else if sec.id === "section:memory"}
+                <Memoria modulos={h.memory ?? []} ranuras={h.memorySlots} />
               {/if}
             </div>
           {/if}
@@ -285,7 +289,7 @@
 {/snippet}
 
 {#snippet contenedores(host: HostHardware)}
-  <div class="ring-border overflow-hidden rounded-caja ring-1">
+  <CajaTabla>
     <Table.Root>
       <Table.Header class="bg-muted">
         <Table.Row class="hover:bg-transparent">
@@ -338,5 +342,5 @@
         {/if}
       </Table.Body>
     </Table.Root>
-  </div>
+  </CajaTabla>
 {/snippet}

@@ -200,6 +200,7 @@ func (c *Collector) sample(ctx context.Context, now time.Time) {
 	}
 	sys.Docker = c.opts.Docker != nil
 	sys.Host = c.hostInfo()
+	sys.Memory = c.memory()
 
 	// Lo lento (Docker, systemd, pvesh, smartctl, statfs) corre al mismo
 	// tiempo que la lectura de /proc, y la muestra lo espera hasta wait. Lo

@@ -31,6 +31,7 @@
   import * as Tabs from "$lib/components/ui/tabs/index.ts";
   import { Textarea } from "$lib/components/ui/textarea/index.ts";
 import type { ApiPortada, HwCard } from "$lib/api.gen.ts";
+import Memoria from "./Memoria.svelte";
 import TarjetaHw from "./TarjetaHw.svelte";
 import Paleta from "./Paleta.svelte";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.ts";
@@ -111,6 +112,10 @@ import Paleta from "./Paleta.svelte";
     tarjeta({ title: "/dev/sda", aside: "224 GB", value: "34", unit: "°C", pct: 34, state: "up", stateLabel: "Sano", sub: "ADATA SU650NS38 · 2 años encendido" }),
     tarjeta({ title: "/dev/sdb", aside: "932 GB", value: "31", unit: "°C", pct: 31, state: "up", stateLabel: "Sano", sub: "entero a Debian-Server · ST1000DM010 · sin sectores malos" }),
   ];
+  const modulos = [
+    { name: "Kingston 16 GB DDR4-3200 CL16", detail: "KHX3200C16D4/16GX · DIMM 0 · CHANNEL A", slow: "a 2666 de 3200 MT/s" },
+    { name: "Patriot 16 GB DDR5-6000", detail: "6000 Series · DIMM 1 · P0 CHANNEL A", slow: "" },
+  ];
   let rango = $state("24h");
   let avisar = $state(true);
 </script>
@@ -138,6 +143,10 @@ import Paleta from "./Paleta.svelte";
       </div>
     {/each}
   </div>
+{/snippet}
+
+{#snippet memoria()}
+  <Memoria {modulos} ranuras="2 de 4 ranuras ocupadas" />
 {/snippet}
 
 {#snippet letra()}
@@ -382,6 +391,7 @@ import Paleta from "./Paleta.svelte";
   {@render familia("Formularios", formularios)}
   {@render familia("Cajas", cajas)}
   {@render familia("Almacenamiento", discos, "Tarjetas de Hardware: sistema de archivos, espacio común del SSD y discos físicos.")}
+  {@render familia("Memoria", memoria, "Módulos de RAM de un host, en las filas de Descubiertos. El primero corre por debajo de lo que admite.")}
   {@render familia("Filas", filas)}
   {@render familia("Flotantes", flotantes)}
   {@render familia("Vacío", vacio)}
