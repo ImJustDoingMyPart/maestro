@@ -310,8 +310,7 @@ export interface HostHardware {
   fsChart: ChartSpec | null;
   pools: PoolRow[] | null;
   smart: SmartRow[] | null;
-  memory: MemoryRow[] | null;
-  memorySlots: string;
+  ram: string;
   guests: GuestRow[] | null;
   guestCharts: ChartSpec[] | null;
   containers: StackUse[] | null;
@@ -398,12 +397,6 @@ export interface MemberRow {
   onDemandLocked: boolean;
   state: State;
   reason: string;
-}
-
-export interface MemoryRow {
-  name: string;
-  detail: string;
-  slow: string;
 }
 
 export interface MetricSeries {

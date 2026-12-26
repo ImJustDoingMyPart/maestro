@@ -37,7 +37,7 @@
   import Sigla from "$lib/components/Sigla.svelte";
   import Marco from "./Marco.svelte";
   import Aviso from "./Aviso.svelte";
-  import Memoria from "./Memoria.svelte";
+  import CabezaHost from "./CabezaHost.svelte";
   import TarjetaHw from "./TarjetaHw.svelte";
   import Icono, { type ObjetivoIcono } from "./Icono.svelte";
 
@@ -63,11 +63,10 @@
     if (x.agentDown) return { estado: "degraded", texto: tr("On, agent not responding", "Prendida, sin agent") };
     return { estado: "stopped", texto: tr("Off or offline", "Apagada o sin conexión") };
   };
-  function detalle(x: HostHardware): string {
-    const viejo = apagada(x) || x.stale;
-    const ultimo = viejo && dateTime(x.at);
-    const tiempo = viejo ? ultimo && tr("last data: ", "último dato: ") + ultimo : x.uptime && tr("up for ", "encendido hace ") + x.uptime;
-    return [x.info.cpu_model, tiempo].filter(Boolean).join(" · ");
+  function tiempo(x: HostHardware): string {
+    if (!apagada(x) && !x.stale) return x.uptime && tr("up for ", "encendido hace ") + x.uptime;
+    const ultimo = dateTime(x.at);
+    return ultimo && tr("last data: ", "último dato: ") + ultimo;
   }
 
   onMount(() => {
@@ -211,14 +210,7 @@
       <p class="nota text-muted-foreground">{tr(`Drag cards, charts and sections (by their handle) to sort them, and use the eye to hide them; it applies only to ${h.name}.`, `Arrastrá las tarjetas, los gráficos y las secciones (desde su manija) para ordenarlos, y usá el ojo para ocultarlos; vale solo para ${h.name}.`)}{#if hosts.length > 1} {tr("Host tabs can be dragged too: the first one is what opens when you enter.", "Las pestañas de los hosts también se arrastran: el primero es el que se abre al entrar.")}{/if}</p>
     {/if}
 
-    <div class="flex items-center gap-4">
-      <span class="bg-muted flex size-10 items-center justify-center rounded-caja"><Server class="size-4" /></span>
-      <div class="flex min-w-0 flex-1 flex-col">
-        <span class="font-medio">{h.name}{#if h.info.hostname && h.info.hostname !== h.name}<span class="text-muted-foreground ms-2">{h.info.hostname}</span>{/if}</span>
-        <span class="text-muted-foreground truncate text-chico">{detalle(h)}</span>
-      </div>
-      {#if !h.ok || h.stale}<Estado {...punto(h)} />{/if}
-    </div>
+    <CabezaHost nombre={h.name} hostname={h.info.hostname} datos={[h.info.cpu_model, h.ram, tiempo(h)]} estado={!h.ok || h.stale ? punto(h) : undefined} />
 
     <!-- De una PC apagada desde antes de que arrancara el hub no hay nada
          que mostrar, y no es que el agent sea viejo. -->
@@ -264,8 +256,6 @@
                 </div>
               {:else if sec.id === "section:containers"}
                 {@render contenedores(h)}
-              {:else if sec.id === "section:memory"}
-                <Memoria modulos={h.memory ?? []} ranuras={h.memorySlots} />
               {/if}
             </div>
           {/if}

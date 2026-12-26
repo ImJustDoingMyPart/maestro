@@ -92,24 +92,22 @@ func TestTempCharts(t *testing.T) {
 	}
 }
 
-func TestMemoryRows(t *testing.T) {
-	rows, slots := memoryRows(&agent.Memory{Slots: 4, Modules: []agent.MemoryModule{
-		{Slot: "DIMM 1", Bank: "P0 CHANNEL A", Manufacturer: "PATRIOT", Part: "6000 Series", Type: "DDR5", Size: 16 << 30, SpeedMTs: 6000, RatedMTs: 6000},
-		{Slot: "ChannelA-DIMM0", Manufacturer: "Kingston", Part: "KHX3200C16D4/16GX", Type: "DDR4", Size: 16 << 30, SpeedMTs: 2666, RatedMTs: 3200},
-		{Manufacturer: "Corsair", Type: "DDR5", Size: 16 << 30, SpeedMTs: 6000, RatedMTs: 4800}, // XMP
-		{Manufacturer: "04CB", Type: "DDR4", Size: 512 << 20},
-	}})
-	want := []memoryRow{
-		{Name: "Patriot 16 GB DDR5-6000", Detail: "6000 Series · DIMM 1 · P0 CHANNEL A"},
-		{Name: "Kingston 16 GB DDR4-3200 CL16", Detail: "KHX3200C16D4/16GX · ChannelA-DIMM0", Slow: "a 2666 de 3200 MT/s"},
-		{Name: "Corsair 16 GB DDR5-6000"},
-		{Name: "512 MB DDR4"},
-	}
-	if !slices.Equal(rows, want) || slots != "4 de 4 ranuras ocupadas" {
-		t.Errorf("%+v %q", rows, slots)
-	}
-	if rows, slots := memoryRows(nil); rows != nil || slots != "" {
-		t.Errorf("sin datos: %+v %q", rows, slots)
+func TestMemoryLine(t *testing.T) {
+	patriot := agent.MemoryModule{Manufacturer: "PATRIOT", Part: "6000 Series", Type: "DDR5", Size: 16 << 30, SpeedMTs: 6000, RatedMTs: 6000}
+	lento := agent.MemoryModule{Manufacturer: "Kingston", Part: "KHX3200C16D4/16GX", Type: "DDR4", Size: 16 << 30, SpeedMTs: 2666, RatedMTs: 3200}
+	xmp := agent.MemoryModule{Manufacturer: "Corsair", Type: "DDR5", Size: 8 << 30, SpeedMTs: 6000, RatedMTs: 4800}
+	sinMarca := agent.MemoryModule{Manufacturer: "04CB", Type: "DDR4", Size: 512 << 20}
+	for want, mem := range map[string]*agent.Memory{
+		"": nil,
+		"2 × 16 GB Patriot DDR5-6000 · 2 de 4 ranuras":               {Slots: 4, Modules: []agent.MemoryModule{patriot, patriot}},
+		"16 GB Kingston DDR4-3200 CL16 a 2666 MT/s · 1 de 2 ranuras": {Slots: 2, Modules: []agent.MemoryModule{lento}},
+		// Distintos: cada uno con lo suyo, en el orden de las ranuras.
+		"2 × 16 GB Patriot DDR5-6000 + 8 GB Corsair DDR5-6000 · 3 de 4 ranuras": {Slots: 4, Modules: []agent.MemoryModule{patriot, xmp, patriot}},
+		"512 MB DDR4 · 1 de 1 ranuras":                                          {Modules: []agent.MemoryModule{sinMarca}},
+	} {
+		if got := strings.ReplaceAll(memoryLine(mem), "\u00a0", " "); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
 	}
 }
 
