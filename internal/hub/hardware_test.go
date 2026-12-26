@@ -91,3 +91,20 @@ func TestTempCharts(t *testing.T) {
 		t.Errorf("gráficos:\n%s\nquería:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+func TestMemoryRows(t *testing.T) {
+	rows, slots := memoryRows(&agent.Memory{Slots: 4, Modules: []agent.MemoryModule{
+		{Slot: "DIMM 1", Bank: "P0 CHANNEL A", Manufacturer: "Kingston", Part: "KHX", Type: "DDR4", Size: 16 << 30, SpeedMTs: 2666, RatedMTs: 3200},
+		{Type: "DDR4", Size: 16 << 30},
+	}})
+	want := []memoryRow{
+		{Name: "Kingston KHX", Slot: "DIMM 1 · P0 CHANNEL A", Size: "16 GB", Type: "DDR4", Speed: "2666 MT/s", Rated: "admite 3200 MT/s"},
+		{Name: "Módulo sin identificar", Size: "16 GB", Type: "DDR4", Speed: "–"},
+	}
+	if !slices.Equal(rows, want) || slots != "2 de 4 ranuras ocupadas" {
+		t.Errorf("%+v %q", rows, slots)
+	}
+	if rows, slots := memoryRows(nil); rows != nil || slots != "" {
+		t.Errorf("sin datos: %+v %q", rows, slots)
+	}
+}

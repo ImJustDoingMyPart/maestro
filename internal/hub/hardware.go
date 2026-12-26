@@ -202,6 +202,16 @@ type smartRow struct {
 	GivenTo string   `json:"givenTo"` // "entero a Debian"
 }
 
+// memoryRow es un módulo de RAM.
+type memoryRow struct {
+	Name  string `json:"name"` // fabricante y modelo
+	Slot  string `json:"slot"`
+	Size  string `json:"size"`
+	Type  string `json:"type"`
+	Speed string `json:"speed"`
+	Rated string `json:"rated"` // la que declara, si corre más lento
+}
+
 type guestRow struct {
 	Kind    string     `json:"kind"`
 	Name    string     `json:"name"`
@@ -260,6 +270,8 @@ type hostHardware struct {
 	FSChart     *chartSpec     `json:"fsChart"`
 	Pools       []poolRow      `json:"pools"`
 	SMART       []smartRow     `json:"smart"`
+	Memory      []memoryRow    `json:"memory"`
+	MemorySlots string         `json:"memorySlots"` // "2 de 4 ranuras ocupadas"
 	Guests      []guestRow     `json:"guests"`
 	GuestCharts []chartSpec    `json:"guestCharts"`
 	Containers  []stackUse     `json:"containers"` // los stacks y contenedores que más memoria usan
@@ -292,6 +304,7 @@ func (h *hostHardware) sections() {
 	add("charts", i18n.T("Over time", "En el tiempo"), len(h.Charts) > 0)
 	add("guests", i18n.T("LXCs and VMs", "LXC y VMs"), len(h.GuestCards) > 0)
 	add("containers", i18n.T("Top memory users", "Lo que más memoria usa"), len(h.Containers) > 0)
+	add("memory", i18n.T("Memory", "Memoria"), len(h.Memory) > 0)
 }
 
 // maxLines es cuántas líneas tiene como mucho un gráfico: los colores de
@@ -412,6 +425,7 @@ func buildHardware(snap Snapshot, now time.Time) []hostHardware {
 		}
 		hh.SMART = smartRows(sys.SMART)
 		hh.Pools = poolRows(sys.Pools)
+		hh.Memory, hh.MemorySlots = memoryRows(sys.Memory)
 		hh.Guests, hh.GuestCharts = guestRows(h.Name, sys.Guests, shownFound)
 		hh.Containers, hh.MoreCount = topStacks(h.Name, sys.Containers, byContainer)
 		out = append(out, hh)
@@ -448,6 +462,34 @@ func markVirtual(hosts []hostHardware, systems map[string]agent.System) {
 			f.Virtual = known && f.Virtual && !slices.Contains(passed, f.diskSize)
 		}
 	}
+}
+
+// memoryRows arma la tabla de módulos de RAM y la cuenta de ranuras.
+func memoryRows(mem *agent.Memory) ([]memoryRow, string) {
+	if mem == nil || len(mem.Modules) == 0 {
+		return nil, ""
+	}
+	speed := func(v uint64) string { return fmt.Sprintf("%d MT/s", v) }
+	var out []memoryRow
+	for _, m := range mem.Modules {
+		r := memoryRow{Name: strings.TrimSpace(m.Manufacturer + " " + m.Part), Type: m.Type, Size: humanBytes(float64(m.Size)), Speed: "–"}
+		// Un módulo mide GB enteros: "16 GB" y no "16,0 GB".
+		if gb := m.Size >> 30; gb > 0 && m.Size == gb<<30 {
+			r.Size = fmt.Sprintf("%d GB", gb)
+		}
+		if r.Name == "" {
+			r.Name = i18n.T("Unidentified module", "Módulo sin identificar")
+		}
+		r.Slot = strings.Join(slices.DeleteFunc([]string{m.Slot, m.Bank}, func(s string) bool { return s == "" }), " · ")
+		if v := cmp.Or(m.SpeedMTs, m.RatedMTs); v > 0 {
+			r.Speed = speed(v)
+		}
+		if m.SpeedMTs > 0 && m.SpeedMTs < m.RatedMTs {
+			r.Rated = i18n.T("rated ", "admite ") + speed(m.RatedMTs)
+		}
+		out = append(out, r)
+	}
+	return out, fmt.Sprintf(i18n.T("%d of %d slots in use", "%d de %d ranuras ocupadas"), len(mem.Modules), max(mem.Slots, len(mem.Modules)))
 }
 
 func poolRows(pools []agent.Pool) []poolRow {
