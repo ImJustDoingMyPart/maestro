@@ -270,17 +270,20 @@ Sin `mcp_token`, `/mcp` no existe.
 | Herramienta | Qué hace |
 | --- | --- |
 | `list_services` | los servicios con su estado y el motivo |
-| `get_service_report` | el informe para IA de un servicio, con los secretos censurados |
+| `get_service_report` | el informe para IA de un servicio, con los secretos censurados; `log_lines` y `log_search` leen más atrás en los logs |
 | `propose_change` | reemplazos de texto en el `compose.yml` de un stack |
 | `propose_action` | `up` o `restart` sobre un stack |
 | `get_proposal` | qué pasó con una propuesta |
 
 - **El agente no puede aplicar nada.** Su token solo abre `/mcp`. Aprobar y volver atrás piden tu sesión y, a los 15 minutos de haberla escrito, tu contraseña.
 - **No puede tocar secretos.** Una línea con un valor censurado no se edita, y el `.env` tampoco. Si el arreglo está ahí, el agente lo dice y lo hacés a mano. `include`, `env_file`, `label_file` y `extends` de otro archivo no se pueden agregar ni cambiar, porque validarlos leería archivos del host.
-- **La propuesta muestra el riesgo**: contenedores con acceso al host, montajes nuevos, puertos, imágenes, comandos, secretos usados en un lugar nuevo y protecciones que se sacan (`user`, `read_only`, `cap_drop`). El motivo y la evidencia son palabras del agente y están rotulados así, porque un log puede traer texto pensado para engañarlo.
-- **Aplicar** sigue el camino de la pestaña Compose: validación, escritura atómica, commit y `up -d`, con la salida en vivo. Si el archivo cambió después de la propuesta, la propuesta vence.
-- **Comprobar** espera a que el servicio, y los de su stack que estaban arriba, queden sanos durante 45 segundos, con resultados de los checks posteriores al cambio. A los 5 minutos (más, si sus checks corren más espaciados) queda como no recuperado.
+- **El informe entra en una respuesta.** Las líneas de log repetidas van juntas, las larguísimas se cortan y, pasados los 40.000 caracteres, las más viejas quedan afuera; el `compose.yml` va siempre entero. Trae el error de Docker si un contenedor no pudo arrancar, la salida del último comando si falló y las últimas cinco propuestas del stack, para que el agente no repita una.
+- **La propuesta muestra el riesgo**: contenedores con acceso al host o a una GPU, montajes nuevos, puertos, imágenes, comandos, volúmenes y redes de afuera del stack, secretos usados en un lugar nuevo y protecciones o comprobaciones que se sacan (`user`, `read_only`, `cap_drop`, `healthcheck`). El motivo y la evidencia son palabras del agente y están rotulados así, porque un log puede traer texto pensado para engañarlo. Maestro busca cada línea de la evidencia en los informes del stack y muestra las que no encontró.
+- **Rechazar** acepta un motivo opcional, que el agente lee antes de volver a proponer.
+- **Aplicar** sigue el camino de la pestaña Compose: validación, escritura atómica, commit y `up -d`, con la salida en vivo. Si el archivo cambió después de la propuesta, la propuesta vence. Si el hub se reinicia en el medio, sigue desde donde estaba; pasados 35 minutos frena y lo dice.
+- **Comprobar** espera a que el servicio, y los de su stack que estaban arriba, queden sanos durante 45 segundos, con resultados de los checks posteriores al cambio. Los checks corren apenas los contenedores están arriba, sin esperar su turno. A los 5 minutos queda como no recuperado.
 - **Volver atrás** pone el `compose.yml` anterior y corre `up -d`. No recupera datos: si la versión nueva migró una base, hay que restaurar el respaldo.
+- El stack donde corre el propio Maestro no admite propuestas.
 - Hay una propuesta abierta por stack, 20 en total y 30 intentos por hora. La que nadie responde vence a los 3 días, y las terminadas se guardan 90 días.
 
 Las propuestas están en "Ajustes", en los avisos y en la página del servicio. Con Telegram, el mensaje lleva el servicio y el enlace, sin el texto del agente.

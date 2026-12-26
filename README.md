@@ -270,17 +270,20 @@ Without `mcp_token`, `/mcp` does not exist.
 | Tool | What it does |
 | --- | --- |
 | `list_services` | services with their state and reason |
-| `get_service_report` | the AI report of one service, with the secrets redacted |
+| `get_service_report` | the AI report of one service, with the secrets redacted; `log_lines` and `log_search` read further back in the logs |
 | `propose_change` | text replacements in the `compose.yml` of a stack |
 | `propose_action` | `up` or `restart` on a stack |
 | `get_proposal` | what happened to a proposal |
 
 - **The agent cannot apply anything.** Its token only opens `/mcp`. Approving and undoing need your session and, 15 minutes after you last typed it, your password.
 - **It cannot touch secrets.** A line with a redacted value cannot be edited, nor can the `.env`. If the fix is there, the agent says so and you make it by hand. `include`, `env_file`, `label_file` and `extends` from another file cannot be added or changed, because validating them would read files of the host.
-- **The proposal shows the risk**: containers with access to the host, new mounts, ports, images, commands, secrets used in a new place, and protections that are removed (`user`, `read_only`, `cap_drop`). The reason and the evidence are the agent's own words and are labeled as such, since a log can carry text meant to mislead it.
-- **Applying** follows the path of the Compose tab: validation, atomic write, commit and `up -d`, with the output live. If the file changed after the proposal, the proposal expires.
-- **Checking** waits until the service, and those of its stack that were up, stay healthy for 45 seconds, with check results from after the change. After 5 minutes (more if its checks run less often) it is marked as not recovered.
+- **The report fits in one answer.** Repeated log lines are grouped, very long ones are cut and the oldest are left out past 40,000 characters; the `compose.yml` is always whole. It includes the error Docker gave if a container could not start, the output of the last command if it failed, and the last five proposals of the stack, so the agent does not repeat one.
+- **The proposal shows the risk**: containers with access to the host or to a GPU, new mounts, ports, images, commands, volumes and networks from outside the stack, secrets used in a new place, and protections or checks that are removed (`user`, `read_only`, `cap_drop`, `healthcheck`). The reason and the evidence are the agent's own words and are labeled as such, since a log can carry text meant to mislead it. Maestro looks for each line of the evidence in the reports of the stack and shows the ones it did not find.
+- **Rejecting** takes an optional reason, which the agent reads before proposing again.
+- **Applying** follows the path of the Compose tab: validation, atomic write, commit and `up -d`, with the output live. If the file changed after the proposal, the proposal expires. If the hub restarts halfway, it picks up where it was; after 35 minutes it stops and says so.
+- **Checking** waits until the service, and those of its stack that were up, stay healthy for 45 seconds, with check results from after the change. The checks run as soon as the containers are up, without waiting for their turn. After 5 minutes it is marked as not recovered.
 - **Undo** puts the previous `compose.yml` back and runs `up -d`. It does not recover data: if the new version migrated a database, restore the backup.
+- The stack where Maestro itself runs takes no proposals.
 - There is one open proposal per stack, 20 in total, and 30 attempts per hour. One that nobody answers expires after 3 days, and finished ones are kept for 90 days.
 
 Proposals are in "Settings", in the alerts and on the page of the service. With Telegram on, the message carries the service and the link, without the agent's text.
