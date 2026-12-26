@@ -63,9 +63,14 @@ try {
     ["/hidden", "Ocultos"],
     ["/settings", "Idioma"],
     ["/export", "maestro.yaml"],
+    ["/proposals", "Sin propuestas"],
   ]) {
     donde = path;
-    // Exportar se abre desde Ajustes, que va antes en esta lista.
+    // Exportar y Propuestas se abren desde Ajustes.
+    if (path === "/proposals") {
+      await page.locator('a[href="/settings"]:visible').first().click();
+      await esperarURL(path, "/settings");
+    }
     await page.locator(`a[href="${path}"]:visible`).first().click();
     await esperarURL(path, path);
     await verTexto(path, texto);
@@ -119,7 +124,7 @@ try {
   await verTexto("recarga", "Web de prueba");
 
   // El modo demo: las pantallas que sirve.
-  for (const path of ["/", "/hardware", "/discovered", "/settings", "/muestrario"]) {
+  for (const path of ["/", "/hardware", "/discovered", "/settings", "/proposals", "/proposals/1", "/muestrario"]) {
     donde = "demo " + path;
     const r = await page.goto(DEMO + path);
     if (!r || r.status() !== 200) falla(`${donde}: respondió ${r?.status()}`);

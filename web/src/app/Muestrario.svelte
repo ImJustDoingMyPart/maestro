@@ -31,13 +31,16 @@
   import * as Tabs from "$lib/components/ui/tabs/index.ts";
   import { Textarea } from "$lib/components/ui/textarea/index.ts";
 import type { ApiPortada, HwCard } from "$lib/api.gen.ts";
+import type { ProposalDetail } from "$lib/api.gen.ts";
 import TarjetaHw from "./TarjetaHw.svelte";
 import Paleta from "./Paleta.svelte";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.ts";
   import * as Tooltip from "$lib/components/ui/tooltip/index.ts";
   import Estado from "$lib/components/Estado.svelte";
+  import FilaPropuesta from "$lib/components/FilaPropuesta.svelte";
   import Horas from "$lib/components/Horas.svelte";
   import Marca from "$lib/components/Marca.svelte";
+  import PropuestaCuerpo from "$lib/components/PropuestaCuerpo.svelte";
   import Sigla from "$lib/components/Sigla.svelte";
   import { simbolos, delHub } from "$lib/simbolos.ts";
   import { cn } from "$lib/utils.ts";
@@ -111,6 +114,20 @@ import Paleta from "./Paleta.svelte";
     tarjeta({ title: "/dev/sda", aside: "224 GB", value: "34", unit: "°C", pct: 34, state: "up", stateLabel: "Sano", sub: "ADATA SU650NS38 · 2 años encendido" }),
     tarjeta({ title: "/dev/sdb", aside: "932 GB", value: "31", unit: "°C", pct: 31, state: "up", stateLabel: "Sano", sub: "entero a Debian-Server · ST1000DM010 · sin sectores malos" }),
   ];
+  // Una propuesta de un agente esperando y otra que no arregló el servicio.
+  const propuesta: ProposalDetail = {
+    id: 12, href: "#", service: "Immich", stack: "debian-vm · immich", kind: "cambio en el compose", state: "pending", label: "Espera aprobación", level: "degraded", open: true,
+    created: "2026-12-20T18:42:00Z", changed: "2026-12-20T18:42:00Z", detail: "", serviceHref: "#", stackHref: "#",
+    reason: "La etiqueta de la imagen de la base no existe en el registro, así que el contenedor no se crea. La versión publicada es la 16.",
+    evidence: "database: manifest for postgres:166 not found: manifest unknown",
+    diff: "@@ -12,5 +12,5 @@\n   database:\n-    image: postgres:166\n+    image: postgres:16\n     environment:\n       POSTGRES_PASSWORD: [censurado]",
+    command: "docker compose up -d", risks: [{ text: "database: Imagen distinta", value: "postgres:16" }], warnings: [], run: "", output: "", commit: "", expires: "2026-12-23T18:42:00Z", canRevert: false,
+  };
+  const sinRecuperar: ProposalDetail = {
+    ...propuesta, id: 11, state: "unrecovered", label: "El servicio no se recuperó", level: "down", open: false, expires: "", commit: "abc1234", canRevert: true,
+    detail: "immich/database: database: reiniciando (exit 1)", output: "Container immich-database Recreated\nContainer immich-database Started",
+  };
+  const nada = () => {};
   let rango = $state("24h");
   let avisar = $state(true);
 </script>
@@ -349,6 +366,15 @@ import Paleta from "./Paleta.svelte";
   </div>
 {/snippet}
 
+{#snippet propuestas()}
+  <Item.Group class="gap-2"><FilaPropuesta fila={propuesta} /><FilaPropuesta fila={sinRecuperar} /></Item.Group>
+  <div class="grid gap-8 lg:grid-cols-2">
+    {#each [propuesta, sinRecuperar] as p (p.id)}
+      <div class="flex min-w-0 flex-col gap-4"><PropuestaCuerpo {p} aprobar={nada} rechazar={nada} revertir={nada} /></div>
+    {/each}
+  </div>
+{/snippet}
+
 {#snippet vacio()}
   <Empty.Root class="border">
     <Empty.Header>
@@ -381,5 +407,6 @@ import Paleta from "./Paleta.svelte";
   {@render familia("Almacenamiento", discos, "Tarjetas de Hardware: sistema de archivos, espacio común del SSD y discos físicos.")}
   {@render familia("Filas", filas)}
   {@render familia("Flotantes", flotantes)}
+  {@render familia("Propuestas", propuestas, "Un arreglo que propone un agente de IA: en una lista, esperando y después de aplicado.")}
   {@render familia("Vacío", vacio)}
 </main>

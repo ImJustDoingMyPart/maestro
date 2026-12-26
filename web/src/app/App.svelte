@@ -16,6 +16,8 @@
   import Externo from "./Externo.svelte";
   import Hardware from "./Hardware.svelte";
   import Servicio from "./Servicio.svelte";
+  import Propuesta from "./Propuesta.svelte";
+  import Propuestas from "./Propuestas.svelte";
   import Login from "./Login.svelte";
   import Confirmar from "./Confirmar.svelte";
   import { iniciar, ruta as navegacion } from "$lib/ruta.svelte.ts";
@@ -35,6 +37,8 @@
     { re: /^\/hardware$/, pagina: Hardware },
     { re: /^\/(services|metrics|compose)\/.+$/, pagina: Servicio },
     { re: /^\/stacks\/[^/]+\/[^/]+$/, pagina: Servicio },
+    { re: /^\/proposals$/, pagina: Propuestas },
+    { re: /^\/proposals\/\d+$/, pagina: Propuesta },
     { re: /^\/externals\/[^/]+$/, pagina: Externo },
   ];
   if (!login) iniciar(rutas.map((r) => r.re));

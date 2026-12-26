@@ -17,7 +17,10 @@ import (
 
 	"github.com/ImJustDoingMyPart/maestro/internal/httpserver"
 	"github.com/ImJustDoingMyPart/maestro/internal/icons"
+	"github.com/ImJustDoingMyPart/maestro/internal/proposal"
+	"github.com/ImJustDoingMyPart/maestro/internal/redact"
 	"github.com/ImJustDoingMyPart/maestro/internal/status"
+	"github.com/ImJustDoingMyPart/maestro/internal/store"
 	"github.com/ImJustDoingMyPart/maestro/web"
 )
 
@@ -187,7 +190,15 @@ func newDemoHandler(logger *slog.Logger, ic *icons.Resolver) (http.Handler, erro
 		page(w, r, pageData{Title: i18n.T("Gallery", "Muestrario")})
 	})
 	mux.HandleFunc("GET /settings", func(w http.ResponseWriter, r *http.Request) {
-		page(w, r, pageData{Title: i18n.T("Settings", "Ajustes")})
+		page(w, r, pageData{Title: i18n.T("Settings", "Ajustes"), MCP: true})
+	})
+	mux.HandleFunc("GET /proposals", func(w http.ResponseWriter, r *http.Request) {
+		d := demoProposal(time.Now())
+		page(w, r, pageData{Title: i18n.T("Proposals", "Propuestas"), Proposals: []proposalRow{d.proposalRow}, MCP: true})
+	})
+	mux.HandleFunc("GET /proposals/{id}", func(w http.ResponseWriter, r *http.Request) {
+		d := demoProposal(time.Now())
+		page(w, r, pageData{Title: i18n.T("Proposal", "Propuesta"), Proposal: &d})
 	})
 	mux.HandleFunc("GET /hardware", func(w http.ResponseWriter, r *http.Request) {
 		page(w, r, pageData{Title: "Hardware"})
@@ -244,4 +255,24 @@ func ServeDemo(ctx context.Context, addr string, logger *slog.Logger) error {
 		return err
 	}
 	return httpserver.Run(ctx, addr, h, logger)
+}
+
+// demoProposal es una propuesta inventada: Radarr, que en el demo está caído
+// porque su puerto ya lo usa otro.
+func demoProposal(now time.Time) proposalDetail {
+	at := now.Add(-20 * time.Minute)
+	row := proposalRowOf(store.Proposal{
+		ID: 1, Host: "debian-vm", Project: "media", Service: "media/radarr", Kind: store.ProposalChange,
+		State: store.ProposalPending, Created: at, Changed: at,
+	}, map[string]string{"media/radarr": "Radarr"})
+	return proposalDetail{
+		proposalRow: row, StackHref: "/", ServiceHref: "",
+		Reason: i18n.T("Radarr cannot start because port 8080 of the host already belongs to qBittorrent. Its own port, 7878, is free.",
+			"Radarr no arranca porque el puerto 8080 del host ya es de qBittorrent. El suyo, el 7878, está libre."),
+		Evidence: "Bind for 0.0.0.0:8080 failed: port is already allocated",
+		Diff:     "@@ -14,5 +14,5 @@\n     environment:\n       API_KEY: " + redact.Mark() + "\n     ports:\n-      - \"8080:7878\"\n+      - \"7878:7878\"",
+		Command:  "docker compose up -d",
+		Risks:    []proposalRisk{{Text: riskText(proposal.Risk{Kind: proposal.RiskPort, Service: "radarr"}), Value: "7878:7878"}},
+		Expires:  rfc3339(at.Add(proposalTTL)),
+	}
 }

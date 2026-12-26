@@ -10,6 +10,7 @@
   import { tr } from "$lib/i18n.ts";
   import { cambiarURL } from "$lib/ruta.svelte.ts";
   import { onMount } from "svelte";
+  import Bot from "@lucide/svelte/icons/bot";
   import CircleAlert from "@lucide/svelte/icons/circle-alert";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import FileCode from "@lucide/svelte/icons/file-code";
@@ -28,6 +29,7 @@
   import * as Empty from "$lib/components/ui/empty/index.ts";
   import Estado from "$lib/components/Estado.svelte";
   import Grafico from "$lib/components/Grafico.svelte";
+  import FilaPropuesta from "$lib/components/FilaPropuesta.svelte";
   import Logs from "$lib/components/Logs.svelte";
   import Rangos from "$lib/components/Rangos.svelte";
   import Sigla from "$lib/components/Sigla.svelte";
@@ -125,6 +127,7 @@
           <Estado estado={estadoContenedor(c)} soloPunto />{c.name} · {c.state}{c.health ? " (" + c.health + ")" : ""}{c.restarts ? " · " + c.restarts + " reinicios" : ""}
         </Badge>
       {/each}
+      {#if svc.proposalsHref}<Badge variant="outline" href={svc.proposalsHref}><Bot />{tr("Earlier proposals", "Propuestas anteriores")}</Badge>{/if}
       {#each svc.members ?? [] as m (m.href + m.name)}
         <Badge variant="outline" href={m.href} title={stateLabel(m.state)}><Estado estado={m.state} soloPunto />{m.name}</Badge>
       {/each}
@@ -136,6 +139,8 @@
         <div class="flex flex-col">{#each svc.reasons as r (r)}<span>{r}</span>{/each}</div>
       </div>
     {/if}
+
+    {#if svc.proposal}<FilaPropuesta fila={svc.proposal} />{/if}
 
     {#if pestanias.length > 1}
       <nav class="flex gap-1 border-b" aria-label={tr("Service tabs", "Pestañas del servicio")}>

@@ -99,6 +99,7 @@ export const simbolos: Record<string, Component> = {
   monitor_heart: HeartPulse,
   speed: Gauge,
   swap_horiz: ArrowLeftRight,
+  smart_toy: Bot,
   sync: RefreshCw,
   movie: Film,
   live_tv: Tv,
@@ -137,7 +138,6 @@ export const simbolos: Record<string, Component> = {
   lan: Network,
   wifi: Wifi,
   print: Printer,
-  smart_toy: Bot,
   lightbulb: Lightbulb,
   sensors: Radio,
   bolt: Zap,
@@ -167,7 +167,7 @@ export const simbolos: Record<string, Component> = {
   receipt: Receipt,
 };
 
-export const delHub: readonly string[] = ["deployed_code", "stacks", "settings", "schedule", "inventory_2", "computer", "public", "folder_open", "hard_drive", "memory_alt", "thermostat", "cloud_off", "monitor_heart", "speed", "swap_horiz"];
+export const delHub: readonly string[] = ["deployed_code", "stacks", "settings", "schedule", "inventory_2", "computer", "public", "folder_open", "hard_drive", "memory_alt", "thermostat", "cloud_off", "monitor_heart", "speed", "swap_horiz", "smart_toy"];
 
 // simbolo devuelve el ícono de Lucide de un nombre de Material, o null.
 export function simbolo(nombre: string | null | undefined): Component | null {

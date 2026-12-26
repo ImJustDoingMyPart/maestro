@@ -5,17 +5,22 @@
   deshabilitado.
 -->
 <script lang="ts">
+  import Bot from "@lucide/svelte/icons/bot";
   import Download from "@lucide/svelte/icons/download";
   import Languages from "@lucide/svelte/icons/languages";
   import * as Item from "$lib/components/ui/item/index.ts";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.ts";
   import { Button } from "$lib/components/ui/button/index.ts";
   import { lang, tr } from "$lib/i18n.ts";
+  import type { PageData } from "$lib/api.gen.ts";
   import { post } from "$lib/api.ts";
+  import { cargar } from "$lib/cargar.svelte.ts";
   import Marco from "./Marco.svelte";
   import Aviso from "./Aviso.svelte";
 
   let { demo = false }: { demo?: boolean } = $props();
+
+  const pagina = cargar<Pick<PageData, "mcp">>("/settings");
 
   // Cada idioma se nombra en su propia lengua.
   const idiomas = [
@@ -55,6 +60,16 @@
       </Item.Content>
       <Item.Actions>
         <Button variant="outline" size="sm" href="/export">{tr("Open", "Abrir")}</Button>
+      </Item.Actions>
+    </Item.Root>
+    <Item.Root variant="outline">
+      <Item.Media variant="icon"><Bot /></Item.Media>
+      <Item.Content>
+        <Item.Title>{tr("AI agents (MCP)", "Agentes de IA (MCP)")}</Item.Title>
+        <Item.Description>{pagina.data?.mcp === false ? tr("Off: it needs mcp_token in maestro.yaml.", "Apagado: hace falta mcp_token en maestro.yaml.") : tr("They read reports and propose fixes that you approve.", "Leen informes y proponen arreglos que aprobás vos.")}</Item.Description>
+      </Item.Content>
+      <Item.Actions>
+        <Button variant="outline" size="sm" href="/proposals">{tr("Proposals", "Propuestas")}</Button>
       </Item.Actions>
     </Item.Root>
   </Item.Group>
