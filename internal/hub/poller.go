@@ -40,6 +40,8 @@ type HostStatus struct {
 	OK     bool      `json:"ok"`
 	Err    string    `json:"err"`    // vacío si OK
 	LastOK time.Time `json:"lastOK"` // cero si nunca respondió
+	// Personal viene de la config (ver config.Host).
+	Personal bool `json:"personal"`
 }
 
 // Discovered es algo que un agent encontró y que no va solo a la portada:
@@ -129,6 +131,9 @@ func NewPoller(cfg *config.Config, logger *slog.Logger) *Poller {
 	}
 	p := newPoller(agents, cfg.FileServices(), logger)
 	p.layout = fileLayout{Stacks: cfg.Stacks, Groups: cfg.Groups}
+	for name, h := range cfg.Hosts {
+		p.hosts[name].status.Personal = h.Personal
+	}
 	return p
 }
 
@@ -361,7 +366,7 @@ func (p *Poller) poll(ctx context.Context) {
 		if wasFailing {
 			p.logger.Info("agent responding again", "host", r.host)
 		}
-		h.status = HostStatus{Name: r.host, OK: true, LastOK: now}
+		h.status = HostStatus{Name: r.host, OK: true, LastOK: now, Personal: h.status.Personal}
 		h.containers = r.cs
 		switch {
 		case r.sys != nil:

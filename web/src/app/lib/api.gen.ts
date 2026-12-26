@@ -316,6 +316,7 @@ export interface HostStatus {
   ok: boolean;
   err: string;
   lastOK: GoTime;
+  personal: boolean;
 }
 
 export interface HwCard {

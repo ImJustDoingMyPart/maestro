@@ -101,6 +101,10 @@ type Host struct {
 	// hexadecimal, con o sin ":"). Con ella se acepta ese certificado y
 	// ningún otro, aunque sea autofirmado. Vacía: se valida con las CA.
 	CertSHA256 string `yaml:"cert_sha256"`
+	// Personal marca una PC de uso diario: que no responda no es un
+	// problema (está apagada o suspendida), no avisa por memoria y cada
+	// sensor se mide contra el límite que declara.
+	Personal bool `yaml:"personal"`
 }
 
 // String no muestra el token, para que un fmt.Println o un %v en un error
