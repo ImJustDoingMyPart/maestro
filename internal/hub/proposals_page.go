@@ -29,7 +29,9 @@ type proposalRow struct {
 	Href    string `json:"href"`
 	Service string `json:"service"` // nombre
 	Stack   string `json:"stack"`   // "<host> · <proyecto>"
-	Kind    string `json:"kind"`    // en palabras
+	Host    string `json:"host"`
+	Project string `json:"project"`
+	Kind    string `json:"kind"` // en palabras
 	State   string `json:"state"`
 	Label   string `json:"label"` // el estado en palabras
 	Level   State  `json:"level"` // el color del punto
@@ -53,6 +55,7 @@ type proposalDetail struct {
 	Reason      string         `json:"reason"`
 	Evidence    string         `json:"evidence"`
 	Unverified  []string       `json:"unverified"` // líneas de la evidencia que no están en los informes
+	Services    []string       `json:"services"`   // los del compose que cambian
 	Diff        string         `json:"diff"`
 	Command     string         `json:"command"` // lo que se corre al aprobar
 	Risks       []proposalRisk `json:"risks"`
@@ -184,7 +187,7 @@ func proposalRowOf(p store.Proposal, names map[string]string) proposalRow {
 		name = p.Service
 	}
 	return proposalRow{
-		ID: p.ID, Href: proposalPath(p.ID), Service: name, Stack: p.Host + " · " + p.Project,
+		ID: p.ID, Href: proposalPath(p.ID), Service: name, Stack: p.Host + " · " + p.Project, Host: p.Host, Project: p.Project,
 		Kind: proposalKindLabel(p.Kind), State: string(p.State), Label: proposalStateLabel(p.State), Level: proposalLevel(p.State),
 		Open: p.State.Open(), Created: rfc3339(p.Created), Changed: rfc3339(p.Changed), Detail: p.Detail,
 	}
@@ -194,7 +197,7 @@ func (s *server) proposalDetail(ctx context.Context, p store.Proposal) proposalD
 	d := proposalDetail{
 		proposalRow: proposalRowOf(p, s.serviceNames(ctx)),
 		StackHref:   stackPath(p.Host, p.Project),
-		Reason:      p.Reason, Evidence: p.Evidence, Unverified: p.Unverified, Diff: p.Diff, Warnings: p.Warnings,
+		Reason:      p.Reason, Evidence: p.Evidence, Unverified: p.Unverified, Services: p.Services, Diff: p.Diff, Warnings: p.Warnings,
 		Output: p.Output, Commit: p.Commit, CanRevert: revertible(p),
 		Command: "docker compose up -d",
 	}
@@ -359,7 +362,7 @@ func (s *server) proposalNotifications(ctx context.Context, since time.Time) (ac
 		row := proposalRowOf(p, names)
 		return apiNotification{
 			ID: "p" + strconv.FormatInt(p.ID, 10), Level: row.Level, Icon: "smart_toy",
-			Title:  row.Service + i18n.T(": proposed fix", ": arreglo propuesto"),
+			Title:  row.Project + i18n.T(": proposed fix", ": arreglo propuesto"),
 			Detail: row.Label + " · " + row.Kind, Href: row.Href, At: row.Changed, at: p.Changed,
 		}
 	}

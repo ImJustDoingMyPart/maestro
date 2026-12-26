@@ -61,6 +61,9 @@ export interface ApiCard {
   hiddenLocked: boolean;
   alert: boolean;
   alertLocked: boolean;
+  canBeOff: boolean;
+  onDemand: boolean;
+  onDemandLocked: boolean;
   upHref?: string;
   host: string;
   cpu: number | null;
@@ -98,6 +101,8 @@ export interface ApiMember {
   hiddenLocked: boolean;
   alert: boolean;
   alertLocked: boolean;
+  onDemand: boolean;
+  onDemandLocked: boolean;
   state: State;
   stateLabel: string;
   reason: string;
@@ -383,6 +388,8 @@ export interface MemberRow {
   hiddenLocked: boolean;
   alert: boolean;
   alertLocked: boolean;
+  onDemand: boolean;
+  onDemandLocked: boolean;
   state: State;
   reason: string;
 }
@@ -449,6 +456,8 @@ export interface ProposalDetail {
   href: string;
   service: string;
   stack: string;
+  host: string;
+  project: string;
   kind: string;
   state: string;
   label: string;
@@ -462,6 +471,7 @@ export interface ProposalDetail {
   reason: string;
   evidence: string;
   unverified: string[] | null;
+  services: string[] | null;
   diff: string;
   command: string;
   risks: ProposalRisk[] | null;
@@ -483,6 +493,8 @@ export interface ProposalRow {
   href: string;
   service: string;
   stack: string;
+  host: string;
+  project: string;
   kind: string;
   state: string;
   label: string;
@@ -534,6 +546,9 @@ export interface ServiceCard {
   hiddenLocked: boolean;
   alert: boolean;
   alertLocked: boolean;
+  canBeOff: boolean;
+  onDemand: boolean;
+  onDemandLocked: boolean;
   host: string;
   cpu: number | null;
   mem: number | null;

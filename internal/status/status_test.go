@@ -332,3 +332,47 @@ func TestEvaluateUnit(t *testing.T) {
 		})
 	}
 }
+
+// Un servicio que puede estar apagado es Detenido si alguien lo paró, y Caído
+// si se cayó solo. Los tres exit codes son los que deja el stack de Frigate
+// en un apagado normal.
+func TestPuedeEstarApagado(t *testing.T) {
+	exited := func(code int, f func(*Container)) Container {
+		c := Container{Name: "a", State: "exited", ExitCode: code}
+		if f != nil {
+			f(&c)
+		}
+		return c
+	}
+	policy := func(p string) func(*Container) { return func(c *Container) { c.RestartPolicy = p } }
+	falla := []Check{{Kind: "http", Results: 9, Failures: 9, Detail: "no resuelve a"}}
+	for _, tt := range []struct {
+		name string
+		c    Container
+		want State
+	}{
+		{"docker stop, exit 143", exited(143, policy("unless-stopped")), Stopped},
+		{"docker stop, exit 2", exited(2, policy("unless-stopped")), Stopped},
+		{"docker stop visto por el agent, sin política", exited(2, func(c *Container) { c.StopRequested = true }), Stopped},
+		{"terminó bien, sin política", exited(0, policy("no")), Stopped},
+		{"se cayó y nadie lo levanta", exited(1, policy("no")), Down},
+		{"agotó los reintentos", exited(1, policy("on-failure")), Down},
+		{"sin memoria", exited(137, func(c *Container) { c.OOMKilled = true }), Down},
+		{"no pudo arrancar", exited(128, func(c *Container) { c.RestartPolicy = "always"; c.Error = "port is already allocated" }), Down},
+		{"reiniciándose", Container{Name: "a", State: "restarting", ExitCode: 1, RestartPolicy: "always"}, Down},
+		{"prendido y sin contestar", Container{Name: "a", State: "running"}, Down},
+	} {
+		in := Input{FromContainers: true, HostOK: true, OnDemand: true, Containers: []Container{tt.c}, Checks: falla}
+		if got := Evaluate(in, time.Now(), DefaultParams); got.State != tt.want {
+			t.Errorf("%s: %+v, quería %s", tt.name, got, tt.want)
+		}
+		in.OnDemand = false
+		if got := Evaluate(in, time.Now(), DefaultParams); got.State != Down {
+			t.Errorf("%s, sin la opción: %+v, quería down", tt.name, got)
+		}
+	}
+	bajado := Input{FromContainers: true, HostOK: true, OnDemand: true, StackDown: true, Checks: falla}
+	if got := Evaluate(bajado, time.Now(), DefaultParams); got.State != Stopped {
+		t.Errorf("stack bajado: %+v", got)
+	}
+}

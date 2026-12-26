@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -200,6 +201,27 @@ func Risks(before, after string) []Risk {
 			}
 		}
 	}
+	return out
+}
+
+// Changed son los servicios que una versión del compose cambia respecto de
+// otra, agrega o saca, ordenados.
+func Changed(before, after string) []string {
+	b, _ := parse(before)
+	a, _ := parse(after)
+	was, now := mapping(b["services"]), mapping(a["services"])
+	var out []string
+	for name, svc := range now {
+		if old, ok := was[name]; !ok || !reflect.DeepEqual(old, svc) {
+			out = append(out, name)
+		}
+	}
+	for name := range was {
+		if _, ok := now[name]; !ok {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
 	return out
 }
 

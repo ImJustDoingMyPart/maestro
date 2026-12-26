@@ -90,7 +90,7 @@ export MAESTRO_TOKEN_VM="$MAESTRO_AGENT_TOKEN"
 Cards by group. Groups follow the order you gave them (by dragging, or with `groups:` in the file) and then go by name, ignoring case, with "Other" (cards without a group) always last. Cards follow the order you dragged them into and then go by name. The page refreshes every 15 seconds.
 
 - **All cards have the same shape.** On top, the logo, the name and a second line (the reason if something is wrong, otherwise the description); below, the state and four buttons always in the same place: services in the stack, Metrics, Compose and Open. A button that does not apply to a card is greyed out in its spot. Name and second line are cut with "…" (hover to read them in full), so content never changes the size of a card.
-- **One stack, one card.** A compose project with more than one service is a single card (Immich, not its five containers). If only one of its services has a link, the card takes its name, group, logo and link; otherwise, the project name and the first group declared by any of its services. Its status light is the worst of its services, with that service's reason. Tapping it (or its button with the number of services) unfolds the services, each with its own light and a link to its page. The home page remembers which cards are unfolded for as long as the browser tab lives. A card of a single service leads to its page.
+- **One stack, one card.** A compose project with more than one service is a single card (Immich, not its five containers). If only one of its services has a link, the card takes its name, group, logo and link; otherwise, the project name and the first group declared by any of its services. Its status light is the worst of its services, with that service's reason or, if several are failing, how many ("3 of 4 services down"). The arrow unfolds the services, the failing ones first, each with its own light, its reason and a link to its page. The home page remembers which cards are unfolded for as long as the browser tab lives. A card of a single service leads to its page.
 - **Taking a service out of its stack.** A service moves from its stack's card to one of its own with "Take out of the stack" in its menu, with `maestro.separate: "true"` or with `separate: true` in the file; "Back to the stack" returns it.
 - **Three-dot menu** at the top right of each card, and on each service inside a stack: **Rename**, **Move to group** (a group that does not exist is created; empty goes to Other; "Original group" returns to the one from the labels), **Take out of the stack** or **Back to the stack**, **Edit** (only external services created from the interface) and **Hide**. While a menu or a dialog is open, the home page does not refresh.
 - **Hiding** only takes a card off the home page. Its state is still computed and the service page still exists. `/hidden` lists what is hidden, with a button to show it again. `maestro.ignore` is different, because it removes the service from the catalog.
@@ -165,7 +165,10 @@ The state of a service:
 | Down | a container is not running; an HTTP, TCP or DNS check failed 3 times in a row (like Uptime Kuma with 3 retries); a push did not arrive or reported a failure |
 | Degraded | a container is `unhealthy` or restarted less than 10 minutes ago; a check failed fewer than 3 times; a certificate expires in less than 14 days |
 | No data | the agent of its host does not answer and there are no check results; a container is `starting`; a service of your own whose checks have not run yet |
+| Stopped | a systemd unit, an LXC or a VM that is off; a stack that is down; a container that can be off (see below) |
 | Up | none of the above |
+
+**Services that can be off.** Some containers are switched on and off by a script or by hand, such as a recorder that only runs while its camera is plugged in. With "Can be off" in the service's menu, `maestro.on_demand: "true"` or `on_demand: true` in the file, stopping it leaves it as Stopped, without an alert, and its checks wait until it is back. It still goes Down if it crashes, cannot start or does not answer while running. Maestro tells the two apart by whether someone asked for the stop and by the restart policy: with `restart: unless-stopped` or `always`, Docker brings back a container that crashed, so one that stays stopped was stopped on purpose. With any other policy, an unseen stop counts as intended if the exit code is 0, 130 or 143. If a script does the switching, leave the option off in its own container, so you know when it goes down.
 
 Every state change is stored with its reason (`check http failing: timeout (10s)`, `jellyfin stopped (exit 137)`, `responding again`). Lacking data is not a change: if the agent stops answering and comes back with everything the same, nothing is recorded. A restart is a new start time on a container that was running; if it was stopped, bringing it up again is a start and does not count. Docker clears the exit code on start, so the agent listens to Docker's `die` events and sends the last exit code of each container, which is how the reason says `restarted (exit 137)`. When the hub starts, a container that ended and started again within a minute counts as restarted even if the hub did not see it.
 
@@ -325,6 +328,7 @@ A compose service is identified as `<project>/<service>`, for instance `media-st
 | `maestro.check.timeout` | how long to wait for the answer | | `10s` |
 | `maestro.alert` | `true`/`false`: alert by Telegram (see "Telegram alerts") | | `true` if it has checks |
 | `maestro.ignore` | `true`: neither show nor watch it | | shown |
+| `maestro.on_demand` | `true`: it can be off without counting as down | | stopped is down |
 | `maestro.separate` | `true`: its own card, outside its stack's | | in the stack's card |
 
 An unknown `maestro.*` key or an invalid value is ignored and logged once. The push check has no label, since its token is a secret and goes in `maestro.yaml`.
@@ -349,6 +353,7 @@ See [`maestro.example.yaml`](maestro.example.yaml). It has these keys and sectio
 | `check` | `{http, expect, redirects, tcp, dns, resolver, push, interval, timeout}` (see below) | all |
 | `alert`, `ignore` | `true`/`false` | all |
 | `separate` | `true`/`false` | compose services |
+| `on_demand` | `true`/`false` | compose services |
 | `hidden` | `true`: not shown on the home page; `false`: cannot be hidden from the interface | all |
 | `host` | name of a host in `hosts` | your own only |
 | `unit` | systemd unit | your own only |

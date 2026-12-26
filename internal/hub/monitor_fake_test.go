@@ -43,6 +43,7 @@ func (f *fakeMonitor) Recovered(id string, since time.Time) (bool, string) {
 	return st.State == status.Up, st.Reason()
 }
 func (f *fakeMonitor) Recheck(string, time.Time)    {}
+func (f *fakeMonitor) ReloadOnDemand()              {}
 func (f *fakeMonitor) Checks(id string) []CheckView { return f.checks[id] }
 func (f *fakeMonitor) Push(token string, down bool, msg string) bool {
 	if f.tokens[token] {

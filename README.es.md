@@ -90,7 +90,7 @@ export MAESTRO_TOKEN_VM="$MAESTRO_AGENT_TOKEN"
 Tarjetas por grupo. Los grupos van en el orden que se les dio (arrastrando o con `groups:` en el archivo) y después por nombre, sin distinguir mayúsculas, con "Otros" (las tarjetas sin grupo) siempre al final; las tarjetas, en el orden en que se las arrastró y después por nombre. Se refresca cada 15 segundos.
 
 - **Todas las tarjetas tienen la misma forma.** Arriba el logo, el nombre y una segunda línea (el motivo si algo anda mal, si no la descripción); abajo el estado y cuatro botones siempre en el mismo lugar: servicios del stack, Métricas, Compose y Abrir. El que no aplica a esa tarjeta queda apagado en su lugar, así dos tarjetas no se ven distintas por tener distintas cosas. Nombre y segunda línea se cortan con "…" (el texto entero queda al pasar el mouse): el contenido no cambia el tamaño de la tarjeta.
-- **Un stack, una tarjeta.** Un proyecto de compose con más de un servicio es una sola tarjeta (Immich, no sus cinco contenedores). Si uno solo de sus servicios tiene link, la tarjeta toma su nombre, grupo, logo y link; si no, el nombre del proyecto y el primer grupo que declare alguno de sus servicios. Su semáforo es el peor de sus servicios, con el motivo de ese servicio. Al tocarla (o su botón con la cantidad de servicios) se despliegan sus servicios, cada uno con su semáforo y el link a su página. La portada recuerda qué tarjetas están desplegadas mientras dure la pestaña del navegador. Una tarjeta de un servicio suelto lleva a su página.
+- **Un stack, una tarjeta.** Un proyecto de compose con más de un servicio es una sola tarjeta (Immich, no sus cinco contenedores). Si uno solo de sus servicios tiene link, la tarjeta toma su nombre, grupo, logo y link; si no, el nombre del proyecto y el primer grupo que declare alguno de sus servicios. Su semáforo es el peor de sus servicios, con el motivo de ese servicio o, si fallan varios, cuántos ("3 de 4 servicios caídos"). La flecha despliega los servicios, primero los que fallan, cada uno con su semáforo, su motivo y el link a su página. La portada recuerda qué tarjetas están desplegadas mientras dure la pestaña del navegador. Una tarjeta de un servicio suelto lleva a su página.
 - **Sacar del stack.** Un servicio sale de la tarjeta de su stack a una propia con "Sacar del stack" en su menú, con `maestro.separate: "true"` o con `separate: true` en el archivo; "Volver al stack" lo devuelve.
 - **Menú de tres puntos** arriba a la derecha de cada tarjeta, y en cada servicio dentro de un stack: **Cambiar nombre**, **Mover a grupo** (uno que no existe se crea; vacío va a Otros; "Grupo original" vuelve al de los labels), **Sacar del stack** o **Volver al stack**, **Editar** (solo los servicios externos creados desde la interfaz) y **Ocultar**. Mientras un menú o un diálogo están abiertos, la portada no se refresca.
 - **Ocultar.** Ocultar solo la saca de la portada: el estado se sigue calculando y la página del servicio sigue existiendo. `/hidden` lista lo oculto, con un botón para mostrarlo de nuevo. Es distinto de `maestro.ignore`, que saca al servicio del catálogo.
@@ -165,7 +165,10 @@ El estado de un servicio:
 | Caído | un contenedor no corre; un check HTTP, TCP o DNS falló 3 veces seguidas (como Uptime Kuma con 3 reintentos); un push no llegó o avisó una falla |
 | Degradado | un contenedor está `unhealthy` o reinició hace menos de 10 minutos; un check falló menos de 3 veces; un certificado vence en menos de 14 días |
 | Sin datos | el agent de su host no responde y no hay checks con resultados; un contenedor está arrancando (`starting`); un servicio propio cuyos checks todavía no corrieron |
+| Detenido | una unidad de systemd, una LXC o una VM apagada; un stack bajado; un contenedor que puede estar apagado (ver abajo) |
 | Arriba | ninguna de las anteriores |
+
+**Servicios que pueden estar apagados.** A algunos contenedores los prende y los apaga un script o una persona, como un grabador que solo corre mientras su cámara está enchufada. Con "Puede estar apagado" en el menú del servicio, `maestro.on_demand: "true"` u `on_demand: true` en el archivo, pararlo lo deja Detenido, sin aviso, y sus checks esperan a que vuelva. Sigue pasando a Caído si se cae solo, si no puede arrancar o si no contesta estando prendido. Maestro los distingue por si alguien pidió pararlo y por la política de reinicio: con `restart: unless-stopped` o `always`, Docker vuelve a levantar un contenedor que se cayó, así que uno que sigue detenido lo pararon a propósito. Con otra política, una parada que no se vio cuenta como pedida si el exit code es 0, 130 o 143. Si el que prende y apaga es un script, conviene dejar la opción sin marcar en su propio contenedor, para enterarte cuando se cae.
 
 Cada cambio de estado se guarda con su motivo (`check http falla: timeout (10s)`, `jellyfin detenido (exit 137)`, `volvió a responder`). No tener datos no es un cambio: si el agent deja de responder y vuelve con todo igual, no queda nada. Un reinicio es una hora de arranque nueva en un contenedor que estaba corriendo; si estaba detenido, volver a levantarlo es un arranque y no cuenta. Docker borra el exit code al arrancar, así que el agent escucha los eventos `die` de Docker y manda el último exit code de cada contenedor: con eso el motivo dice `reiniciado (exit 137)`. Al arrancar el hub, un contenedor que terminó y volvió a arrancar en menos de un minuto cuenta como reiniciado aunque el hub no lo haya visto.
 
@@ -325,6 +328,7 @@ Un servicio de compose se identifica como `<proyecto>/<servicio>`, por ejemplo `
 | `maestro.check.timeout` | cuánto esperar la respuesta | | `10s` |
 | `maestro.alert` | `true`/`false`: avisar por Telegram (ver "Avisos a Telegram") | | `true` si tiene checks |
 | `maestro.ignore` | `true`: no mostrarlo ni vigilarlo | | se muestra |
+| `maestro.on_demand` | `true`: puede estar apagado sin contar como caído | | detenido es caído |
 | `maestro.separate` | `true`: tarjeta propia, fuera de la de su stack | | en la tarjeta del stack |
 
 Una clave `maestro.*` desconocida o un valor inválido se ignora y queda en el log una vez. El check push no tiene label: su token es un secreto y va en `maestro.yaml`.
@@ -349,6 +353,7 @@ Ver [`maestro.example.yaml`](maestro.example.yaml). Tiene estas claves y seccion
 | `check` | `{http, expect, redirects, tcp, dns, resolver, push, interval, timeout}` (ver abajo) | todos |
 | `alert`, `ignore` | `true`/`false` | todos |
 | `separate` | `true`/`false` | servicios de compose |
+| `on_demand` | `true`/`false` | servicios de compose |
 | `hidden` | `true`: no se muestra en la portada; `false`: no se oculta desde la interfaz | todos |
 | `host` | nombre de un host de `hosts` | solo propios |
 | `unit` | unidad systemd | solo propios |

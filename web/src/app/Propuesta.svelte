@@ -56,7 +56,7 @@
   {#if p?.serviceHref}<Button size="sm" variant="outline" href={p.serviceHref}>{tr("See the service", "Ver el servicio")}</Button>{/if}
 {/snippet}
 
-<Marco titulo={p ? p.service + tr(": proposed fix", ": arreglo propuesto") : tr("Proposal", "Propuesta")} activo={tr("Settings", "Ajustes")} sub={p?.kind ?? ""} {acciones} {demo}>
+<Marco titulo={p ? p.project + tr(": proposed fix", ": arreglo propuesto") : tr("Proposal", "Propuesta")} activo={tr("Settings", "Ajustes")} sub={p?.kind ?? ""} {acciones} {demo}>
   <Aviso texto={error || pagina.error} />
   {#if p}
     <PropuestaCuerpo {p} ocupado={ocupado || demo} aprobar={() => hacer("approve")} rechazar={(motivo) => hacer("reject", { reason: motivo })} revertir={() => hacer("revert")} />

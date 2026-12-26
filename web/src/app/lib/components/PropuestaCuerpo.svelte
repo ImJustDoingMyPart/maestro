@@ -103,13 +103,13 @@
   <Card.Content class="gap-6 py-4">
     {#if espera}
       <section class="flex flex-col gap-2">
-        {@render rotulo(tr("The problem, according to the agent", "El problema, según el agente"))}
+        {@render rotulo(tr("The problem in ", "El problema en ") + p.service + tr(", according to the agent", ", según el agente"))}
         <p class="nota break-words whitespace-pre-wrap">{p.reason}</p>
       </section>
       <section class="flex flex-col gap-2">
         {@render rotulo(tr("If you approve", "Si aprobás"))}
         <ul class="flex flex-col gap-2">
-          {#if p.diff}<li class="flex gap-2"><FilePen class="text-muted-foreground mt-0.5 size-4 shrink-0" />{tr("The compose file is changed", "Se cambia el compose")}</li>{/if}
+          {#if p.diff}<li class="flex gap-2"><FilePen class="text-muted-foreground mt-0.5 size-4 shrink-0" /><span class="min-w-0 break-words">{tr("The compose file is changed", "Se cambia el compose")}{p.services?.length ? ": " + p.services.join(", ") : ""}</span></li>{/if}
           <li class="flex gap-2"><Terminal class="text-muted-foreground mt-0.5 size-4 shrink-0" /><span class="min-w-0 break-words">{tr("It runs ", "Corre ")}{p.command}{tr(" on the whole stack", " en todo el stack")}</span></li>
           {@render riesgos()}
         </ul>

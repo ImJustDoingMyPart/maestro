@@ -284,3 +284,11 @@ func TestRisksDeAfueraYComprobaciones(t *testing.T) {
 		}
 	}
 }
+
+func TestChanged(t *testing.T) {
+	before := "services:\n  a: {image: x}\n  b: {image: y}\n  c: {image: z}\nnetworks: {n: {}}\n"
+	after := "services:\n  # comentario\n  a: {image: x}\n  b: {image: y2}\n  d: {image: w}\nnetworks: {m: {}}\n"
+	if got := Changed(before, after); !slices.Equal(got, []string{"b", "c", "d"}) {
+		t.Errorf("Changed = %v", got)
+	}
+}

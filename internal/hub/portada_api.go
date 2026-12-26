@@ -76,6 +76,9 @@ type apiCard struct {
 	HiddenLocked   bool        `json:"hiddenLocked"`
 	Alert          bool        `json:"alert"`
 	AlertLocked    bool        `json:"alertLocked"`
+	CanBeOff       bool        `json:"canBeOff"`
+	OnDemand       bool        `json:"onDemand"`
+	OnDemandLocked bool        `json:"onDemandLocked"`
 	UpHref         string      `json:"upHref,omitempty"`
 	Host           string      `json:"host"`
 	CPU            *float64    `json:"cpu"` // porcentaje de un núcleo; null sin medición
@@ -92,6 +95,8 @@ type apiMember struct {
 	HiddenLocked   bool   `json:"hiddenLocked"`
 	Alert          bool   `json:"alert"`
 	AlertLocked    bool   `json:"alertLocked"`
+	OnDemand       bool   `json:"onDemand"`
+	OnDemandLocked bool   `json:"onDemandLocked"`
 	State          State  `json:"state"`
 	StateLabel     string `json:"stateLabel"`
 	Reason         string `json:"reason"`
@@ -132,6 +137,7 @@ func cardJSON(c serviceCard) apiCard {
 		NameLocked: c.NameLocked, GroupLocked: c.GroupLocked, Separated: c.Separated,
 		SeparateLocked: c.SeparateLocked, EditHref: c.EditHref, Found: c.Found,
 		HiddenLocked: c.HiddenLocked, Alert: c.Alert, AlertLocked: c.AlertLocked,
+		CanBeOff: c.CanBeOff, OnDemand: c.OnDemand, OnDemandLocked: c.OnDemandLocked,
 		UpHref: c.UpHref, Host: c.Host, CPU: c.CPU, Mem: c.Mem, Hours: c.Hours,
 	}
 	if ac.Hours == nil {
@@ -145,6 +151,7 @@ func cardJSON(c serviceCard) apiCard {
 			Key: m.Key, Name: m.Name, Href: m.Href, NameLocked: m.NameLocked,
 			SeparateLocked: m.SeparateLocked, HiddenLocked: m.HiddenLocked,
 			Alert: m.Alert, AlertLocked: m.AlertLocked,
+			OnDemand: m.OnDemand, OnDemandLocked: m.OnDemandLocked,
 			State: m.State, StateLabel: m.State.Label(), Reason: m.Reason,
 		})
 	}

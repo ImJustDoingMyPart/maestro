@@ -12,6 +12,7 @@
     | { kind: "move"; key: string; group: string }
     | { kind: "separate"; key: string; separate: "0" | "1" }
     | { kind: "alert"; key: string; alert: "0" | "1" }
+    | { kind: "on-demand"; key: string; on: "0" | "1" }
     | { kind: "unshow"; key: string }
     | { kind: "hide"; key: string }
     | { kind: "up"; href: string; name: string }
@@ -35,6 +36,8 @@
   import Unlink from "@lucide/svelte/icons/unlink";
   import BellRing from "@lucide/svelte/icons/bell-ring";
   import BellOff from "@lucide/svelte/icons/bell-off";
+  import Power from "@lucide/svelte/icons/power";
+  import PowerOff from "@lucide/svelte/icons/power-off";
   import Inbox from "@lucide/svelte/icons/inbox";
   import EyeOff from "@lucide/svelte/icons/eye-off";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.ts";
@@ -94,6 +97,11 @@
     <DropdownMenu.Item disabled={x.alertLocked} title={x.alertLocked ? archivo : undefined} onSelect={() => act({ kind: "alert", key: x.key, alert: x.alert ? "0" : "1" })}>
       {#if x.alert}<BellOff />{tr("Stop alerting", "Dejar de avisar")}{:else}<BellRing />{tr("Alert via Telegram", "Avisar por Telegram")}{/if}
     </DropdownMenu.Item>
+    {#if miembro || card.canBeOff}
+      <DropdownMenu.Item disabled={x.onDemandLocked} title={x.onDemandLocked ? archivo : undefined} onSelect={() => act({ kind: "on-demand", key: x.key, on: x.onDemand ? "0" : "1" })}>
+        {#if x.onDemand}<Power />{tr("Has to be always on", "Tiene que estar siempre prendido")}{:else}<PowerOff />{tr("Can be off", "Puede estar apagado")}{/if}
+      </DropdownMenu.Item>
+    {/if}
     <DropdownMenu.Separator />
     {#if !miembro && card.found}
       <DropdownMenu.Item onSelect={() => act({ kind: "unshow", key: card.key })}><Inbox />{tr("Back to the tray", "Volver a la bandeja")}</DropdownMenu.Item>

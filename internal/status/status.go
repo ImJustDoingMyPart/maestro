@@ -39,6 +39,29 @@ type Container struct {
 	RestartExit *int
 	// Error es por qué Docker no lo pudo arrancar; vacío si no falló.
 	Error string
+	// StopRequested: la última salida la pidió alguien (docker stop).
+	StopRequested bool
+	OOMKilled     bool
+	RestartPolicy string // "" si no se sabe
+}
+
+// offOnPurpose dice si un contenedor detenido lo paró alguien. Si no se vio
+// quién (el agent arrancó después), lo dice la política de reinicio: a uno
+// que se cae solo, Docker lo vuelve a levantar, y si sigue detenido es que lo
+// pararon. Sin una política así queda el exit code: 0, o el de SIGINT o
+// SIGTERM.
+func (c Container) offOnPurpose() bool {
+	switch {
+	case c.State != "exited" || c.Error != "":
+		return false
+	case c.StopRequested:
+		return true
+	case c.OOMKilled:
+		return false
+	case c.RestartPolicy == "always" || c.RestartPolicy == "unless-stopped":
+		return true
+	}
+	return c.ExitCode == 0 || c.ExitCode == 130 || c.ExitCode == 143
 }
 
 // Check es el estado acumulado de un check del servicio.
@@ -94,6 +117,10 @@ type Input struct {
 	StackDown bool
 	// StackBroken: el stack bajado tiene el compose roto.
 	StackBroken bool
+	// OnDemand: el servicio puede estar apagado. Un contenedor que alguien
+	// paró (offOnPurpose) es Detenido, "<name> apagado", y con todos así, o
+	// con el stack bajado, los checks no cuentan: no hay quién conteste.
+	OnDemand bool
 }
 
 // Params son los umbrales.
@@ -189,12 +216,16 @@ func Evaluate(in Input, now time.Time, p Params) Status {
 
 	if useContainers {
 		for _, c := range in.Containers {
-			if c.State == "created" && c.Error != "" {
+			if (c.State == "created" || c.State == "exited") && c.Error != "" {
 				down = append(down, c.Name+i18n.T(" could not start: ", " no pudo arrancar: ")+c.Error)
 				continue
 			}
 			if c.State == "created" {
 				unknown = append(unknown, c.Name+i18n.T(" starting", " arrancando"))
+				continue
+			}
+			if in.OnDemand && c.offOnPurpose() {
+				stopped = append(stopped, c.Name+i18n.T(" is off", " apagado"))
 				continue
 			}
 			if c.State != "running" {
@@ -224,9 +255,10 @@ func Evaluate(in Input, now time.Time, p Params) Status {
 		}
 	}
 
+	off := in.OnDemand && useContainers && len(stopped) == len(in.Containers) && (len(stopped) > 0 || in.StackDown)
 	withData := false
 	for _, ch := range in.Checks {
-		if ch.Results == 0 {
+		if ch.Results == 0 || off {
 			continue
 		}
 		withData = true

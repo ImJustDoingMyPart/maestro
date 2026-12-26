@@ -163,6 +163,8 @@ type prefStore interface {
 	SetSeparate(ctx context.Context, key string, separate *bool, at time.Time) error
 	Alerts(ctx context.Context) (map[string]bool, error)
 	SetAlert(ctx context.Context, key string, alert *bool, at time.Time) error
+	OnDemand(ctx context.Context) (map[string]bool, error)
+	SetOnDemand(ctx context.Context, key string, v bool, at time.Time) error
 	Externals(ctx context.Context) ([]store.External, error)
 	External(ctx context.Context, id string) (store.External, error)
 	CreateExternal(ctx context.Context, e store.External, name, group string, at time.Time) error
@@ -183,6 +185,7 @@ type monitorView interface {
 	RecentEvents(ctx context.Context, since time.Time) ([]store.StateEvent, error)
 	Subscribe(id string) (<-chan store.StateEvent, func())
 	Push(token string, down bool, msg string) bool
+	ReloadOnDemand()
 }
 
 type server struct {
@@ -324,6 +327,7 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	private.HandleFunc("POST /layout/groups", s.orderGroups)
 	private.HandleFunc("POST /separate", s.separate)
 	private.HandleFunc("POST /alert", s.setAlert)
+	private.HandleFunc("POST /on-demand", s.setOnDemand)
 	private.HandleFunc("GET /export", s.exportPage)
 	private.HandleFunc("GET /export.yaml", s.exportFile)
 	private.HandleFunc("GET /discovered", s.discoveredPage)

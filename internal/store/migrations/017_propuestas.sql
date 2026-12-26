@@ -19,6 +19,7 @@ CREATE TABLE proposals (
     base_hash   TEXT    NOT NULL, -- el compose para el que se propuso
     result_hash TEXT    NOT NULL, -- cómo queda; '' si no cambia el archivo
     ops         TEXT    NOT NULL, -- JSON de []proposal.Op
+    services    TEXT    NOT NULL, -- JSON: los servicios del compose que cambian
     diff        TEXT    NOT NULL,
     risks       TEXT    NOT NULL, -- JSON de []proposal.Risk
     warnings    TEXT    NOT NULL, -- JSON: avisos de docker compose config

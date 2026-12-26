@@ -17,7 +17,7 @@ func TestPropuestas(t *testing.T) {
 		Host: "vm", Project: "media", Service: "media/jellyfin", Kind: ProposalChange,
 		Reason: "motivo", Evidence: "evidencia", BaseHash: "a", ResultHash: "b",
 		Ops: []proposal.Op{{Line: 2, Old: []string{"x"}, New: []string{"y", "z"}}}, Diff: "-x\n+y",
-		Risks: []proposal.Risk{{Kind: proposal.RiskImage, Service: "jellyfin", Value: "x:2"}}, Warnings: []string{"aviso"},
+		Risks: []proposal.Risk{{Kind: proposal.RiskImage, Service: "jellyfin", Value: "x:2"}}, Warnings: []string{"aviso"}, Services: []string{"jellyfin"},
 		Created: t0,
 	}
 	id, err := s.AddProposal(ctx, p)

@@ -37,6 +37,13 @@ func demoGroups() []group {
 					{Name: "immich-server", State: StateUp},
 					{Name: "redis", State: StateDegraded, Reason: i18n.T("redis restarted (exit 137)", "redis reiniciado (exit 137)")},
 				}},
+			{Name: "Paperless", Description: i18n.T("Documents · 4 services", "Documentos · 4 servicios"), Icon: "description", URL: "https://docs.example.org",
+				State: StateDown, Members: []memberRow{
+					{Name: "broker", State: StateUp},
+					{Name: "database", State: StateDown, Reason: i18n.T("database restarting (exit 1)", "database reiniciándose (exit 1)")},
+					{Name: "tika", State: StateDown, Reason: i18n.T("tika stopped (exit 137)", "tika detenido (exit 137)")},
+					{Name: "webserver", State: StateDown, Reason: i18n.T("check http failing: timeout (10s)", "check http falla: timeout (10s)")},
+				}},
 			{Name: "Syncthing", Description: i18n.T("Folder sync", "Sincronización de carpetas"), Icon: "sync", URL: "https://sync.example.org", State: StateUp},
 		}},
 		{Name: "Media", Services: []serviceCard{
@@ -44,7 +51,12 @@ func demoGroups() []group {
 			{Name: "Sonarr", Description: i18n.T("Shows", "Series"), Icon: "live_tv", URL: "https://sonarr.example.org", State: StateUp},
 			{Name: "Radarr", Description: i18n.T("Movies", "Películas"), Icon: "theaters", URL: "https://radarr.example.org", State: StateDown},
 			{Name: "qBittorrent", Description: i18n.T("Downloads", "Descargas"), Icon: "download", URL: "https://qbit.example.org", State: StateUp},
-			{Name: "Frigate", Description: i18n.T("Security camera, shuts down without the camera", "Cámara de seguridad, se apaga sin la cámara"), Icon: "videocam", State: StateUnknown},
+			{Name: "Frigate", Description: i18n.T("Security camera, shuts down without the camera", "Cámara de seguridad, se apaga sin la cámara"), Icon: "videocam",
+				State: StateStopped, Members: []memberRow{
+					{Name: "camera-watch", State: StateUp},
+					{Name: "frigate", State: StateStopped, Reason: i18n.T("frigate is off", "frigate apagado"), OnDemand: true},
+					{Name: "mosquitto", State: StateStopped, Reason: i18n.T("mosquitto is off", "mosquitto apagado"), OnDemand: true},
+				}},
 		}},
 		{Name: i18n.T("Network", "Red"), Services: []serviceCard{
 			{Name: "AdGuard Home", Description: i18n.T("DNS and ad blocking", "DNS y bloqueo de publicidad"), Icon: "shield", URL: "https://adguard.example.org", State: StateUp},
@@ -78,11 +90,17 @@ func demoLive(now time.Time) []group {
 			for k := range c.Members {
 				m := &c.Members[k]
 				m.Key = c.Key + "/" + m.Name
+				if c.State != StateDegraded {
+					continue
+				}
 				m.State, m.Reason = StateUp, ""
 				if k == n%len(c.Members) {
 					m.State, m.Reason = StateDegraded, m.Name+i18n.T(" restarted (exit 137)", " reiniciado (exit 137)")
 					c.State, c.Reason = StateDegraded, m.Name+": "+m.Reason
 				}
+			}
+			if r := stackReason(c.Members); r != "" {
+				c.Reason = r
 			}
 			all = append(all, c)
 		}
@@ -272,6 +290,7 @@ func demoProposal(now time.Time) proposalDetail {
 		Evidence: "Bind for 0.0.0.0:8080 failed: port is already allocated",
 		Diff:     "@@ -14,5 +14,5 @@\n     environment:\n       API_KEY: " + redact.Mark() + "\n     ports:\n-      - \"8080:7878\"\n+      - \"7878:7878\"",
 		Command:  "docker compose up -d",
+		Services: []string{"radarr"},
 		Risks:    []proposalRisk{{Text: riskText(proposal.Risk{Kind: proposal.RiskPort, Service: "radarr"}), Value: "7878:7878"}},
 		Expires:  rfc3339(at.Add(proposalTTL)),
 	}

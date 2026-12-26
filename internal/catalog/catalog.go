@@ -35,6 +35,7 @@ type Container struct {
 	LastExitRequested bool
 	Error             string // por qué Docker no lo pudo arrancar
 	OOMKilled         bool   // lo mató el kernel por falta de memoria
+	RestartPolicy     string // "no", "always", "unless-stopped", "on-failure" o "" si no se sabe
 	Self              bool   // corre en él el hub o el agent de su host
 	Labels            map[string]string
 }
@@ -105,6 +106,7 @@ type FileService struct {
 	Alert       *bool
 	Ignore      *bool
 	Separate    *bool
+	OnDemand    *bool
 	// Hidden oculta (true) o fija como visible (false) la tarjeta en la
 	// portada. No cambia nada en el catálogo: lo aplica el hub.
 	Hidden *bool
@@ -144,6 +146,10 @@ type Service struct {
 	// interfaz no lo cambia.
 	Alert         bool
 	AlertFromFile bool
+	// OnDemand: puede estar apagado sin que sea una caída (algo lo prende y
+	// lo apaga). OnDemandFromFile: lo fija maestro.yaml.
+	OnDemand         bool
+	OnDemandFromFile bool
 	// Separate saca al servicio de la tarjeta de su stack en la portada:
 	// va en una tarjeta propia.
 	Separate bool
@@ -209,6 +215,7 @@ func New(logger *slog.Logger) *Catalog {
 //	Alert        maestro.alert ("true"/"false", strconv.ParseBool)
 //	Ignore       maestro.ignore (ídem)
 //	Separate     maestro.separate (ídem)
+//	OnDemand     maestro.on_demand (ídem)
 //
 // Un servicio ignorado (por label o por archivo) no aparece. Los contenedores
 // con el mismo ID son réplicas de un solo servicio; sus labels se toman de la
@@ -313,6 +320,7 @@ var etiquetasMaestro = map[string]bool{
 	"maestro.check.http.redirects": true, "maestro.check.tcp": true,
 	"maestro.check.interval": true, "maestro.check.timeout": true,
 	"maestro.alert": true, "maestro.ignore": true, "maestro.separate": true,
+	"maestro.on_demand": true,
 }
 
 // fromContainers arma el servicio de un grupo de réplicas (ya ordenadas por
@@ -372,6 +380,12 @@ func (c *Catalog) fromContainers(id string, reps []Container, fs FileService) (S
 	}
 	if fs.Alert != nil {
 		s.Alert, s.AlertFromFile = *fs.Alert, true
+	}
+	if v := c.boolLabel(labels, "maestro.on_demand"); v != nil {
+		s.OnDemand = *v
+	}
+	if fs.OnDemand != nil {
+		s.OnDemand, s.OnDemandFromFile = *fs.OnDemand, true
 	}
 	if sep := c.boolLabel(labels, "maestro.separate"); sep != nil {
 		s.Separate = *sep

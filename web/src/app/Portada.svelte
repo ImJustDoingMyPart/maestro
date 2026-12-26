@@ -39,7 +39,7 @@
   import { celu } from "$lib/celu.svelte.ts";
   import { bytes, cpu, plural, time } from "$lib/format.ts";
   import { sortable } from "$lib/sortable.ts";
-  import { stateLabel } from "$lib/states.ts";
+  import { peso, stateLabel } from "$lib/states.ts";
   import { cn } from "$lib/utils.ts";
   import { Badge } from "$lib/components/ui/badge/index.ts";
   import { Button } from "$lib/components/ui/button/index.ts";
@@ -55,6 +55,7 @@
   import Estado from "$lib/components/Estado.svelte";
   import Hoja from "$lib/components/Hoja.svelte";
   import Horas from "$lib/components/Horas.svelte";
+  import ServiciosStack from "$lib/components/ServiciosStack.svelte";
   import Sigla from "$lib/components/Sigla.svelte";
   import Detalle from "./Detalle.svelte";
   import Marco from "./Marco.svelte";
@@ -104,7 +105,6 @@
   let orden = $state<{ col: Columna; asc: boolean }>({ col: "", asc: true });
   const filtrando = $derived(vista !== "todos" || !!busqueda.trim() || estados.length > 0 || filtroGrupos.length > 0);
 
-  const peso: Record<string, number> = { down: 0, degraded: 1, unknown: 2, stopped: 3, up: 4 };
   const pasa = (c: ApiCard, g: ApiGroup) => {
     const q = busqueda.trim().toLowerCase();
     return (
@@ -124,7 +124,7 @@
     const filas = grupos.flatMap((g) => g.cards.filter((c) => pasa(c, g)));
     const k = orden.col;
     const val = (c: ApiCard): string | number =>
-      k === "nombre" ? c.name.toLowerCase() : k === "estado" ? (peso[c.state] ?? 2) : k === "cpu" ? (c.cpu ?? -1) : (c.mem ?? -1);
+      k === "nombre" ? c.name.toLowerCase() : k === "estado" ? peso(c.state) : k === "cpu" ? (c.cpu ?? -1) : (c.mem ?? -1);
     filas.sort((a, b) => {
       const x = val(a);
       const y = val(b);
@@ -141,6 +141,16 @@
     else orden = { col: "", asc: true };
   }
   const alternar = (lista: string[], v: string) => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v]);
+
+  // ---------- Stacks desplegados ----------
+  // Se recuerdan mientras dure la pestaña del navegador.
+  const CLAVE = "maestro-desplegados";
+  let desplegados = $state<string[]>(JSON.parse(sessionStorage.getItem(CLAVE) ?? "[]"));
+  const desplegado = (c: ApiCard) => !editando && c.members.length > 0 && desplegados.includes(c.key);
+  function desplegar(c: ApiCard) {
+    desplegados = alternar(desplegados, c.key);
+    sessionStorage.setItem(CLAVE, JSON.stringify(desplegados));
+  }
 
   // ---------- Detalle ----------
   let elegida = $state("");
@@ -188,6 +198,9 @@
         break;
       case "alert":
         avisar(await correr("/alert", { key: a.key, alert: a.alert }));
+        break;
+      case "on-demand":
+        avisar(await correr("/on-demand", { key: a.key, on: a.on }));
         break;
       case "unshow":
         avisar(await correr("/discovered/unshow", { key: a.key }));
@@ -309,6 +322,21 @@
       {c.reason && c.state !== "up" ? c.reason : c.description}
     </span>
   </div>
+{/snippet}
+
+{#snippet botonDesplegar(c: ApiCard)}
+  {#if c.members.length && !editando}
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      class="ms-auto shrink-0"
+      aria-expanded={desplegado(c)}
+      aria-label={tr("Services of ", "Servicios de ") + c.name}
+      onclick={(e: MouseEvent) => {
+        e.stopPropagation();
+        desplegar(c);
+      }}><ChevronRight class={cn("transition-transform", desplegado(c) && "rotate-90")} /></Button>
+  {/if}
 {/snippet}
 
 {#snippet botonesGrupo(g: ApiGroup)}
@@ -507,6 +535,7 @@
                     <div class="flex items-center gap-3">
                       <Sigla nombre={c.name} logo={c.logo} icono={c.icon} />
                       {@render nombreYMotivo(c)}
+                      {@render botonDesplegar(c)}
                     </div>
                   </Table.Cell>
                   <Table.Cell><Estado estado={c.state} /></Table.Cell>
@@ -518,6 +547,9 @@
                     {#if live}<MenuServicio card={c} {act} />{/if}
                   </Table.Cell>
                 </Table.Row>
+                {#if desplegado(c)}
+                  <tr class="border-b"><td colspan="7" class="ps-8 pe-2 pb-2"><div class="border-s ps-2"><ServiciosStack card={c} act={live ? act : undefined} /></div></td></tr>
+                {/if}
               {/each}
             </tbody>
           {/each}
@@ -532,11 +564,17 @@
         <section class="flex flex-col gap-2">
           <h2 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">{tr("Need attention", "Necesitan atención")}</h2>
           {#each mal as c (c.key)}
-            <button class={cn("flex items-start gap-3 rounded-caja p-3 text-start ring-1", c.state === "down" ? "ring-mal" : "ring-aviso")} onclick={() => (elegida = c.key)}>
-              <Sigla nombre={c.name} logo={c.logo} icono={c.icon} estado={c.state} />
-              {@render nombreYMotivo(c)}
-              <ChevronRight class="text-muted-foreground ms-auto size-4 shrink-0 self-center" />
-            </button>
+            <!-- Un stack se despliega acá mismo; uno solo no tiene qué. -->
+            <div class={cn("overflow-hidden rounded-caja ring-1", c.state === "down" ? "ring-mal" : "ring-aviso")}>
+              <div class="flex items-center gap-2 pe-2">
+                <button class="flex min-w-0 flex-1 items-center gap-3 p-3 text-start" onclick={() => (elegida = c.key)}>
+                  <Sigla nombre={c.name} logo={c.logo} icono={c.icon} estado={c.state} />
+                  {@render nombreYMotivo(c)}
+                </button>
+                {@render botonDesplegar(c)}
+              </div>
+              {#if desplegado(c)}<div class="border-t"><ServiciosStack card={c} act={live ? act : undefined} /></div>{/if}
+            </div>
           {/each}
         </section>
       {/if}

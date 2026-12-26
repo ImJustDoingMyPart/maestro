@@ -35,10 +35,13 @@ type memberRow struct {
 	SeparateLocked bool `json:"separateLocked"`
 	HiddenLocked   bool `json:"hiddenLocked"` // hidden viene del archivo
 	// Alert: avisa por Telegram. AlertLocked: eso viene del archivo.
-	Alert       bool   `json:"alert"`
-	AlertLocked bool   `json:"alertLocked"`
-	State       State  `json:"state"`
-	Reason      string `json:"reason"`
+	Alert       bool `json:"alert"`
+	AlertLocked bool `json:"alertLocked"`
+	// OnDemand: puede estar apagado. OnDemandLocked: eso viene del archivo.
+	OnDemand       bool   `json:"onDemand"`
+	OnDemandLocked bool   `json:"onDemandLocked"`
+	State          State  `json:"state"`
+	Reason         string `json:"reason"`
 }
 
 // stateRank ordena los estados de peor a mejor, para el semáforo de un
@@ -80,6 +83,9 @@ type uiPrefs struct {
 	// Alerts prende (true) o apaga (false) los avisos de un servicio,
 	// salvo que el archivo diga otra cosa.
 	Alerts map[string]bool
+	// OnDemand son los servicios que pueden estar apagados (true) o no
+	// (false), salvo que el archivo diga otra cosa.
+	OnDemand map[string]bool
 
 	// FileStacks y FileGroups son las secciones stacks: y groups: de
 	// maestro.yaml: ganan a lo de la interfaz.
@@ -156,6 +162,7 @@ func buildGroups(services []catalog.Service, statusOf func(id string) status.Sta
 			svc.Separate = v
 		}
 		svc.Alert = alertOn(svc, p.Alerts)
+		svc.OnDemand = onDemandOn(svc, p.OnDemand)
 		if svc.Source != catalog.SourceCompose || svc.Separate {
 			c := singleCard(svc, statusOf(svc.ID))
 			c.Separated = svc.Source == catalog.SourceCompose
@@ -282,6 +289,9 @@ func singleCard(svc catalog.Service, st status.Status) serviceCard {
 		HiddenLocked:   svc.Hidden != nil,
 		Alert:          svc.Alert,
 		AlertLocked:    svc.AlertFromFile,
+		CanBeOff:       svc.Source == catalog.SourceCompose || svc.Source == catalog.SourceContainer,
+		OnDemand:       svc.OnDemand,
+		OnDemandLocked: svc.OnDemandFromFile,
 		icon:           serviceHint(svc),
 		IconLocked:     svc.IconFromFile,
 		Host:           svc.Host,
@@ -389,6 +399,7 @@ func stackCard(host, project string, members []catalog.Service, statusOf func(st
 			Href: servicePath(m.ID), Name: m.Name, Key: serviceKey(m.ID), NameLocked: m.NameFromFile,
 			SeparateLocked: m.SeparateFromFile, HiddenLocked: m.Hidden != nil,
 			Alert: m.Alert, AlertLocked: m.AlertFromFile,
+			OnDemand: m.OnDemand, OnDemandLocked: m.OnDemandFromFile,
 			State: State(st.State), Reason: st.Reason(),
 		})
 		if r := stateRank(st.State); r > worst {
@@ -399,6 +410,9 @@ func stackCard(host, project string, members []catalog.Service, statusOf func(st
 				c.Reason = m.Name + ": " + st.Reason()
 			}
 		}
+	}
+	if r := stackReason(c.Members); r != "" {
+		c.Reason = r
 	}
 	slices.SortFunc(c.Members, func(a, b memberRow) int {
 		return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
@@ -412,6 +426,34 @@ func stackCard(host, project string, members []catalog.Service, statusOf func(st
 		}
 	}
 	return c
+}
+
+// stackReason resume un stack con más de un servicio mal, porque el motivo
+// de uno solo escondería a los demás: "3 de 4 servicios caídos". Vacío si
+// alcanza con el motivo del peor.
+func stackReason(members []memberRow) string {
+	var down, degraded, stopped int
+	for _, m := range members {
+		switch m.State {
+		case StateDown:
+			down++
+		case StateDegraded:
+			degraded++
+		case StateStopped:
+			stopped++
+		}
+	}
+	n, text := down+degraded, i18n.T("%d of %d services with problems", "%d de %d servicios con problemas")
+	switch {
+	case n == 0:
+		n, text = stopped, i18n.T("%d of %d services stopped", "%d de %d servicios detenidos")
+	case degraded == 0:
+		text = i18n.T("%d of %d services down", "%d de %d servicios caídos")
+	}
+	if n < 2 {
+		return ""
+	}
+	return fmt.Sprintf(text, n, len(members))
 }
 
 // foundKindLabel y kindIcon describen lo descubierto según su tipo.

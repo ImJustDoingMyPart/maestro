@@ -186,7 +186,7 @@ func (s *server) notifHistory(ctx context.Context, now time.Time, answered []api
 		}
 		for _, e := range events {
 			// Un servicio que ya no existe no tiene a dónde llevar.
-			if svc, ok := services[e.Service]; ok && alertOn(svc, p.Alerts) {
+			if svc, ok := services[e.Service]; ok && alertOn(svc, p.Alerts) && !(onDemandOn(svc, p.OnDemand) && routineSwitch(e)) {
 				items = append(items, eventNotification(svc, e))
 			}
 		}

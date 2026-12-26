@@ -146,6 +146,8 @@ type Service struct {
 	Ignore *bool `yaml:"ignore"`
 	// Separate saca a un servicio de compose de la tarjeta de su stack.
 	Separate *bool `yaml:"separate"`
+	// OnDemand: el contenedor puede estar apagado sin que sea una caída.
+	OnDemand *bool `yaml:"on_demand"`
 	// Hidden oculta (true) la tarjeta en la portada o la fija como
 	// visible (false). Distinto de ignore: se sigue vigilando.
 	Hidden *bool `yaml:"hidden"`
@@ -518,6 +520,7 @@ func (c *Config) FileServices() map[string]catalog.FileService {
 			Alert:       s.Alert,
 			Ignore:      s.Ignore,
 			Separate:    s.Separate,
+			OnDemand:    s.OnDemand,
 			Hidden:      s.Hidden,
 		}
 		if s.Check != nil {

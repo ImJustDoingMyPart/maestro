@@ -80,6 +80,10 @@ type Monitor struct {
 	current    map[string]status.Status  // último estado calculado
 	recorded   map[string]status.Status  // último estado guardado como evento
 	subs       map[string]map[chan store.StateEvent]struct{}
+	onDemand   map[string]bool // lo puesto desde la interfaz (onDemandOn)
+	// off son los servicios que pueden estar apagados y lo están, según la
+	// última vez que su host contestó: sus checks no dicen nada.
+	off map[string]bool
 }
 
 // NewMonitor arma el monitor y lee de la base lo que hace falta para seguir
@@ -98,6 +102,7 @@ func NewMonitor(ctx context.Context, st *store.Store, logger *slog.Logger) (*Mon
 		current:    map[string]status.Status{},
 		recorded:   map[string]status.Status{},
 		subs:       map[string]map[chan store.StateEvent]struct{}{},
+		off:        map[string]bool{},
 	}
 
 	// Con los últimos FailThreshold resultados alcanza para saber si un
@@ -215,8 +220,10 @@ func (m *Monitor) Push(token string, down bool, msg string) bool {
 func (m *Monitor) Update(snap Snapshot) {
 	defer m.recoverLog("updating state")
 	var specs []checks.Spec
+	onDemand := m.loadOnDemand()
 
 	m.mu.Lock()
+	m.onDemand = onDemand
 	m.services = make(map[string]catalog.Service, len(snap.Services))
 	seen := make(map[string]bool)
 	for _, svc := range snap.Services {
@@ -243,12 +250,56 @@ func (m *Monitor) Update(snap Snapshot) {
 			delete(m.current, id)
 		}
 	}
+	for id := range m.off {
+		if _, ok := m.services[id]; !ok {
+			delete(m.off, id)
+		}
+	}
 	for id := range m.services {
 		m.evaluate(id)
 	}
 	m.mu.Unlock()
 
 	m.runner.Sync(specs) // fuera del lock: Sync no llama de vuelta, pero no hace falta tenerlo
+}
+
+// loadOnDemand lee qué servicios pueden estar apagados según la interfaz. Si
+// la base falla, sigue lo que había.
+func (m *Monitor) loadOnDemand() map[string]bool {
+	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+	defer cancel()
+	v, err := m.store.OnDemand(ctx)
+	if err != nil {
+		m.logger.Error("reading on demand services", "err", err)
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return m.onDemand
+	}
+	return v
+}
+
+// ReloadOnDemand aplica ya un cambio hecho desde la interfaz, sin esperar la
+// próxima vuelta.
+func (m *Monitor) ReloadOnDemand() {
+	v := m.loadOnDemand()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.onDemand = v
+	for id := range m.services {
+		m.evaluate(id)
+	}
+}
+
+// bootGrace es cuánto tarda, como mucho, en contestar un servicio que se
+// prende seguido (OnDemand): hasta ahí, un check que falla no dice nada.
+const bootGrace = 2 * time.Minute
+
+// booting dice si un servicio que puede estar apagado se prendió recién. Se
+// llama con mu tomado.
+func (m *Monitor) booting(svc catalog.Service) bool {
+	return onDemandOn(svc, m.onDemand) && slices.ContainsFunc(svc.Containers, func(c catalog.Container) bool {
+		return m.now().Sub(c.StartedAt) < bootGrace
+	})
 }
 
 // quickRestart es cuánto puede pasar entre que un contenedor termina y
@@ -310,6 +361,14 @@ func (m *Monitor) trackContainer(c catalog.Container, hostOK bool) {
 // onResult guarda un resultado y recalcula el estado de su servicio. Lo
 // llaman las goroutines de los checks.
 func (m *Monitor) onResult(r checks.Result) {
+	m.mu.Lock()
+	svc := m.services[r.Service]
+	skip := m.off[r.Service] || (!r.OK && m.booting(svc))
+	m.mu.Unlock()
+	if skip {
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
 	if err := m.store.AddCheckResult(ctx, store.CheckResult{
@@ -334,7 +393,9 @@ func (m *Monitor) onResult(r checks.Result) {
 	} else {
 		cs.failures++
 	}
-	if _, ok := m.services[r.Service]; ok {
+	// Uno que puede estar apagado se apaga entre dos vueltas: la falla de un
+	// check espera a la próxima, que dice si el contenedor sigue ahí.
+	if svc, ok := m.services[r.Service]; ok && (r.OK || !onDemandOn(svc, m.onDemand)) {
 		m.evaluate(r.Service)
 	}
 }
@@ -343,12 +404,22 @@ func (m *Monitor) onResult(r checks.Result) {
 // evento y avisa a quien esté mirando. Se llama con m.mu tomado.
 func (m *Monitor) evaluate(id string) {
 	svc := m.services[id]
+	svc.OnDemand = onDemandOn(svc, m.onDemand)
 	in := buildInput(svc, m.hostOK[svc.Host], unitFor(svc, m.systems),
 		func(containerID string) *containerSeen { return m.containers[containerID] },
 		func(k checks.Key) *checkState { return m.checks[k] })
 
 	now := m.now()
 	next := status.Evaluate(in, now, m.params)
+	if in.HostOK {
+		m.off[id] = svc.OnDemand && next.State == status.Stopped
+		if m.off[id] {
+			// Al prenderse, los checks empiezan de cero.
+			for _, c := range svc.Checks {
+				delete(m.checks, checks.Key{Service: id, Kind: c.Kind})
+			}
+		}
+	}
 	m.current[id] = next
 	ev, ok := status.Change(m.recorded[id], next)
 	if !ok {
@@ -386,9 +457,11 @@ func buildInput(svc catalog.Service, hostOK bool, unit *status.Unit, restarted f
 		Unit:           unit,
 		StackDown:      svc.StackDown,
 		StackBroken:    svc.StackErr != "",
+		OnDemand:       svc.OnDemand,
 	}
 	for _, c := range svc.Containers {
-		sc := status.Container{Name: c.Name, State: c.State, Health: c.Health, ExitCode: c.ExitCode, Error: startError(c.Error)}
+		sc := status.Container{Name: c.Name, State: c.State, Health: c.Health, ExitCode: c.ExitCode, Error: startError(c.Error),
+			StopRequested: c.LastExitRequested && !c.LastExitAt.Before(c.StartedAt), OOMKilled: c.OOMKilled, RestartPolicy: c.RestartPolicy}
 		if restarted != nil {
 			if seen := restarted(c.ID); seen != nil {
 				sc.RestartedAt, sc.RestartExit = seen.restartedAt, seen.restartExit
@@ -452,6 +525,7 @@ func (m *Monitor) Recovered(id string, since time.Time) (ok bool, reason string)
 	if !found {
 		return false, i18n.T("the service no longer exists", "el servicio ya no existe")
 	}
+	svc.OnDemand = onDemandOn(svc, m.onDemand)
 	in := buildInput(svc, m.hostOK[svc.Host], unitFor(svc, m.systems),
 		func(containerID string) *containerSeen {
 			if cs := m.containers[containerID]; cs != nil && cs.restartedAt.After(since) && m.now().Sub(cs.restartedAt) < verifyStable {

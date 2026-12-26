@@ -410,7 +410,7 @@ func (p *Poller) rebuildLocked(at time.Time) {
 				State: c.State, Health: c.Health, Restarts: c.Restarts,
 				ExitCode: c.ExitCode, StartedAt: c.StartedAt, Labels: c.Labels,
 				LastExitCode: c.LastExitCode, LastExitAt: c.LastExitAt, LastExitRequested: c.LastExitRequested,
-				Error: c.Error, OOMKilled: c.OOMKilled, Self: c.Self || (c.ID != "" && c.ID == selfid.ID()),
+				Error: c.Error, OOMKilled: c.OOMKilled, RestartPolicy: c.RestartPolicy, Self: c.Self || (c.ID != "" && c.ID == selfid.ID()),
 			})
 		}
 	}

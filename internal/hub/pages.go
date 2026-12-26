@@ -90,6 +90,12 @@ type serviceCard struct {
 	// AlertLocked: lo fija maestro.yaml (en un stack, para todos).
 	Alert       bool `json:"alert"`
 	AlertLocked bool `json:"alertLocked"`
+	// CanBeOff: es un contenedor, así que se puede marcar OnDemand ("Puede
+	// estar apagado"; en un stack, cada servicio). OnDemandLocked: lo fija
+	// maestro.yaml.
+	CanBeOff       bool `json:"canBeOff"`
+	OnDemand       bool `json:"onDemand"`
+	OnDemandLocked bool `json:"onDemandLocked"`
 	// Host es el host del servicio o del stack; vacío si no tiene (un
 	// externo).
 	Host string `json:"host"`

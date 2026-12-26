@@ -49,7 +49,7 @@ func TestBuildGroups(t *testing.T) {
 		}
 	}
 	want := []string{
-		"Archivos|immich-server|down|database: database detenido (exit 1)",
+		"Archivos|immich-server|down|2 de 3 servicios con problemas",
 		"media|aparte|up|",
 		"media|media|up|",
 		"Web|web|up|",

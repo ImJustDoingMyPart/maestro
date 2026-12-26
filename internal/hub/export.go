@@ -33,6 +33,7 @@ type exportService struct {
 	Hidden      *bool        `yaml:"hidden,omitempty"`
 	Separate    *bool        `yaml:"separate,omitempty"`
 	Alert       *bool        `yaml:"alert,omitempty"`
+	OnDemand    *bool        `yaml:"on_demand,omitempty"`
 	Check       *exportCheck `yaml:"check,omitempty"`
 }
 
@@ -95,6 +96,9 @@ func (s *server) exportYAML(ctx context.Context, now time.Time) ([]byte, error) 
 	for k := range p.Alerts {
 		keys[k] = true
 	}
+	for k := range p.OnDemand {
+		keys[k] = true
+	}
 	for _, e := range externals {
 		keys[serviceKey(e.ID)] = true
 	}
@@ -124,6 +128,9 @@ func (s *server) exportYAML(ctx context.Context, now time.Time) ([]byte, error) 
 			}
 			if v, ok := p.Alerts[key]; ok && !svc.AlertFromFile {
 				out.Alert = &v
+			}
+			if v, ok := p.OnDemand[key]; ok && !svc.OnDemandFromFile {
+				out.OnDemand = &v
 			}
 			if i := slices.IndexFunc(externals, func(e store.External) bool { return e.ID == rest }); i >= 0 {
 				if s.fileKeys[rest] {

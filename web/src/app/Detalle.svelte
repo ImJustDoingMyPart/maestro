@@ -13,6 +13,7 @@
   import { Button } from "$lib/components/ui/button/index.ts";
   import Estado from "$lib/components/Estado.svelte";
   import Horas from "$lib/components/Horas.svelte";
+  import ServiciosStack from "$lib/components/ServiciosStack.svelte";
   import Sigla from "$lib/components/Sigla.svelte";
   import { bytes, cpu } from "$lib/format.ts";
   import MenuServicio, { type Accion } from "./MenuServicio.svelte";
@@ -70,18 +71,7 @@
   {#if card.members.length}
     <section class="flex flex-col gap-2">
       <h3 class="text-muted-foreground text-rotulo uppercase tracking-rotulo">{tr("Stack services", "Servicios del stack")}</h3>
-      <div class="ring-border divide-y rounded-caja ring-1">
-        {#each card.members as m (m.key)}
-          <div class="flex items-center gap-3 px-3 py-2">
-            <Estado estado={m.state} soloPunto />
-            <div class="flex min-w-0 flex-1 flex-col">
-              <a href={m.href} class="truncate hover:underline">{m.name}</a>
-              {#if m.reason && m.state !== "up"}<span class="text-muted-foreground truncate text-chico">{m.reason}</span>{/if}
-            </div>
-            <MenuServicio {card} miembro={m} {act} />
-          </div>
-        {/each}
-      </div>
+      <div class="ring-border rounded-caja ring-1"><ServiciosStack {card} {act} /></div>
     </section>
   {/if}
 </div>

@@ -45,6 +45,9 @@ type Container struct {
 	// Vacíos mientras corre.
 	Error     string `json:"error,omitempty"`
 	OOMKilled bool   `json:"oom_killed,omitempty"`
+	// RestartPolicy es la política de reinicio ("no", "always",
+	// "unless-stopped", "on-failure"); vacía si el agent es viejo.
+	RestartPolicy string `json:"restart_policy,omitempty"`
 	// Self es si el que contesta corre en este contenedor.
 	Self   bool              `json:"self,omitempty"`
 	Labels map[string]string `json:"labels"`

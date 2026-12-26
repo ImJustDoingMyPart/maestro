@@ -131,6 +131,19 @@ try {
     await page.waitForLoadState("networkidle");
   }
 
+  // Un stack con varios servicios mal dice cuántos y se despliega ahí mismo;
+  // uno apagado a propósito no cuenta como problema.
+  donde = "demo stack";
+  await page.goto(DEMO + "/");
+  await verTexto("stack", "3 of 4 services down");
+  if (await page.getByText("stopped (exit 137)").count()) falla("stack: arranca desplegado");
+  await page.getByRole("button", { name: "Services of Paperless" }).click();
+  await verTexto("stack desplegado", "stopped (exit 137)");
+  await page.reload();
+  await verTexto("stack desplegado, al recargar", "stopped (exit 137)");
+  await page.getByRole("tab", { name: /With problems/ }).click();
+  if (await page.getByText("Frigate", { exact: true }).count()) falla("stack: Frigate apagado sale con problemas");
+
   // Una propuesta se lee sin abrir nada: el cambio va plegado, y el motivo
   // del rechazo se pide recién al tocar Rechazar.
   donde = "demo propuesta";

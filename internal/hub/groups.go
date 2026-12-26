@@ -40,6 +40,9 @@ func (s *server) loadPrefs(ctx context.Context) uiPrefs {
 	if p.Alerts, err = s.prefs.Alerts(ctx); err != nil {
 		s.logger.Error("reading alerts", "err", err)
 	}
+	if p.OnDemand, err = s.prefs.OnDemand(ctx); err != nil {
+		s.logger.Error("reading on demand services", "err", err)
+	}
 	if p.Shown, err = s.prefs.Shown(ctx); err != nil {
 		s.logger.Error("reading shown items", "err", err)
 	}

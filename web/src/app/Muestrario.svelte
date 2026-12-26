@@ -116,7 +116,7 @@ import Paleta from "./Paleta.svelte";
   ];
   // Una propuesta de un agente esperando y otra que no arregló el servicio.
   const propuesta: ProposalDetail = {
-    id: 12, href: "#", service: "Immich", stack: "debian-vm · immich", kind: "cambio en el compose", state: "pending", label: "Espera aprobación", level: "degraded", open: true,
+    id: 12, href: "#", service: "Immich", stack: "debian-vm · immich", host: "debian-vm", project: "immich", services: ["database"], kind: "cambio en el compose", state: "pending", label: "Espera aprobación", level: "degraded", open: true,
     created: "2026-12-20T18:42:00Z", changed: "2026-12-20T18:42:00Z", detail: "", serviceHref: "#", stackHref: "#",
     reason: "La etiqueta de la imagen de la base no existe en el registro, así que el contenedor no se crea. La versión publicada es la 16.",
     evidence: "database: manifest for postgres:166 not found: manifest unknown\nEl registro publica postgres:16",

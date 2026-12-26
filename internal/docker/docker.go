@@ -88,7 +88,11 @@ func (c *Client) Containers(ctx context.Context) ([]agent.Container, error) {
 		if err != nil {
 			return nil, fmt.Errorf("inspecting %s: %w", s.ID, err)
 		}
-		out = append(out, fromSummary(s, ins.Container.State, ins.Container.RestartCount))
+		ct := fromSummary(s, ins.Container.State, ins.Container.RestartCount)
+		if h := ins.Container.HostConfig; h != nil {
+			ct.RestartPolicy = string(h.RestartPolicy.Name)
+		}
+		out = append(out, ct)
 	}
 
 	// Suma la última salida vista y olvida la de los contenedores que ya

@@ -405,6 +405,7 @@ func (e *proposals) Propose(ctx context.Context, req request) (store.Proposal, e
 			return zero, e.agentError(c, err, "validating a proposal", svc.Host, svc.Project)
 		}
 		p.Ops, p.ResultHash = ops, agent.ContentHash(after)
+		p.Services = proposal.Changed(c.file.Content, after)
 		p.Diff = proposal.MaskDiff(res.Diff, c.file.Content, c.shown)
 		for _, r := range proposal.Risks(c.file.Content, after) {
 			r.Value = c.red.Text(r.Value)
@@ -745,6 +746,9 @@ func (e *proposals) unhealthy(p store.Proposal) (reasons []string) {
 	for _, id := range p.Watch {
 		if _, ok := findService(snap, id); !ok && id != p.Service {
 			continue // el cambio lo sacó del compose: estaba en el diff
+		}
+		if id != p.Service && e.mon.Status(id).State == status.Stopped {
+			continue // puede estar apagado y lo apagaron mientras tanto
 		}
 		ok, reason := e.mon.Recovered(id, p.Applied)
 		if !ok {

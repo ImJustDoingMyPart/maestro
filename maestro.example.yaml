@@ -91,7 +91,7 @@ services:
   # A compose "<project>/<service>" key: overrides values of the discovered
   # service, on top of its maestro.* and homepage.* labels.
   frigate/frigate:
-    alert: false # it shuts itself down when the camera is not there
+    on_demand: true # it shuts itself down when the camera is not there
 
   beszel/beszel-agent:
     ignore: true

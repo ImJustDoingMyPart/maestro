@@ -282,6 +282,16 @@ func TestBuild(t *testing.T) {
 			}()},
 		},
 		{
+			name:       "maestro.on_demand",
+			containers: []Container{compose("jellyfin", "media-stack", "jellyfin", map[string]string{"maestro.on_demand": "true"})},
+			want: func() []Service {
+				s := composeService("media-stack", "jellyfin",
+					compose("jellyfin", "media-stack", "jellyfin", map[string]string{"maestro.on_demand": "true"}))
+				s.OnDemand = true
+				return []Service{s}
+			}(),
+		},
+		{
 			name:       "maestro.alert false con check",
 			containers: []Container{compose("jellyfin", "media-stack", "jellyfin", merge(withCheck, map[string]string{"maestro.alert": "false"}))},
 			want: []Service{func() Service {
