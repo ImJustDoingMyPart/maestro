@@ -163,9 +163,9 @@ func TestPersonalTemperatura(t *testing.T) {
 func TestPersonalNVMe(t *testing.T) {
 	disk := 75.0
 	sys := func(limit float64) agent.System {
-		s := temps(agent.TempValue{Chip: "nvme", Label: "Composite", Celsius: disk, Limit: limit})
+		s := temps(agent.TempValue{Chip: "nvme", Label: "Composite", Celsius: disk, Limit: limit, Disk: "nvme0"})
 		s.SMART = []agent.SMARTDisk{
-			{Device: "/dev/nvme0", Serial: "N1", TempC: &disk},
+			{Device: "/dev/nvme0n1", Serial: "N1", TempC: &disk},
 			{Device: "/dev/sda", Serial: "S1", TempC: &disk},
 		}
 		return s
@@ -185,6 +185,22 @@ func TestPersonalNVMe(t *testing.T) {
 	b.personalHold(time.Hour, sys(0))
 	if b.level("disk-temp/pc/N1") != levelCrit {
 		t.Errorf("%+v", b.e.Active())
+	}
+}
+
+// Con dos NVMe, el que no publica límite conserva la regla de disco.
+func TestPersonalDosNVMe(t *testing.T) {
+	hot := 75.0
+	s := temps(agent.TempValue{Chip: "nvme", Label: "Composite", Celsius: hot, Limit: 87.85, Disk: "nvme0"},
+		agent.TempValue{Chip: "nvme", Label: "Composite (2)", Celsius: hot, Disk: "nvme1"})
+	s.SMART = []agent.SMARTDisk{
+		{Device: "/dev/nvme0n1", Serial: "N1", TempC: &hot},
+		{Device: "/dev/nvme1n1", Serial: "N2", TempC: &hot},
+	}
+	b := newAlarmBench(t)
+	b.personalHold(time.Hour, s)
+	if got := b.e.Active(); len(got) != 1 || got[0].Key != "disk-temp/pc/N2" {
+		t.Errorf("%+v", got)
 	}
 }
 

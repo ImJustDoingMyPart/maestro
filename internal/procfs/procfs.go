@@ -15,6 +15,7 @@ import (
 	"io"
 	"io/fs"
 	"math"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -295,6 +296,9 @@ type Temp struct {
 	// Limit es la temperatura crítica que declara el sensor (tempM_crit),
 	// en grados; 0 si no la publica.
 	Limit float64
+	// Disk es el controlador NVMe del sensor ("nvme0"), para saber de qué
+	// disco es; vacío en los demás chips.
+	Disk string
 }
 
 // maxLimitMilli es desde dónde un límite declarado no se cree.
@@ -350,6 +354,12 @@ func ReadHwmon(fsys fs.FS) ([]Temp, error) {
 		if err != nil {
 			continue
 		}
+		var disk string
+		if name == "nvme" {
+			if target, err := fs.ReadLink(fsys, c.dir+"/device"); err == nil {
+				disk = path.Base(target)
+			}
+		}
 		var sensors []int
 		for _, f := range files {
 			if m, ok := strings.CutPrefix(f.Name(), "temp"); ok {
@@ -380,7 +390,7 @@ func ReadHwmon(fsys fs.FS) ([]Temp, error) {
 					limit = float64(crit) / 1000
 				}
 			}
-			temps = append(temps, Temp{Chip: name, Label: label, Celsius: float64(milli) / 1000, Limit: limit})
+			temps = append(temps, Temp{Chip: name, Label: label, Celsius: float64(milli) / 1000, Limit: limit, Disk: disk})
 		}
 	}
 	return temps, nil

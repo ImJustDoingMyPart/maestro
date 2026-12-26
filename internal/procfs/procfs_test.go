@@ -271,12 +271,12 @@ func TestReadHwmon(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Temp{
-		{"acpitz", "temp1", 27.8, 0},
-		{"coretemp", "Package id 0", -1.5, 0},
-		{"coretemp", "Core 0", 45, 0},
-		{"coretemp", "temp10", 50, 0},
-		{"hwmon3", "temp1", 30, 0},
-		{"nvme", "Composite", 41.85, 0},
+		{"acpitz", "temp1", 27.8, 0, ""},
+		{"coretemp", "Package id 0", -1.5, 0, ""},
+		{"coretemp", "Core 0", 45, 0, ""},
+		{"coretemp", "temp10", 50, 0, ""},
+		{"hwmon3", "temp1", 30, 0, ""},
+		{"nvme", "Composite", 41.85, 0, ""},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("= %+v\nquería %+v", got, want)
@@ -374,5 +374,18 @@ func TestReadHwmonLimite(t *testing.T) {
 		if s.Limit != want[i] {
 			t.Errorf("temp%d: límite %v, quería %v", i+1, s.Limit, want[i])
 		}
+	}
+}
+
+// El sensor de un NVMe dice de qué controlador es; los demás, nada.
+func TestReadHwmonDisco(t *testing.T) {
+	file := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s + "\n")} }
+	link := &fstest.MapFile{Data: []byte("../../nvme0"), Mode: fs.ModeSymlink}
+	got, err := ReadHwmon(fstest.MapFS{
+		"hwmon0/name": file("nvme"), "hwmon0/temp1_input": file("40000"), "hwmon0/device": link,
+		"hwmon1/name": file("k10temp"), "hwmon1/temp1_input": file("40000"), "hwmon1/device": link,
+	})
+	if err != nil || len(got) != 2 || got[0].Disk != "nvme0" || got[1].Disk != "" {
+		t.Errorf("%+v, %v", got, err)
 	}
 }

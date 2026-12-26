@@ -166,9 +166,13 @@ func closestSensor(temps []agent.TempValue) (agent.TempValue, float64, bool) {
 	return close, over, found
 }
 
-// nvmeHasLimit dice si algún sensor NVMe publica su límite.
-func nvmeHasLimit(temps []agent.TempValue) bool {
-	return slices.ContainsFunc(temps, func(t agent.TempValue) bool { return t.Chip == "nvme" && t.Limit > 0 })
+// hasOwnLimit dice si un disco es un NVMe cuyo sensor publica su límite.
+// device es el del SMART ("/dev/nvme0n1") y el sensor nombra el controlador
+// ("nvme0").
+func hasOwnLimit(device string, temps []agent.TempValue) bool {
+	return slices.ContainsFunc(temps, func(t agent.TempValue) bool {
+		return t.Disk != "" && t.Limit > 0 && (device == "/dev/"+t.Disk || strings.HasPrefix(device, "/dev/"+t.Disk+"n"))
+	})
 }
 
 func sensorName(t agent.TempValue) string {
@@ -210,15 +214,17 @@ func alarmReadings(snap Snapshot) ([]alarmReading, map[string]bool) {
 		}
 		// En un host personal, un NVMe con límite propio se vigila como
 		// sensor, sin la regla de los discos (crítica a 70 °C).
-		nvmeAsSensor := false
+		var sensors []agent.TempValue
 		if m := sys.Metrics; m != nil {
 			covered[h.Name+"/"+sourceMetrics] = true
 			out = append(out, metricReadings(h, m)...)
-			nvmeAsSensor = h.Personal && nvmeHasLimit(m.Temps)
+			if h.Personal {
+				sensors = m.Temps
+			}
 		}
 		if sys.SMART != nil {
 			covered[h.Name+"/"+sourceSMART] = true
-			out = append(out, smartReadings(h.Name, sys.SMART, nvmeAsSensor)...)
+			out = append(out, smartReadings(h.Name, sys.SMART, sensors)...)
 		}
 	}
 	return out, covered
@@ -266,7 +272,7 @@ func metricReadings(h HostStatus, m *agent.HostMetrics) []alarmReading {
 	return out
 }
 
-func smartReadings(host string, disks []agent.SMARTDisk, nvmeAsSensor bool) []alarmReading {
+func smartReadings(host string, disks []agent.SMARTDisk, sensors []agent.TempValue) []alarmReading {
 	var out []alarmReading
 	for _, d := range disks {
 		id := diskID(d)
@@ -282,7 +288,7 @@ func smartReadings(host string, disks []agent.SMARTDisk, nvmeAsSensor bool) []al
 			health.value = 1
 			health.detail = diskName(d) + i18n.T(": the SMART self-assessment failed", ": la autoevaluación SMART falló")
 		}
-		if !nvmeAsSensor || !strings.HasPrefix(d.Device, "/dev/nvme") {
+		if !hasOwnLimit(d.Device, sensors) {
 			out = append(out, temp)
 		}
 		out = append(out, health)

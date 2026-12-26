@@ -101,6 +101,9 @@ type TempValue struct {
 	// Limit es la temperatura crítica que declara el sensor; 0 si no la
 	// publica o si el agent es de antes.
 	Limit float64 `json:"limit,omitempty"`
+	// Disk es el controlador NVMe del sensor ("nvme0"); vacío en los
+	// demás chips o si el agent es de antes.
+	Disk string `json:"disk,omitempty"`
 }
 
 // ContainerStats son las métricas de un contenedor que corre. Las
