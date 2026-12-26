@@ -618,18 +618,25 @@
                 )}
               >
                 {#each filas as c (c.key || c.name)}
-                  <div class="flex items-center gap-3 px-3 py-3" data-key={c.key}>
+                  <!-- Un stack que no está entero arriba se despliega acá, y la flecha
+                       ocupa el lugar del uso (que sigue en su hoja). -->
+                  {@const flecha = !editando && c.members.length > 0 && c.state !== "up"}
+                  <div data-key={c.key}>
+                  <div class="flex items-center gap-3 px-3 py-3">
                     {#if editando}
                       <span data-manija class="text-muted-foreground -m-2 cursor-grab touch-none p-2 [&_svg]:size-4" title={tr("Drag to sort or change group", "Arrastrar para ordenar o cambiar de grupo")}><GripVertical /></span>
                     {/if}
                     <button class="flex min-w-0 flex-1 items-center gap-3 text-start" onclick={() => (elegida = c.key)}>
                       <Sigla nombre={c.name} logo={c.logo} icono={c.icon} estado={c.state} />
                       {@render nombreYMotivo(c)}
-                      {#if c.cpu != null}
+                      {#if c.cpu != null && !flecha}
                         <span class="text-muted-foreground ms-auto flex shrink-0 flex-col items-end text-chico tabular-nums"><span>{cpu(c.cpu)}</span><span>{bytes(c.mem)}</span></span>
                       {/if}
                     </button>
+                    {#if flecha}{@render botonDesplegar(c)}{/if}
                     {#if live}<MenuServicio card={c} {act} />{/if}
+                  </div>
+                  {#if flecha && desplegado(c)}<div class="border-t"><ServiciosStack card={c} act={live ? act : undefined} /></div>{/if}
                   </div>
                 {/each}
               </div>

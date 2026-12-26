@@ -143,6 +143,13 @@ try {
   await verTexto("stack desplegado, al recargar", "stopped (exit 137)");
   await page.getByRole("tab", { name: /With problems/ }).click();
   if (await page.getByText("Frigate", { exact: true }).count()) falla("stack: Frigate apagado sale con problemas");
+  // En el celular, uno detenido también se despliega en su grupo.
+  const tamaño = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(DEMO + "/");
+  await page.getByRole("button", { name: "Services of Frigate" }).click();
+  await verTexto("stack detenido en el celular", "camera-watch");
+  if (tamaño) await page.setViewportSize(tamaño);
 
   // Una propuesta se lee sin abrir nada: el cambio va plegado, y el motivo
   // del rechazo se pide recién al tocar Rechazar.

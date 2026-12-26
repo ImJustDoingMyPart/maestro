@@ -11,8 +11,9 @@
 
   // act: sin él (el demo) no hay menú.
   let { card, act }: { card: ApiCard; act?: (a: Accion) => void } = $props();
-  // El motivo suele empezar con el nombre del contenedor, que ya está arriba.
-  const motivo = (m: ApiCard["members"][number]) => (m.reason.startsWith(m.name + " ") ? m.reason.slice(m.name.length + 1) : m.reason);
+  // El motivo suele empezar con el nombre del contenedor ("media-radarr-1
+  // detenido"), y el del servicio ya está arriba.
+  const motivo = (m: ApiCard["members"][number]) => (m.reason.split(" ")[0].includes(m.name) ? m.reason.slice(m.reason.indexOf(" ") + 1) : m.reason);
   const filas = $derived([...card.members].sort((a, b) => peso(a.state) - peso(b.state)));
 </script>
 

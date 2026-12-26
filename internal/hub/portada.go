@@ -407,7 +407,12 @@ func stackCard(host, project string, members []catalog.Service, statusOf func(st
 			c.State = State(st.State)
 			c.Reason = ""
 			if st.Reason() != "" {
-				c.Reason = m.Name + ": " + st.Reason()
+				// El nombre va una sola vez: el motivo suele traer el del
+				// contenedor, que muchas veces es el mismo.
+				c.Reason = st.Reason()
+				if !strings.HasPrefix(c.Reason, m.Name+" ") {
+					c.Reason = m.Name + ": " + c.Reason
+				}
 			}
 		}
 	}

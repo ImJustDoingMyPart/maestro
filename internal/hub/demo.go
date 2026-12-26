@@ -30,7 +30,7 @@ func demoGroups() []group {
 	return []group{
 		{Name: i18n.T("Files", "Archivos"), Services: []serviceCard{
 			{Name: "Immich", Description: i18n.T("Photos · 5 services", "Fotos · 5 servicios"), Icon: "deployed_code", URL: "https://fotos.example.org",
-				State: StateDegraded, Reason: i18n.T("redis: redis restarted (exit 137)", "redis: redis reiniciado (exit 137)"), Members: []memberRow{
+				State: StateDegraded, Reason: i18n.T("redis restarted (exit 137)", "redis reiniciado (exit 137)"), Members: []memberRow{
 					{Name: "database", State: StateUp},
 					{Name: "immich-folder-album-creator", State: StateUp},
 					{Name: "immich-machine-learning", State: StateUp},
@@ -49,7 +49,7 @@ func demoGroups() []group {
 		{Name: "Media", Services: []serviceCard{
 			{Name: "Jellyfin", Description: i18n.T("Movies and shows", "Películas y series"), Icon: "movie", URL: "https://jellyfin.example.org", State: StateUp},
 			{Name: "Sonarr", Description: i18n.T("Shows", "Series"), Icon: "live_tv", URL: "https://sonarr.example.org", State: StateUp},
-			{Name: "Radarr", Description: i18n.T("Movies", "Películas"), Icon: "theaters", URL: "https://radarr.example.org", State: StateDown},
+			{Name: "Radarr", Description: i18n.T("Movies", "Películas"), Icon: "theaters", URL: "https://radarr.example.org", State: StateDown, Reason: i18n.T("radarr could not start: port is already allocated", "radarr no pudo arrancar: port is already allocated")},
 			{Name: "qBittorrent", Description: i18n.T("Downloads", "Descargas"), Icon: "download", URL: "https://qbit.example.org", State: StateUp},
 			{Name: "Frigate", Description: i18n.T("Security camera, shuts down without the camera", "Cámara de seguridad, se apaga sin la cámara"), Icon: "videocam",
 				State: StateStopped, Members: []memberRow{
@@ -62,7 +62,7 @@ func demoGroups() []group {
 			{Name: "AdGuard Home", Description: i18n.T("DNS and ad blocking", "DNS y bloqueo de publicidad"), Icon: "shield", URL: "https://adguard.example.org", State: StateUp},
 			{Name: "Caddy", Description: i18n.T("Reverse proxy and certificates", "Proxy inverso y certificados"), Icon: "swap_horiz", State: StateUp},
 			{Name: "NetBird", Description: "VPN", Icon: "vpn_lock", State: StateUp},
-			{Name: "Router", Description: i18n.T("External, HTTP check only", "Externo, solo check HTTP"), Icon: "router", URL: "http://192.168.0.1", State: StateDown},
+			{Name: "Router", Description: i18n.T("External, HTTP check only", "Externo, solo check HTTP"), Icon: "router", URL: "http://192.168.0.1", State: StateDown, Reason: i18n.T("check http failing: timeout (10s)", "check http falla: timeout (10s)")},
 		}},
 		{Name: i18n.T("System", "Sistema"), Services: []serviceCard{
 			{Name: "Forgejo", Description: i18n.T("Repos for stacks and notes", "Repos de stacks y notas"), Icon: "code", URL: "https://git.example.org", State: StateUp},
@@ -96,7 +96,7 @@ func demoLive(now time.Time) []group {
 				m.State, m.Reason = StateUp, ""
 				if k == n%len(c.Members) {
 					m.State, m.Reason = StateDegraded, m.Name+i18n.T(" restarted (exit 137)", " reiniciado (exit 137)")
-					c.State, c.Reason = StateDegraded, m.Name+": "+m.Reason
+					c.State, c.Reason = StateDegraded, m.Reason
 				}
 			}
 			if r := stackReason(c.Members); r != "" {

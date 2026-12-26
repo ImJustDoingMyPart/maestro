@@ -30,7 +30,7 @@
   import * as Table from "$lib/components/ui/table/index.ts";
   import * as Tabs from "$lib/components/ui/tabs/index.ts";
   import { Textarea } from "$lib/components/ui/textarea/index.ts";
-import type { ApiPortada, HwCard } from "$lib/api.gen.ts";
+import type { ApiCard, ApiPortada, HwCard } from "$lib/api.gen.ts";
 import type { ProposalDetail } from "$lib/api.gen.ts";
 import TarjetaHw from "./TarjetaHw.svelte";
 import Paleta from "./Paleta.svelte";
@@ -41,6 +41,7 @@ import Paleta from "./Paleta.svelte";
   import Horas from "$lib/components/Horas.svelte";
   import Marca from "$lib/components/Marca.svelte";
   import PropuestaCuerpo from "$lib/components/PropuestaCuerpo.svelte";
+  import ServiciosStack from "$lib/components/ServiciosStack.svelte";
   import Sigla from "$lib/components/Sigla.svelte";
   import { simbolos, delHub } from "$lib/simbolos.ts";
   import { cn } from "$lib/utils.ts";
@@ -129,6 +130,12 @@ import Paleta from "./Paleta.svelte";
     detail: "immich/database: database: reiniciando (exit 1)", output: "Container immich-database Recreated\nContainer immich-database Started",
   };
   const nada = () => {};
+  // Un stack con de todo, como se ve al desplegarlo.
+  const stack = {
+    key: "stack:muestra", members: [
+      ["broker", "up", ""], ["camara", "stopped", "camara apagado"], ["webserver", "down", "check http falla: timeout (10s)"], ["redis", "degraded", "redis reiniciado (exit 137)"],
+    ].map(([name, state, reason]) => ({ key: name, name, state, reason, href: "" })),
+  } as unknown as ApiCard;
   let rango = $state("24h");
   let avisar = $state(true);
 </script>
@@ -313,6 +320,10 @@ import Paleta from "./Paleta.svelte";
   </Item.Group>
 {/snippet}
 
+{#snippet serviciosDeStack()}
+  <div class="ring-border max-w-angosto rounded-caja ring-1"><ServiciosStack card={stack} act={nada} /></div>
+{/snippet}
+
 {#snippet flotantes()}
   <div class="flex flex-wrap items-center gap-2">
     <DropdownMenu.Root>
@@ -408,6 +419,7 @@ import Paleta from "./Paleta.svelte";
   {@render familia("Cajas", cajas)}
   {@render familia("Almacenamiento", discos, "Tarjetas de Hardware: sistema de archivos, espacio común del SSD y discos físicos.")}
   {@render familia("Filas", filas)}
+  {@render familia("Servicios de un stack", serviciosDeStack, "Lo que se ve al desplegar un stack en la portada y en su hoja: primero lo que anda mal.")}
   {@render familia("Flotantes", flotantes)}
   {@render familia("Propuestas", propuestas, "Un arreglo que propone un agente de IA: en una lista, esperando y después de aplicado.")}
   {@render familia("Vacío", vacio)}
