@@ -113,8 +113,8 @@ import Paleta from "./Paleta.svelte";
     tarjeta({ title: "/dev/sdb", aside: "932 GB", value: "31", unit: "°C", pct: 31, state: "up", stateLabel: "Sano", sub: "entero a Debian-Server · ST1000DM010 · sin sectores malos" }),
   ];
   const modulos = [
-    { name: "Kingston KHX3200C16D4/16GX", slot: "DIMM 0 · CHANNEL A", size: "16 GB", type: "DDR4", speed: "2666 MT/s", rated: "admite 3200 MT/s" },
-    { name: "Kingston KHX3200C16D4/16GX", slot: "DIMM 0 · CHANNEL B", size: "16 GB", type: "DDR4", speed: "3200 MT/s", rated: "" },
+    { name: "Kingston 16 GB DDR4-3200 CL16", detail: "KHX3200C16D4/16GX · DIMM 0 · CHANNEL A", slow: "a 2666 de 3200 MT/s" },
+    { name: "Patriot 16 GB DDR5-6000", detail: "6000 Series · DIMM 1 · P0 CHANNEL A", slow: "" },
   ];
   let rango = $state("24h");
   let avisar = $state(true);
@@ -391,7 +391,7 @@ import Paleta from "./Paleta.svelte";
   {@render familia("Formularios", formularios)}
   {@render familia("Cajas", cajas)}
   {@render familia("Almacenamiento", discos, "Tarjetas de Hardware: sistema de archivos, espacio común del SSD y discos físicos.")}
-  {@render familia("Memoria", memoria, "Módulos de RAM de un host, en la caja de tabla de los contenedores. El primero corre por debajo de lo que admite.")}
+  {@render familia("Memoria", memoria, "Módulos de RAM de un host, en las filas de Descubiertos. El primero corre por debajo de lo que admite.")}
   {@render familia("Filas", filas)}
   {@render familia("Flotantes", flotantes)}
   {@render familia("Vacío", vacio)}

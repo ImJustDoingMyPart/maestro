@@ -395,11 +395,8 @@ export interface MemberRow {
 
 export interface MemoryRow {
   name: string;
-  slot: string;
-  size: string;
-  type: string;
-  speed: string;
-  rated: string;
+  detail: string;
+  slow: string;
 }
 
 export interface MetricSeries {

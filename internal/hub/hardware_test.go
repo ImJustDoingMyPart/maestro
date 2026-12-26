@@ -94,17 +94,37 @@ func TestTempCharts(t *testing.T) {
 
 func TestMemoryRows(t *testing.T) {
 	rows, slots := memoryRows(&agent.Memory{Slots: 4, Modules: []agent.MemoryModule{
-		{Slot: "DIMM 1", Bank: "P0 CHANNEL A", Manufacturer: "Kingston", Part: "KHX", Type: "DDR4", Size: 16 << 30, SpeedMTs: 2666, RatedMTs: 3200},
-		{Type: "DDR4", Size: 16 << 30},
+		{Slot: "DIMM 1", Bank: "P0 CHANNEL A", Manufacturer: "PATRIOT", Part: "6000 Series", Type: "DDR5", Size: 16 << 30, SpeedMTs: 6000, RatedMTs: 6000},
+		{Slot: "ChannelA-DIMM0", Manufacturer: "Kingston", Part: "KHX3200C16D4/16GX", Type: "DDR4", Size: 16 << 30, SpeedMTs: 2666, RatedMTs: 3200},
+		{Manufacturer: "Corsair", Type: "DDR5", Size: 16 << 30, SpeedMTs: 6000, RatedMTs: 4800}, // XMP
+		{Manufacturer: "04CB", Type: "DDR4", Size: 512 << 20},
 	}})
 	want := []memoryRow{
-		{Name: "Kingston KHX", Slot: "DIMM 1 · P0 CHANNEL A", Size: "16 GB", Type: "DDR4", Speed: "2666 MT/s", Rated: "admite 3200 MT/s"},
-		{Name: "Módulo sin identificar", Size: "16 GB", Type: "DDR4", Speed: "–"},
+		{Name: "Patriot 16 GB DDR5-6000", Detail: "6000 Series · DIMM 1 · P0 CHANNEL A"},
+		{Name: "Kingston 16 GB DDR4-3200 CL16", Detail: "KHX3200C16D4/16GX · ChannelA-DIMM0", Slow: "a 2666 de 3200 MT/s"},
+		{Name: "Corsair 16 GB DDR5-6000"},
+		{Name: "512 MB DDR4"},
 	}
-	if !slices.Equal(rows, want) || slots != "2 de 4 ranuras ocupadas" {
+	if !slices.Equal(rows, want) || slots != "4 de 4 ranuras ocupadas" {
 		t.Errorf("%+v %q", rows, slots)
 	}
 	if rows, slots := memoryRows(nil); rows != nil || slots != "" {
 		t.Errorf("sin datos: %+v %q", rows, slots)
+	}
+}
+
+func TestCASLatency(t *testing.T) {
+	for _, c := range []struct{ kind, part, want string }{
+		{"DDR4", "KHX2666C16D4/16GX", "CL16"},
+		{"DDR4", "F4-3200C16-8GVK", "CL16"},
+		{"DDR5", "CMK32GX5M2B6000C36", "CL36"},
+		{"DDR4", "M378A2K43CB1-CTD", ""}, // la C no va seguida de dos cifras
+		{"DDR4", "XX3200C36", ""},        // imposible en DDR4
+		{"DDR5", "6000 Series", ""},
+		{"LPDDR5", "XX6400C36", ""},
+	} {
+		if got := casLatency(c.kind, c.part); got != c.want {
+			t.Errorf("%s %s = %q, se esperaba %q", c.kind, c.part, got, c.want)
+		}
 	}
 }

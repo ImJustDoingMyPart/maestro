@@ -7,6 +7,7 @@ import (
 	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"math"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -204,12 +205,9 @@ type smartRow struct {
 
 // memoryRow es un módulo de RAM.
 type memoryRow struct {
-	Name  string `json:"name"` // fabricante y modelo
-	Slot  string `json:"slot"`
-	Size  string `json:"size"`
-	Type  string `json:"type"`
-	Speed string `json:"speed"`
-	Rated string `json:"rated"` // la que declara, si corre más lento
+	Name   string `json:"name"`   // "Kingston 16 GB DDR4-2666 CL16"
+	Detail string `json:"detail"` // el código del fabricante y la ranura
+	Slow   string `json:"slow"`   // "a 2666 de 3200 MT/s", si corre más lento de lo que admite
 }
 
 type guestRow struct {
@@ -464,32 +462,76 @@ func markVirtual(hosts []hostHardware, systems map[string]agent.System) {
 	}
 }
 
-// memoryRows arma la tabla de módulos de RAM y la cuenta de ranuras.
+// memoryRows arma las filas de los módulos de RAM y la cuenta de ranuras.
 func memoryRows(mem *agent.Memory) ([]memoryRow, string) {
 	if mem == nil || len(mem.Modules) == 0 {
 		return nil, ""
 	}
-	speed := func(v uint64) string { return fmt.Sprintf("%d MT/s", v) }
+	join := func(sep string, parts ...string) string {
+		return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), sep)
+	}
 	var out []memoryRow
 	for _, m := range mem.Modules {
-		r := memoryRow{Name: strings.TrimSpace(m.Manufacturer + " " + m.Part), Type: m.Type, Size: humanBytes(float64(m.Size)), Speed: "–"}
+		size := humanBytes(float64(m.Size))
 		// Un módulo mide GB enteros: "16 GB" y no "16,0 GB".
 		if gb := m.Size >> 30; gb > 0 && m.Size == gb<<30 {
-			r.Size = fmt.Sprintf("%d GB", gb)
+			size = fmt.Sprintf("%d GB", gb)
 		}
-		if r.Name == "" {
-			r.Name = i18n.T("Unidentified module", "Módulo sin identificar")
+		// La del nombre es la mayor: con XMP o EXPO, la que declara el
+		// módulo puede ser la de base, menor que la que usa.
+		kind := m.Type
+		if v := max(m.SpeedMTs, m.RatedMTs); v > 0 {
+			kind = fmt.Sprintf("%s-%d", m.Type, v)
 		}
-		r.Slot = strings.Join(slices.DeleteFunc([]string{m.Slot, m.Bank}, func(s string) bool { return s == "" }), " · ")
-		if v := cmp.Or(m.SpeedMTs, m.RatedMTs); v > 0 {
-			r.Speed = speed(v)
-		}
+		r := memoryRow{Name: join(" ", brandName(m.Manufacturer), size, kind, casLatency(m.Type, m.Part)), Detail: join(" · ", m.Part, m.Slot, m.Bank)}
 		if m.SpeedMTs > 0 && m.SpeedMTs < m.RatedMTs {
-			r.Rated = i18n.T("rated ", "admite ") + speed(m.RatedMTs)
+			r.Slow = fmt.Sprintf(i18n.T("at %d of %d MT/s", "a %d de %d MT/s"), m.SpeedMTs, m.RatedMTs)
 		}
 		out = append(out, r)
 	}
 	return out, fmt.Sprintf(i18n.T("%d of %d slots in use", "%d de %d ranuras ocupadas"), len(mem.Modules), max(mem.Slots, len(mem.Modules)))
+}
+
+var (
+	hexMaker = regexp.MustCompile(`^(0x)?[0-9A-Fa-f]*[0-9][0-9A-Fa-f]*$`)
+	casCode  = regexp.MustCompile(`(?:^|[^A-Za-z])CL?(\d\d)(?:\D|$)`)
+)
+
+// brandName da la marca como se escribe: "PATRIOT" pasa a "Patriot". Las
+// siglas de hasta cinco letras (ADATA) quedan igual, y un código JEDEC sin
+// traducir ("04CB") no dice nada y se omite.
+func brandName(s string) string {
+	if hexMaker.MatchString(s) {
+		return ""
+	}
+	words := strings.Fields(s)
+	for i, w := range words {
+		if len(w) > 5 && !strings.ContainsFunc(w, func(r rune) bool { return r < 'A' || r > 'Z' }) {
+			words[i] = w[:1] + strings.ToLower(w[1:])
+		}
+	}
+	return strings.Join(words, " ")
+}
+
+// casLatency saca la latencia del código del módulo, donde muchos
+// fabricantes la escriben como "C16". La placa no la informa. Vacía si el
+// código no la trae o si el número no puede ser la de ese tipo de memoria.
+func casLatency(kind, part string) string {
+	lo, hi := 0, -1
+	switch kind {
+	case "DDR3":
+		lo, hi = 7, 14
+	case "DDR4":
+		lo, hi = 10, 24
+	case "DDR5":
+		lo, hi = 26, 60
+	}
+	for _, m := range casCode.FindAllStringSubmatch(part, -1) {
+		if n, _ := strconv.Atoi(m[1]); n >= lo && n <= hi {
+			return fmt.Sprintf("CL%d", n)
+		}
+	}
+	return ""
 }
 
 func poolRows(pools []agent.Pool) []poolRow {

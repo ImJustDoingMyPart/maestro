@@ -1,42 +1,23 @@
 <!--
   Los módulos de RAM de un host (memoryRow de internal/hub/hardware.go), en
-  la misma caja de tabla que los contenedores.
+  las mismas filas que Descubiertos. Los textos no se cortan: en el celular
+  siguen en otra línea.
 -->
 <script lang="ts">
-  import { tr } from "$lib/i18n.ts";
   import type { MemoryRow } from "$lib/api.gen.ts";
-  import CajaTabla from "$lib/components/CajaTabla.svelte";
-  import * as Table from "$lib/components/ui/table/index.ts";
 
   let { modulos, ranuras }: { modulos: MemoryRow[]; ranuras: string } = $props();
 </script>
 
-<CajaTabla>
-  <Table.Root>
-    <Table.Header class="bg-muted">
-      <Table.Row class="hover:bg-transparent">
-        <Table.Head class="ps-4">{tr("Module", "Módulo")}</Table.Head>
-        <Table.Head>{tr("Size", "Tamaño")}</Table.Head>
-        <Table.Head>{tr("Type", "Tipo")}</Table.Head>
-        <Table.Head>{tr("Speed", "Velocidad")}</Table.Head>
-      </Table.Row>
-    </Table.Header>
-    <Table.Body>
-      {#each modulos as m, i (i)}
-        <Table.Row>
-          <Table.Cell class="w-full max-w-0 ps-4">
-            <span class="block font-medio wrap-anywhere whitespace-normal">{m.name}</span>
-            {#if m.slot}<span class="text-muted-foreground block text-chico wrap-anywhere whitespace-normal">{m.slot}</span>{/if}
-          </Table.Cell>
-          <Table.Cell class="tabular-nums">{m.size}</Table.Cell>
-          <Table.Cell>{m.type}</Table.Cell>
-          <Table.Cell class="tabular-nums">
-            {m.speed}
-            {#if m.rated}<span class="text-muted-foreground block text-chico">{m.rated}</span>{/if}
-          </Table.Cell>
-        </Table.Row>
-      {/each}
-      <Table.Row class="hover:bg-transparent"><Table.Cell colspan={4} class="text-muted-foreground ps-4 text-chico">{ranuras}</Table.Cell></Table.Row>
-    </Table.Body>
-  </Table.Root>
-</CajaTabla>
+<div class="bg-card ring-border divide-y overflow-hidden rounded-caja ring-1">
+  {#each modulos as m, i (i)}
+    <div class="flex items-center gap-3 px-3 py-3">
+      <div class="flex min-w-0 flex-1 flex-col">
+        <span class="font-medio wrap-anywhere">{m.name}</span>
+        {#if m.detail}<span class="text-muted-foreground text-chico wrap-anywhere">{m.detail}</span>{/if}
+      </div>
+      {#if m.slow}<span class="text-muted-foreground text-chico text-end tabular-nums">{m.slow}</span>{/if}
+    </div>
+  {/each}
+  <p class="text-muted-foreground px-3 py-3 text-chico">{ranuras}</p>
+</div>

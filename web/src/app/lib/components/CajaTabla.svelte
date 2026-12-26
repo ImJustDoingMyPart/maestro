@@ -1,6 +1,6 @@
 <!--
-  La caja de una tabla: la de servicios en la portada y las de Hardware
-  (contenedores y memoria).
+  La caja de una tabla: la de servicios en la portada y la de
+  contenedores en Hardware.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
