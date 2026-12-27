@@ -633,6 +633,8 @@ func sourceIcon(src catalog.Source) string {
 		return "settings"
 	case catalog.SourceExternal:
 		return "public"
+	case catalog.SourceGuest:
+		return guestIcon
 	default:
 		return "deployed_code"
 	}

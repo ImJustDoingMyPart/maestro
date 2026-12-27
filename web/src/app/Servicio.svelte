@@ -16,7 +16,7 @@
   import FileCode from "@lucide/svelte/icons/file-code";
   import History from "@lucide/svelte/icons/history";
   import ChartLine from "@lucide/svelte/icons/chart-line";
-  import Server from "@lucide/svelte/icons/server";
+  import IconoHost from "./IconoHost.svelte";
   import Shapes from "@lucide/svelte/icons/shapes";
   import type { ChartSpec, PageData, ServiceDetail } from "$lib/api.gen.ts";
   import { getPage } from "$lib/api.ts";
@@ -122,7 +122,7 @@
       <Sigla nombre={svc.name} logo={svc.logo} icono={svc.icon} />
       <Estado estado={svc.state} />
       <Badge variant="outline"><Shapes />{svc.source}</Badge>
-      {#if svc.host}<Badge variant="outline"><Server />{svc.host}</Badge>{/if}
+      {#if svc.host}<Badge variant="outline"><IconoHost virtual={svc.hostGuest} />{svc.host}</Badge>{/if}
       {#each svc.containers ?? [] as c (c.name)}
         <Badge variant="outline" title={c.image}>
           <Estado estado={estadoContenedor(c)} soloPunto />{c.name} · {c.state}{c.health ? " (" + c.health + ")" : ""}{c.restarts ? " · " + c.restarts + " reinicios" : ""}

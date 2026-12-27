@@ -576,6 +576,7 @@ export interface ServiceDetail {
   reasons: string[] | null;
   source: string;
   host: string;
+  hostGuest: boolean;
   containers: ContainerRow[] | null;
   stackURL: string;
   members: MemberChip[] | null;

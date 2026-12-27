@@ -6,7 +6,6 @@
 // no está deja las iniciales (Sigla).
 import type { Component } from "svelte";
 import Activity from "@lucide/svelte/icons/activity";
-import AppWindow from "@lucide/svelte/icons/app-window";
 import Archive from "@lucide/svelte/icons/archive";
 import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
 import Bell from "@lucide/svelte/icons/bell";
@@ -51,6 +50,7 @@ import Mail from "@lucide/svelte/icons/mail";
 import Map from "@lucide/svelte/icons/map";
 import MemoryStick from "@lucide/svelte/icons/memory-stick";
 import MessageSquare from "@lucide/svelte/icons/message-square";
+import AppWindow from "@lucide/svelte/icons/app-window";
 import Monitor from "@lucide/svelte/icons/monitor";
 import Disc3 from "@lucide/svelte/icons/disc-3";
 import Network from "@lucide/svelte/icons/network";
@@ -89,6 +89,7 @@ export const simbolos: Record<string, Component> = {
   settings: Settings,
   schedule: Clock,
   inventory_2: Archive,
+  web_asset: AppWindow,
   computer: Monitor,
   public: Globe,
   folder_open: FolderOpen,
@@ -167,7 +168,7 @@ export const simbolos: Record<string, Component> = {
   receipt: Receipt,
 };
 
-export const delHub: readonly string[] = ["deployed_code", "stacks", "settings", "schedule", "inventory_2", "computer", "public", "folder_open", "hard_drive", "memory_alt", "thermostat", "cloud_off", "monitor_heart", "speed", "swap_horiz", "smart_toy"];
+export const delHub: readonly string[] = ["deployed_code", "stacks", "settings", "schedule", "web_asset", "public", "folder_open", "hard_drive", "memory_alt", "thermostat", "cloud_off", "monitor_heart", "speed", "swap_horiz", "smart_toy"];
 
 // simbolo devuelve el ícono de Lucide de un nombre de Material, o null.
 export function simbolo(nombre: string | null | undefined): Component | null {

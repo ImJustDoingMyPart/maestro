@@ -424,7 +424,7 @@ func buildHardware(snap Snapshot, now time.Time) []hostHardware {
 		out = append(out, hh)
 	}
 	for i := range out {
-		if host, g, ok := guestOf(&out[i], snap.Systems); ok {
+		if host, g, ok := guestOf(out[i].Name, snap.Systems); ok {
 			out[i].Guest, out[i].GuestOf = fmt.Sprintf("%s %d", foundKindLabel(g.Kind), g.VMID), host
 		}
 	}
@@ -436,15 +436,16 @@ func buildHardware(snap Snapshot, now time.Time) []hostHardware {
 // por el nombre (el del host o el de maestro.yaml). Si coincide con más de
 // una, no se sabe cuál es; y una máquina que declara sus módulos de RAM o que
 // tiene VMs propias es física, aunque se llame igual que una.
-func guestOf(h *hostHardware, systems map[string]agent.System) (host string, guest agent.Guest, ok bool) {
-	if own := systems[h.Name]; own.Memory != nil || len(own.Guests) > 0 {
+func guestOf(name string, systems map[string]agent.System) (host string, guest agent.Guest, ok bool) {
+	own := systems[name]
+	if own.Memory != nil || len(own.Guests) > 0 {
 		return "", agent.Guest{}, false
 	}
 	n := 0
-	for name, sys := range systems {
+	for node, sys := range systems {
 		for _, g := range sys.Guests {
-			if g.Name != "" && (strings.EqualFold(g.Name, h.Info.Hostname) || strings.EqualFold(g.Name, h.Name)) {
-				host, guest = name, g
+			if g.Name != "" && (strings.EqualFold(g.Name, own.Host.Hostname) || strings.EqualFold(g.Name, name)) {
+				host, guest = node, g
 				n++
 			}
 		}
@@ -463,7 +464,7 @@ func guestOf(h *hostHardware, systems map[string]agent.System) (host string, gue
 func markVirtual(hosts []hostHardware, systems map[string]agent.System) {
 	for i := range hosts {
 		h := &hosts[i]
-		host, g, ok := guestOf(h, systems)
+		host, g, ok := guestOf(h.Name, systems)
 		known := ok && g.Kind == "vm"
 		var passed []uint64
 		if known {

@@ -483,14 +483,16 @@ func foundKindLabel(kind string) string {
 	return kind
 }
 
+// guestIcon es el de una máquina virtual, sea LXC o VM; el de un equipo físico
+// está en la interfaz (IconoHost).
+const guestIcon = "web_asset"
+
 func kindIcon(kind string) string {
 	switch kind {
 	case "timer":
 		return "schedule"
-	case "lxc":
-		return "inventory_2"
-	case "vm":
-		return "computer"
+	case "lxc", "vm":
+		return guestIcon
 	}
 	return "settings"
 }

@@ -7,14 +7,14 @@
 -->
 <script lang="ts">
   import { tr } from "$lib/i18n.ts";
-  import Server from "@lucide/svelte/icons/server";
+  import IconoHost from "./IconoHost.svelte";
   import Estado from "$lib/components/Estado.svelte";
 
   let { nombre, hostname = "", invitado, datos, estado }: { nombre: string; hostname?: string; invitado?: { que: string; host: string }; datos: string[]; estado?: { estado: string; texto?: string } } = $props();
 </script>
 
 <div class="flex items-start gap-4">
-  <span class="bg-muted flex size-10 shrink-0 items-center justify-center rounded-caja"><Server class="size-4" /></span>
+  <span class="bg-muted flex size-10 shrink-0 items-center justify-center rounded-caja"><IconoHost virtual={!!invitado} class="size-4" /></span>
   <div class="flex min-w-0 flex-1 flex-col">
     <!-- El estado comparte solo la fila del nombre: al lado de los datos los
          aplastaría en el celular. -->

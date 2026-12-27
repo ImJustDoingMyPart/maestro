@@ -23,6 +23,7 @@ type serviceDetail struct {
 	Reasons     []string       `json:"reasons"` // motivos del estado; vacío si está arriba
 	Source      string         `json:"source"`  // de dónde sale, en palabras
 	Host        string         `json:"host"`
+	HostGuest   bool           `json:"hostGuest"` // el host es una VM o LXC
 	Containers  []containerRow `json:"containers"`
 	StackURL    string         `json:"stackURL"` // pestaña Compose; vacío si no es de compose
 	// Members son los servicios de un stack, cuando la página es la del
@@ -65,6 +66,7 @@ type memberChip struct {
 // Es igual en las tres pestañas: el marco de la página no cambia entre ellas.
 func (s *server) fullDetail(r *http.Request, svc catalog.Service) serviceDetail {
 	d := detail(svc, s.mon.Status(svc.ID))
+	_, _, d.HostGuest = guestOf(svc.Host, s.poller.Snapshot().Systems)
 	d.Logo, d.Icon = logoFor(s.icons, serviceHint(svc).withOverride(s.chosenIcons(r.Context())[serviceKey(svc.ID)], svc.IconFromFile), d.Icon)
 	d.Checks, d.Events = s.checkPanels(r, svc)
 	if d.LogsURL != "" {
