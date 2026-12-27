@@ -125,10 +125,10 @@ import Paleta from "./Paleta.svelte";
     evidence: "database: manifest for postgres:166 not found: manifest unknown\nEl registro publica postgres:16",
     unverified: ["El registro publica postgres:16"],
     diff: "@@ -12,5 +12,5 @@\n   database:\n-    image: postgres:166\n+    image: postgres:16\n     environment:\n       POSTGRES_PASSWORD: [censurado]",
-    command: "docker compose up -d", risks: [{ text: "database: Imagen distinta", value: "postgres:16" }], warnings: [], run: "", output: "", commit: "", expires: "2026-12-23T18:42:00Z", canRevert: false,
+    command: "docker compose up -d", risks: [{ text: "database: Imagen distinta", value: "postgres:16" }], warnings: [], run: "", output: "", commit: "", expires: "2026-12-23T18:42:00Z", canRevert: false, ask: "",
   };
   const sinRecuperar: ProposalDetail = {
-    ...propuesta, id: 11, state: "unrecovered", label: "El servicio no se recuperó", level: "down", open: false, expires: "", commit: "abc1234", canRevert: true,
+    ...propuesta, id: 11, state: "unrecovered", label: "El servicio no se recuperó", level: "down", open: false, expires: "", commit: "abc1234", canRevert: true, ask: "Usá el MCP de Maestro para arreglar immich/database (host debian-vm).",
     detail: "immich/database: database: reiniciando (exit 1)", output: "Container immich-database Recreated\nContainer immich-database Started",
   };
   const nada = () => {};

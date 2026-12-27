@@ -489,6 +489,7 @@ export interface ProposalDetail {
   commit: string;
   expires: string;
   canRevert: boolean;
+  ask: string;
 }
 
 export interface ProposalRisk {
@@ -587,6 +588,7 @@ export interface ServiceDetail {
   events: EventRow[] | null;
   proposal: ProposalRow | null;
   proposalsHref: string;
+  ask: string;
 }
 
 export interface ServiceLink {

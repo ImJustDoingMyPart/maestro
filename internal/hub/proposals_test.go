@@ -528,7 +528,7 @@ func mcpServer(t *testing.T, y *toy, token string) *httptest.Server {
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.DiscardHandler)
-	h, err := newHandler(toySnap{}, nil, y.files, &fakeMonitor{snap: toySnap{}.Snapshot()}, y.st, auth.NewSessions(y.st, false, logger), testAPIToken, logger, withProposals(y.proposals, token))
+	h, err := newHandler(toySnap{}, nil, y.files, &fakeMonitor{snap: toySnap{}.Snapshot()}, y.st, auth.NewSessions(y.st, false, logger), testAPIToken, logger, withProposals(y.proposals, token, "Nunca cambies puertos."))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -626,6 +626,9 @@ func TestMCPHerramientas(t *testing.T) {
 		return text, res.IsError
 	}
 
+	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "propose_change") || !strings.HasSuffix(in, "Nunca cambies puertos.") {
+		t.Errorf("instrucciones: %s", in)
+	}
 	tools, err := cs.ListTools(ctx, nil)
 	if err != nil || len(tools.Tools) != 5 {
 		t.Fatalf("herramientas: %v %v", tools, err)
@@ -886,11 +889,32 @@ func TestPropuestaQueNoSirvioSigueALaVista(t *testing.T) {
 		return groups[0].Services[1].Proposal, d, active, items
 	}
 	card, d, active, items := look()
+	ask := func() string { return s.askFor(ctx, "vm", "web", []string{"web/db", "web/web", "web/web"}) }
+	if a := ask(); a != "" {
+		t.Errorf("con el MCP apagado: %s", a)
+	}
+	s.mcpToken = testMCPToken
+	if a := ask(); !strings.Contains(a, "arreglar web/web (host vm)") || !strings.Contains(a, "Rechacé la propuesta #2.") {
+		t.Errorf("pedido: %s", a)
+	}
+	open := y.propose(t, change("nginx:2", "nginx:4"))
+	if a := ask(); a != "" {
+		t.Errorf("con una abierta: %s", a)
+	}
+	if err := y.Reject(ctx, open.ID, "esa no"); err != nil {
+		t.Fatal(err)
+	}
+	if a := ask(); !strings.Contains(a, "mi respuesta está en el informe") || strings.Contains(a, "esa no") {
+		t.Errorf("pedido tras un rechazo con motivo: %s", a)
+	}
 	if card == nil || card.ID != p.ID || d.Proposal == nil || d.Proposal.ID != p.ID || len(active) != 1 || len(items) != 0 {
 		t.Errorf("con el servicio caído: %v %v %v %v", card, d.Proposal, active, items)
 	}
 	mon.st["web/web"] = status.Up
 	card, d, active, items = look()
+	if a := ask(); a != "" {
+		t.Errorf("con el servicio arriba: %s", a)
+	}
 	if card != nil || d.Proposal != nil || d.ProposalsHref == "" || len(active) != 0 || len(items) != 1 {
 		t.Errorf("con el servicio arriba: %v %v %v %v", card, d.Proposal, active, items)
 	}

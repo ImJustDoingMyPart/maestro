@@ -118,6 +118,11 @@ func (s *server) stackDetail(r *http.Request, host, project string, members []ca
 		d.Members = append(d.Members, memberChip{Name: m.Name, Href: m.Href, State: m.State})
 	}
 	s.addProposals(r.Context(), &d, host, project)
+	var ids []string
+	for _, m := range members {
+		ids = append(ids, m.ID)
+	}
+	d.Ask = s.askFor(r.Context(), host, project, ids)
 	return d
 }
 

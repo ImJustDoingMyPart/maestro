@@ -66,6 +66,7 @@ type proposalDetail struct {
 	Commit      string         `json:"commit"`
 	Expires     string         `json:"expires"`
 	CanRevert   bool           `json:"canRevert"`
+	Ask         string         `json:"ask"` // el pedido de otro arreglo, si el servicio sigue mal
 }
 
 func proposalPath(id int64) string { return "/proposals/" + strconv.FormatInt(id, 10) }
@@ -212,6 +213,7 @@ func (s *server) proposalDetail(ctx context.Context, p store.Proposal) proposalD
 	if _, ok := findService(s.poller.Snapshot(), p.Service); ok {
 		d.ServiceHref = servicePath(p.Service)
 	}
+	d.Ask = s.askFor(ctx, p.Host, p.Project, append([]string{p.Service}, p.Watch...))
 	if p.State == store.ProposalPending {
 		d.Expires = rfc3339(p.Created.Add(proposalTTL))
 	}

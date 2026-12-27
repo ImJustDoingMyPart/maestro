@@ -26,6 +26,7 @@
   import Desplegable from "$lib/components/Desplegable.svelte";
   import Diff from "$lib/components/Diff.svelte";
   import Estado from "$lib/components/Estado.svelte";
+  import PedirArreglo from "$lib/components/PedirArreglo.svelte";
   import Logs from "$lib/components/Logs.svelte";
 
   let {
@@ -160,9 +161,10 @@
       <Button variant="outline" onclick={() => (pregunta = "rechazar")}><X />{tr("Reject", "Rechazar")}</Button>
       <Button disabled={ocupado} onclick={aprobar}><Check />{tr("Approve", "Aprobar")}</Button>
     </Card.Footer>
-  {:else if p.canRevert}
-    <Card.Footer class="flex justify-end border-t pb-4">
-      <Button variant="outline" onclick={() => (pregunta = "revertir")}><Undo />{tr("Undo", "Volver atrás")}</Button>
+  {:else if p.canRevert || p.ask}
+    <Card.Footer class="flex flex-wrap justify-end gap-2 border-t pb-4">
+      {#if p.canRevert}<Button variant="outline" onclick={() => (pregunta = "revertir")}><Undo />{tr("Undo", "Volver atrás")}</Button>{/if}
+      {#if p.ask}<PedirArreglo texto={p.ask} otro />{/if}
     </Card.Footer>
   {/if}
 </Card.Root>

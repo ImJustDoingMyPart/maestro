@@ -107,6 +107,11 @@ func TestParseErrores(t *testing.T) {
 			want: []string{"mcp_token", "distinto de api_token"},
 		},
 		{
+			name: "mcp_instructions larga",
+			data: "mcp_instructions: " + strings.Repeat("ñ", 2001) + "\n",
+			want: []string{"mcp_instructions", "2000", "2001"},
+		},
+		{
 			name: "token de la API corto",
 			data: "api_token: ${T}\n",
 			want: []string{"api_token", "32"},

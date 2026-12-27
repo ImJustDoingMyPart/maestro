@@ -272,6 +272,16 @@ claude mcp add --transport http maestro https://<maestro>/mcp --header "Authoriz
 
 Without `mcp_token`, `/mcp` does not exist.
 
+Maestro never calls the agent. When a service is down or degraded, its page has **Ask for a fix** instead of **Copy report**: it copies a request that names the service and how the last attempt ended, and you paste it into your agent, where you can change it before sending it. After a rejection or a fix that did not work, the page of the proposal has the same button.
+
+For instructions that apply to every request, `maestro.yaml` takes an optional `mcp_instructions`, which the agent receives when it connects:
+
+```yaml
+mcp_instructions: |
+  Never change published ports.
+  Explain the cause in one short paragraph.
+```
+
 | Tool | What it does |
 | --- | --- |
 | `list_services` | services with their state and reason |
@@ -342,6 +352,7 @@ See [`maestro.example.yaml`](maestro.example.yaml). It has these keys and sectio
 - `language`: optional, `en` or `es` (see "Language").
 - `api_token`: optional, the token to call the API without a session (see "AI report").
 - `mcp_token`: optional, turns on the MCP server at `/mcp` (see "AI agents (MCP)").
+- `mcp_instructions`: optional, your own instructions for that agent, up to 2000 characters. No secrets: the agent reads them.
 - `telegram`: optional, the alerts bot: `token` (the one from BotFather), `chat` (one or more `chat_id` separated by spaces or commas, like the `TELEGRAM_CHATID` of a `notify.sh`; negative in groups and channels) and `api` (optional, your own Bot API server). Token and chat go in `${...}` variables.
 - `public_url`: optional, the address of the hub from outside (`https://maestro.example.org`), for the links in alerts.
 - `hosts`: each host with an agent, with `agent` (URL) and `token`, and optionally `cert_sha256`, the fingerprint of the agent's certificate (see "HTTPS between hub and agent"), and `personal: true` for an everyday computer (see "Personal computers").

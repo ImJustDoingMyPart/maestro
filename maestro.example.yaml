@@ -20,6 +20,11 @@ api_token: ${MAESTRO_API_TOKEN}
 # proposes fixes that a person approves in Maestro. Without it /mcp does not
 # exist. At least 32 characters and different from api_token.
 # mcp_token: ${MAESTRO_MCP_TOKEN}
+# Your own instructions for the agent, added to Maestro's in every request. At
+# most 2000 characters; the agent reads them, so no secrets here.
+# mcp_instructions: |
+#   Never change published ports.
+#   Explain the cause in one short paragraph.
 
 # Telegram alerts when a service goes down and when it comes back. Optional.
 # token is the one from BotFather; chat, one or more chat_id separated by

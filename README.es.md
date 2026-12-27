@@ -272,6 +272,16 @@ claude mcp add --transport http maestro https://<maestro>/mcp --header "Authoriz
 
 Sin `mcp_token`, `/mcp` no existe.
 
+Maestro nunca llama al agente. Cuando un servicio está caído o degradado, su página tiene **Pedir arreglo** en lugar de **Copiar informe**: copia un pedido que nombra el servicio y cómo terminó el último intento, y lo pegás en tu agente, donde lo podés cambiar antes de mandarlo. Después de un rechazo o de un arreglo que no sirvió, la página de la propuesta tiene el mismo botón.
+
+Para indicaciones que valen en todos los pedidos, `maestro.yaml` acepta un `mcp_instructions` opcional, que el agente recibe al conectarse:
+
+```yaml
+mcp_instructions: |
+  Nunca cambies los puertos publicados.
+  Explicá la causa en un párrafo corto.
+```
+
 | Herramienta | Qué hace |
 | --- | --- |
 | `list_services` | los servicios con su estado y el motivo |
@@ -283,7 +293,7 @@ Sin `mcp_token`, `/mcp` no existe.
 - **El agente no puede aplicar nada.** Su token solo abre `/mcp`. Aprobar y volver atrás piden tu sesión y, a los 15 minutos de haberla escrito, tu contraseña.
 - **No puede tocar secretos.** Una línea con un valor censurado no se edita, y el `.env` tampoco. Si el arreglo está ahí, el agente lo dice y lo hacés a mano. `include`, `env_file`, `label_file` y `extends` de otro archivo no se pueden agregar ni cambiar, porque validarlos leería archivos del host.
 - **El informe entra en una respuesta.** Las líneas de log repetidas van juntas, las larguísimas se cortan y, pasados los 40.000 caracteres, las más viejas quedan afuera; el `compose.yml` va siempre entero. Trae el error de Docker si un contenedor no pudo arrancar, la salida del último comando si falló y las últimas cinco propuestas del stack, para que el agente no repita una.
-- **La propuesta muestra el riesgo**: contenedores con acceso al host o a una GPU, montajes nuevos, puertos, imágenes, comandos, volúmenes y redes de afuera del stack, secretos usados en un lugar nuevo comprobaciones de salud y labels `maestro.*`, y protecciones que se sacan (`user`, `read_only`, `cap_drop`, `healthcheck`). Cualquier otra clave que no esté en una lista corta de inocuas sale con su valor. El motivo y la evidencia son palabras del agente y están rotulados así, porque un log puede traer texto pensado para engañarlo. Maestro busca cada línea de la evidencia en los informes del stack y muestra las que no encontró.
+- **La propuesta muestra el riesgo**: contenedores con acceso al host o a una GPU, montajes nuevos, puertos, imágenes, comandos, volúmenes y redes de afuera del stack, secretos usados en un lugar nuevo, comprobaciones de salud y labels `maestro.*`, y protecciones que se sacan (`user`, `read_only`, `cap_drop`, `healthcheck`). Cualquier otra clave que no esté en una lista corta de inocuas sale con su valor. El motivo y la evidencia son palabras del agente y están rotulados así, porque un log puede traer texto pensado para engañarlo. Maestro busca cada línea de la evidencia en los informes del stack y muestra las que no encontró.
 - **Rechazar** acepta un motivo opcional, que el agente lee antes de volver a proponer.
 - **Aplicar** sigue el camino de la pestaña Compose: validación, escritura atómica, commit y `up -d`, con la salida en vivo. Si el `compose.yml` o el `.env` cambió después de la propuesta, la propuesta vence. Si el hub se reinicia en el medio, sigue desde donde estaba, salvo un `restart`, que queda como fallido porque no hay forma de saber si llegó a correr; pasados 35 minutos frena y lo dice.
 - **Comprobar** espera a que el servicio, y los de su stack que estaban arriba, queden sanos durante 45 segundos, con resultados de los checks posteriores al cambio. Los checks corren apenas los contenedores están arriba, sin esperar su turno. A los 5 minutos queda como no recuperado.
@@ -342,6 +352,7 @@ Ver [`maestro.example.yaml`](maestro.example.yaml). Tiene estas claves y seccion
 - `language`: opcional, `en` o `es` (ver "Idioma").
 - `api_token`: opcional, el token para pedir la API sin sesión (ver "Informe para IA").
 - `mcp_token`: opcional, prende el servidor MCP en `/mcp` (ver "Agentes de IA (MCP)").
+- `mcp_instructions`: opcional, indicaciones propias para ese agente, de hasta 2000 caracteres. Sin secretos, porque el agente las lee.
 - `telegram`: opcional, el bot de los avisos: `token` (el de BotFather), `chat` (uno o más `chat_id` separados por espacios o comas, como el `TELEGRAM_CHATID` de un `notify.sh`; negativos en grupos y canales) y `api` (opcional, un servidor propio de la Bot API). Token y chat van en variables `${...}`.
 - `public_url`: opcional, la dirección del hub desde afuera (`https://maestro.example.org`), para los links de los avisos.
 - `hosts`: cada host con agent, con `agent` (URL) y `token`, y opcionalmente `cert_sha256`, la huella del certificado del agent (ver "HTTPS entre el hub y el agent"), y `personal: true` para una PC de uso diario (ver "Computadoras personales").

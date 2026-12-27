@@ -59,10 +59,15 @@ Rules:
 - A service that is up and healthy needs no proposal.
 - If the report does not show the cause, say what is missing instead of guessing a change.`
 
-// withProposals prende las propuestas y, con token, el servidor MCP.
-func withProposals(e *proposals, token string) handlerOption {
+// mcpOwner presenta las indicaciones de mcp_instructions. Van al final: un
+// cliente que recorta las instrucciones no pierde las de Maestro.
+const mcpOwner = "\n\nThe owner of this server adds:\n"
+
+// withProposals prende las propuestas y, con token, el servidor MCP; own son
+// las indicaciones propias para el agente.
+func withProposals(e *proposals, token, own string) handlerOption {
 	return func(s *server) {
-		s.props, s.mcpToken = e, token
+		s.props, s.mcpToken, s.mcpOwn = e, token, strings.TrimSpace(own)
 		s.runs = e.runs // las mismas corridas que ve la pestaña Compose
 		e.missing = s.missingEvidence
 	}
@@ -70,8 +75,12 @@ func withProposals(e *proposals, token string) handlerOption {
 
 // mcpHandler atiende /mcp, con el token como única credencial.
 func (s *server) mcpHandler() http.Handler {
+	instructions := mcpInstructions
+	if s.mcpOwn != "" {
+		instructions += mcpOwner + s.mcpOwn
+	}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "maestro", Title: "Maestro", Version: "1.0.0"},
-		&mcp.ServerOptions{Instructions: mcpInstructions, Logger: s.logger, Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}})
+		&mcp.ServerOptions{Instructions: instructions, Logger: s.logger, Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}})
 	s.addTools(srv)
 	// Sin sesión: cada pedido se basta solo, reiniciar el hub no corta a
 	// nadie, y es lo que pide la versión 2026-07-28 del protocolo. En JSON y

@@ -129,7 +129,7 @@ func Serve(ctx context.Context, opts Options, logger *slog.Logger) error {
 		logger.Info("MCP server enabled at /mcp")
 	}
 
-	h, err := newHandler(poller, poller, poller, mon, st, auth.NewSessions(st, !opts.Dev, logger), cfg.APIToken, logger, withIcons(ic), withAlarms(alarms), withTrustedProxies(px), withLanguage(cfg.Language), withProposals(props, cfg.MCPToken))
+	h, err := newHandler(poller, poller, poller, mon, st, auth.NewSessions(st, !opts.Dev, logger), cfg.APIToken, logger, withIcons(ic), withAlarms(alarms), withTrustedProxies(px), withLanguage(cfg.Language), withProposals(props, cfg.MCPToken, cfg.MCPInstructions))
 	if err != nil {
 		return err
 	}
@@ -209,6 +209,7 @@ type server struct {
 	alarms   *alarmEngine    // nil: sin alarmas (tests)
 	props    *proposals      // nil: sin propuestas (tests)
 	mcpToken string          // vacío: /mcp no existe
+	mcpOwn   string          // indicaciones propias para el agente; vacío si no hay
 	notif    notifStore      // nil si la base no guarda notificaciones (tests con prefs falsas)
 	langs    langStore       // nil si la base no guarda el idioma (tests con prefs falsas)
 	langFile string          // language: del archivo; "" si se elige en la interfaz

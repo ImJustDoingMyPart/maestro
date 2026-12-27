@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v4"
 
@@ -48,6 +49,9 @@ type Config struct {
 	// estado y los informes y proponga cambios que una persona aprueba. Es
 	// aparte de APIToken porque ese solo deja leer. Vacío: la ruta no existe.
 	MCPToken string `yaml:"mcp_token"`
+	// MCPInstructions son indicaciones propias para el agente, que se suman a
+	// las de Maestro. El agente las lee: no llevan secretos.
+	MCPInstructions string `yaml:"mcp_instructions"`
 	// Telegram es a dónde van los avisos de caídas. nil: no se avisa.
 	Telegram *Telegram `yaml:"telegram"`
 	// PublicURL es la dirección del hub tal como se abre desde afuera
@@ -96,6 +100,10 @@ var (
 // MinAPITokenLen es el largo mínimo del token de la API: da acceso a los
 // informes, con su compose censurado y sus logs.
 const MinAPITokenLen = 32
+
+// MaxMCPInstructions es el largo máximo de mcp_instructions, en caracteres:
+// con las de Maestro, entran en los 4096 que Claude Code le muestra al modelo.
+const MaxMCPInstructions = 2000
 
 // Host es un host con agent.
 type Host struct {
@@ -312,6 +320,10 @@ func (c *Config) validate() error {
 		add(i18n.T("mcp_token: has to be at least %d characters (openssl rand -hex 32)", "mcp_token: tiene que tener al menos %d caracteres (openssl rand -hex 32)"), MinAPITokenLen)
 	case c.MCPToken == c.APIToken:
 		add("%s", i18n.T("mcp_token: has to be different from api_token, which can only read", "mcp_token: tiene que ser distinto de api_token, que solo deja leer"))
+	}
+
+	if n := utf8.RuneCountInString(c.MCPInstructions); n > MaxMCPInstructions {
+		add(i18n.T("mcp_instructions: at most %d characters, and it has %d", "mcp_instructions: como mucho %d caracteres, y tiene %d"), MaxMCPInstructions, n)
 	}
 
 	if t := c.Telegram; t != nil {
