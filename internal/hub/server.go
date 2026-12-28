@@ -210,6 +210,7 @@ type server struct {
 	props    *proposals      // nil: sin propuestas (tests)
 	mcpToken string          // vacío: /mcp no existe
 	mcpOwn   string          // indicaciones propias para el agente; vacío si no hay
+	helpers  *helperDesk     // pedidos para "maestro helper"
 	notif    notifStore      // nil si la base no guarda notificaciones (tests con prefs falsas)
 	langs    langStore       // nil si la base no guarda el idioma (tests con prefs falsas)
 	langFile string          // language: del archivo; "" si se elige en la interfaz
@@ -295,6 +296,9 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 	// ninguna ruta con lo que aprueba y aplica, que pide sesión y contraseña.
 	if s.props != nil && s.mcpToken != "" {
 		mux.Handle("/mcp", s.mcpHandler())
+		// El ayudante, que corre el agente cuando alguien toca "Pedir arreglo".
+		mux.HandleFunc("GET /helper/next", s.helperAuth(s.helperNext))
+		mux.HandleFunc("POST /helper/done", s.helperAuth(s.helperDone))
 	}
 
 	private := http.NewServeMux()
@@ -359,6 +363,7 @@ func newHandler(poller snapshotter, logs logOpener, stacks stackClient, mon moni
 		private.HandleFunc("GET /proposals", s.proposalsPage)
 		private.HandleFunc("GET /proposals/{id}", s.proposalPage)
 		private.HandleFunc("POST /proposals/{id}/reject", s.rejectProposal)
+		private.HandleFunc("POST /ask", s.ask)
 		private.HandleFunc("POST /proposals/{id}/approve", s.confirmed(s.proposalAction(s.props.Approve)))
 		private.HandleFunc("POST /proposals/{id}/revert", s.confirmed(s.proposalAction(s.props.Revert)))
 	}

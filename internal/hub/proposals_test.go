@@ -919,3 +919,22 @@ func TestPropuestaQueNoSirvioSigueALaVista(t *testing.T) {
 		t.Errorf("con el servicio arriba: %v %v %v %v", card, d.Proposal, active, items)
 	}
 }
+
+// Un servicio caído está en las activas aunque no avise por Telegram, y no
+// cuando vuelve; uno oculto sin avisos no está.
+func TestCaidasEnLaCampanita(t *testing.T) {
+	y := newToy(t)
+	ctx := context.Background()
+	mon := &fakeMonitor{snap: toySnap{}.Snapshot(), st: map[string]status.State{"web/web": status.Down, "web/db": status.Up, "router": status.Up}}
+	s := &server{props: y.proposals, poller: toySnap{}, mon: mon, prefs: y.st, notif: y.st, logger: slog.New(slog.DiscardHandler)}
+	n := s.notifications(ctx, time.Now())
+	if len(n.Active) != 1 || n.Active[0].ID != "dweb/web" || n.Level != StateDown {
+		t.Errorf("caído: %+v", n)
+	}
+	if err := y.st.Hide(ctx, serviceKey("web/web"), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.notifications(ctx, time.Now()); len(n.Active) != 0 {
+		t.Errorf("oculto: %+v", n.Active)
+	}
+}

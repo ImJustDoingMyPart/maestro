@@ -118,6 +118,7 @@ import Paleta from "./Paleta.svelte";
     tarjeta({ title: "/dev/sdb", aside: "932 GB", value: "31", unit: "°C", pct: 31, state: "up", stateLabel: "Sano", sub: "entero a Debian-Server · ST1000DM010 · sin sectores malos" }),
   ];
   // Una propuesta de un agente esperando y otra que no arregló el servicio.
+  const sinPedido = { text: "", ref: "", also: [], helper: { online: false, state: "", answer: "" } };
   const propuesta: ProposalDetail = {
     id: 12, href: "#", service: "Immich", stack: "debian-vm · immich", host: "debian-vm", project: "immich", services: ["database"], kind: "cambio en el compose", state: "pending", label: "Espera aprobación", level: "degraded", open: true,
     created: "2026-12-20T18:42:00Z", changed: "2026-12-20T18:42:00Z", detail: "", serviceHref: "#", stackHref: "#",
@@ -125,10 +126,11 @@ import Paleta from "./Paleta.svelte";
     evidence: "database: manifest for postgres:166 not found: manifest unknown\nEl registro publica postgres:16",
     unverified: ["El registro publica postgres:16"],
     diff: "@@ -12,5 +12,5 @@\n   database:\n-    image: postgres:166\n+    image: postgres:16\n     environment:\n       POSTGRES_PASSWORD: [censurado]",
-    command: "docker compose up -d", risks: [{ text: "database: Imagen distinta", value: "postgres:16" }], warnings: [], run: "", output: "", commit: "", expires: "2026-12-23T18:42:00Z", canRevert: false, ask: "",
+    command: "docker compose up -d", risks: [{ text: "database: Imagen distinta", value: "postgres:16" }], warnings: [], run: "", output: "", commit: "", expires: "2026-12-23T18:42:00Z", canRevert: false, ask: sinPedido,
   };
   const sinRecuperar: ProposalDetail = {
-    ...propuesta, id: 11, state: "unrecovered", label: "El servicio no se recuperó", level: "down", open: false, expires: "", commit: "abc1234", canRevert: true, ask: "Usá el MCP de Maestro para arreglar immich/database (host debian-vm).",
+    ...propuesta, id: 11, state: "unrecovered", label: "El servicio no se recuperó", level: "down", open: false, expires: "", commit: "abc1234", canRevert: true,
+    ask: { text: "Usá el MCP de Maestro para arreglar immich/database (host debian-vm).", ref: "", also: [], helper: { online: true, state: "done", answer: "El log muestra que el disco está lleno. No es algo que se arregle en el compose: hay que liberar espacio en /var." } },
     detail: "immich/database: database: reiniciando (exit 1)", output: "Container immich-database Recreated\nContainer immich-database Started",
   };
   const nada = () => {};

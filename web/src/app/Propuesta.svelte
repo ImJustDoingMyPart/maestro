@@ -45,8 +45,9 @@
     let n = 0;
     const t = setInterval(() => {
       n++;
-      if (document.hidden || ocupado || !p?.open) return;
-      if (p.state !== "pending" || n % 8 === 0) refrescar();
+      const pidiendo = p?.ask.helper.state === "queued" || p?.ask.helper.state === "working";
+      if (document.hidden || ocupado || !(p?.open || pidiendo)) return;
+      if ((p?.open && p.state !== "pending") || n % 8 === 0) refrescar();
     }, 2000);
     return () => clearInterval(t);
   });
@@ -59,7 +60,7 @@
 <Marco titulo={p ? p.project + tr(": proposed fix", ": arreglo propuesto") : tr("Proposal", "Propuesta")} activo={tr("Services", "Servicios")} sub={p?.kind ?? ""} {acciones} {demo}>
   <Aviso texto={error || pagina.error} />
   {#if p}
-    <PropuestaCuerpo {p} ocupado={ocupado || demo} aprobar={() => hacer("approve")} rechazar={(motivo) => hacer("reject", { reason: motivo })} revertir={() => hacer("revert")} />
+    <PropuestaCuerpo {p} ocupado={ocupado || demo} aprobar={() => hacer("approve")} rechazar={(motivo) => hacer("reject", { reason: motivo })} revertir={() => hacer("revert")} enviado={refrescar} />
   {:else if pagina.data}
     <Empty.Root class="border">
       <Empty.Header>

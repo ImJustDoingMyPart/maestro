@@ -122,7 +122,7 @@ func (s *server) stackDetail(r *http.Request, host, project string, members []ca
 	for _, m := range members {
 		ids = append(ids, m.ID)
 	}
-	d.Ask = s.askFor(r.Context(), host, project, ids)
+	d.Ask = s.askBoxFor(r.Context(), host, project, "stack:"+host+"/"+project, ids)
 	return d
 }
 

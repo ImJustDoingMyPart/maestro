@@ -81,3 +81,32 @@ func askNote(ps []store.Proposal) string {
 	}
 	return fmt.Sprintf(t, p.ID)
 }
+
+// askBox es lo de "Pedir arreglo" de una página: el pedido, de qué trata y
+// cómo va el ayudante.
+type askBox struct {
+	Text   string     `json:"text"` // vacío si no hay qué pedir
+	Ref    string     `json:"ref"`  // lo que manda el botón a POST /ask
+	Also   []string   `json:"also"` // otros servicios a mirar
+	Helper helperView `json:"helper"`
+}
+
+func (s *server) askBoxFor(ctx context.Context, host, project, ref string, ids []string) askBox {
+	b := askBox{Text: s.askFor(ctx, host, project, ids), Ref: ref, Also: []string{}}
+	if s.helpers != nil && s.mcpToken != "" && host != "" && project != "" {
+		b.Helper = s.helpers.view(host+"/"+project, s.latestProposal(ctx, host, project))
+	}
+	return b
+}
+
+// latestProposal es el id de la propuesta más nueva del stack; 0 si no hubo.
+func (s *server) latestProposal(ctx context.Context, host, project string) int64 {
+	ps, err := s.props.store.Proposals(ctx, host, project, 1)
+	if err != nil {
+		s.logger.Error("reading proposals", "err", err)
+	}
+	if len(ps) == 0 {
+		return 0
+	}
+	return ps[0].ID
+}

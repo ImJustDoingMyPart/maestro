@@ -312,12 +312,12 @@ func TestNotificaciones(t *testing.T) {
 		}
 	}
 	event("web/app", "up", "down", b.now.Add(-time.Hour))
-	event("web/frigate", "up", "down", b.now.Add(-time.Hour)) // sin avisos
+	event("web/frigate", "up", "down", b.now.Add(-time.Hour)) // sin avisos de Telegram: igual está
 	event("web/borrado", "up", "down", b.now.Add(-time.Hour)) // ya no existe
 
 	// La primera vez, lo anterior no cuenta como sin leer.
 	got := s.notifications(ctx, b.now)
-	if got.Unread != 0 || len(got.Items) != 1 || got.Items[0].Title != "App dejó de responder" || got.Items[0].Level != StateDown {
+	if got.Unread != 0 || len(got.Items) != 2 || got.Items[0].Title != "App dejó de responder" || got.Items[1].Title != "Frigate dejó de responder" || got.Items[0].Level != StateDown {
 		t.Fatalf("primera vez: %+v", got)
 	}
 

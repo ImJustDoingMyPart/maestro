@@ -179,7 +179,7 @@ En la página del servicio, cada check muestra su último resultado, la latencia
 
 ## Notificaciones y alarmas
 
-La campanita de la barra (Avisos, en el celular) junta las alarmas activas y, debajo, lo que pasó en los últimos 30 días: alarmas resueltas y caídas de los servicios que tienen los avisos prendidos. La insignia cuenta lo que no se leyó y abrirla lo marca como leído. Mientras haya una alarma activa, la campana queda en el color de la peor.
+La campanita de la barra (Avisos, en el celular) junta lo que está mal ahora (alarmas activas, servicios caídos y propuestas que esperan) y, debajo, lo que pasó en los últimos 30 días: alarmas resueltas, caídas anteriores y propuestas contestadas. El interruptor de avisos de un servicio es solo para Telegram; un servicio oculto sin ese interruptor no aparece. La insignia cuenta lo que no se leyó y abrirla lo marca como leído.
 
 Las alarmas salen de las muestras de los agents. Un **aviso** queda en la campanita; una **crítica** además va a Telegram, una vez al abrirse y otra al resolverse.
 
@@ -272,7 +272,20 @@ claude mcp add --transport http maestro https://<maestro>/mcp --header "Authoriz
 
 Sin `mcp_token`, `/mcp` no existe.
 
-Maestro nunca llama al agente. Cuando un servicio está caído o degradado, su página tiene **Pedir arreglo** en lugar de **Copiar informe**: copia un pedido que nombra el servicio y cómo terminó el último intento, y lo pegás en tu agente, donde lo podés cambiar antes de mandarlo. Después de un rechazo o de un arreglo que no sirvió, la página de la propuesta tiene el mismo botón.
+Maestro no llama a ningún modelo por su cuenta. Cuando un servicio está caído o degradado, su página tiene **Pedir arreglo** en lugar de **Copiar informe**. Sin un ayudante, copia un pedido que nombra el servicio y cómo terminó el último intento, y lo pegás en tu agente, donde lo podés cambiar antes de mandarlo. Después de un rechazo o de un arreglo que no sirvió, la página de la propuesta tiene el mismo botón.
+
+### Ayudante: un solo clic
+
+`maestro helper` corre tu agente por vos. Se instala en la máquina donde Claude Code está instalado y con la sesión iniciada (puede ser el mismo server), con el mismo binario y el mismo token:
+
+```sh
+MAESTRO_MCP_TOKEN=… maestro helper -url https://<maestro> -language es -install
+loginctl enable-linger
+```
+
+Queda como servicio de usuario de systemd que se conecta al hub y espera, así que no abre ningún puerto. **Pedir arreglo** pasa a correr `claude -p` una vez, y la propuesta aparece para aprobar; si el agente no manda ninguna, la página muestra lo que contestó. Esa corrida tiene las herramientas de Maestro y nada más (ni terminal, ni archivos, ni otros servidores MCP, ni tus configuraciones y hooks), y aprobar sigue pidiendo tu intervención y tu contraseña. Usa tu propia sesión de Claude Code y gasta de tu plan; Maestro nunca ve esas credenciales.
+
+`-model` elige el modelo (`sonnet` si no se dice), `-language es` pone sus mensajes en castellano y `maestro helper -uninstall` lo saca. Otro agente puede ocupar el lugar de Claude Code con `-- comando argumentos…`: recibe el pedido por stdin, y la dirección del MCP y su token en `MAESTRO_MCP_URL` y `MAESTRO_MCP_TOKEN`, y limitar lo que puede hacer queda de tu lado.
 
 Para indicaciones que valen en todos los pedidos, `maestro.yaml` acepta un `mcp_instructions` opcional, que el agente recibe al conectarse:
 

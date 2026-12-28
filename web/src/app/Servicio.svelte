@@ -30,6 +30,7 @@
   import Estado from "$lib/components/Estado.svelte";
   import Grafico from "$lib/components/Grafico.svelte";
   import FilaPropuesta from "$lib/components/FilaPropuesta.svelte";
+  import RespuestaAgente from "$lib/components/RespuestaAgente.svelte";
   import PedirArreglo from "$lib/components/PedirArreglo.svelte";
   import Logs from "$lib/components/Logs.svelte";
   import Rangos from "$lib/components/Rangos.svelte";
@@ -90,15 +91,18 @@
     }
   }
 
+  async function refrescar() {
+    try {
+      const { data: d } = await getPage<Datos>(location.pathname + "?shell=1");
+      if (d?.svc && d.svc.id === svc?.id) svc = d.svc;
+    } catch {
+      // Un refresco que falla deja lo que había.
+    }
+  }
   onMount(() => {
-    const t = setInterval(async () => {
+    const t = setInterval(() => {
       if (document.hidden || document.querySelector("[role=dialog], dialog[open]")) return;
-      try {
-        const { data: d } = await getPage<Datos>(location.pathname + "?shell=1");
-        if (d?.svc && d.svc.id === svc?.id) svc = d.svc;
-      } catch {
-        // Un refresco que falla deja lo que había.
-      }
+      refrescar();
     }, 15000);
     return () => clearInterval(t);
   });
@@ -109,7 +113,7 @@
 {#snippet acciones()}
   {#if svc}
     <div class="flex items-center gap-2">
-      {#if svc.ask}<PedirArreglo texto={svc.ask} />{:else if svc.reportURL}<Informe url={svc.reportURL} />{/if}
+      {#if svc.ask.text || svc.ask.helper.state === "queued" || svc.ask.helper.state === "working"}<PedirArreglo ask={svc.ask} enviado={refrescar} />{:else if svc.reportURL}<Informe url={svc.reportURL} />{/if}
       {#if svc.url}<Button size="sm" href={svc.url} target="_blank" rel="noopener"><ExternalLink />{tr("Open", "Abrir")}</Button>{/if}
     </div>
   {/if}
@@ -142,6 +146,7 @@
     {/if}
 
     {#if svc.proposal}<FilaPropuesta fila={svc.proposal} />{/if}
+    <RespuestaAgente helper={svc.ask.helper} />
 
     {#if pestanias.length > 1}
       <nav class="flex gap-1 border-b" aria-label={tr("Service tabs", "Pestañas del servicio")}>

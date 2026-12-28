@@ -31,7 +31,7 @@
         <span class="flex min-w-0 flex-1 flex-col">
           <span class={cn(n.unread && "font-fuerte")}>{n.title}</span>
           {#if n.detail}<span class="text-muted-foreground text-chico">{n.detail}</span>{/if}
-          <time class="text-muted-foreground text-chico tabular-nums" datetime={n.at}>{dateTime(n.at)}</time>
+          {#if n.at}<time class="text-muted-foreground text-chico tabular-nums" datetime={n.at}>{dateTime(n.at)}</time>{/if}
         </span>
         {#if n.unread}<span class="bg-foreground mt-2 size-2 shrink-0 rounded-full" role="img" aria-label={tr("Unread", "Sin leer")}></span>{/if}
       {/snippet}

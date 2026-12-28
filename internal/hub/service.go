@@ -42,9 +42,8 @@ type serviceDetail struct {
 	// ProposalsHref son las anteriores; vacío si no hubo.
 	Proposal      *proposalRow `json:"proposal"`
 	ProposalsHref string       `json:"proposalsHref"`
-	// Ask es el pedido de arreglo para pegar en un agente; vacío si no hay
-	// qué pedir (askFor).
-	Ask string `json:"ask"`
+	// Ask es "Pedir arreglo" (askFor).
+	Ask askBox `json:"ask"`
 }
 
 type containerRow struct {
@@ -74,7 +73,7 @@ func (s *server) fullDetail(r *http.Request, svc catalog.Service) serviceDetail 
 	}
 	host, project := composeOf(svc)
 	s.addProposals(r.Context(), &d, host, project)
-	d.Ask = s.askFor(r.Context(), host, project, []string{svc.ID})
+	d.Ask = s.askBoxFor(r.Context(), host, project, "service:"+svc.ID, []string{svc.ID})
 	return d
 }
 

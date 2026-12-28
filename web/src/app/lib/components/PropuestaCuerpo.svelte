@@ -26,6 +26,7 @@
   import Desplegable from "$lib/components/Desplegable.svelte";
   import Diff from "$lib/components/Diff.svelte";
   import Estado from "$lib/components/Estado.svelte";
+  import RespuestaAgente from "$lib/components/RespuestaAgente.svelte";
   import PedirArreglo from "$lib/components/PedirArreglo.svelte";
   import Logs from "$lib/components/Logs.svelte";
 
@@ -35,7 +36,8 @@
     aprobar,
     rechazar,
     revertir,
-  }: { p: ProposalDetail; ocupado?: boolean; aprobar: () => void; rechazar: (motivo: string) => void; revertir: () => void } = $props();
+    enviado = () => {},
+  }: { p: ProposalDetail; ocupado?: boolean; aprobar: () => void; rechazar: (motivo: string) => void; revertir: () => void; enviado?: () => void } = $props();
 
   let pregunta = $state<"" | "rechazar" | "revertir">("");
   let motivo = $state("");
@@ -119,8 +121,9 @@
     {:else}
       <section class="flex flex-col gap-2" role="status">
         {@render rotulo(p.open ? tr("What is happening", "Qué está pasando") : tr("What happened", "Qué pasó"))}
-        <p>{resultado}</p>
+        <p class="font-prosa">{resultado}</p>
         {#if p.detail}<p class="text-muted-foreground text-chico break-words">{p.state === "rejected" ? tr("Your answer to the agent: ", "Tu respuesta al agente: ") : ""}{p.detail}</p>{/if}
+        <RespuestaAgente helper={p.ask.helper} />
         {#if p.state === "unrecovered" || p.state === "failed"}
           <p class="nota">
             {p.canRevert
@@ -161,10 +164,10 @@
       <Button variant="outline" onclick={() => (pregunta = "rechazar")}><X />{tr("Reject", "Rechazar")}</Button>
       <Button disabled={ocupado} onclick={aprobar}><Check />{tr("Approve", "Aprobar")}</Button>
     </Card.Footer>
-  {:else if p.canRevert || p.ask}
+  {:else if p.canRevert || p.ask.text}
     <Card.Footer class="flex flex-wrap justify-end gap-2 border-t pb-4">
       {#if p.canRevert}<Button variant="outline" onclick={() => (pregunta = "revertir")}><Undo />{tr("Undo", "Volver atrás")}</Button>{/if}
-      {#if p.ask}<PedirArreglo texto={p.ask} otro />{/if}
+      {#if p.ask.text}<PedirArreglo ask={p.ask} otro {enviado} />{/if}
     </Card.Footer>
   {/if}
 </Card.Root>

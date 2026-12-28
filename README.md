@@ -179,7 +179,7 @@ On the service page, each check shows its last result, latency, certificate, ava
 
 ## Notifications and alarms
 
-The bell in the sidebar (Alerts, on a phone) gathers the active alarms and, below them, what happened in the last 30 days: resolved alarms and outages of services that have alerts on. The badge counts what you have not read, and opening it marks it as read. While an alarm is active, the bell takes the color of the worst one.
+The bell in the sidebar (Alerts, on a phone) gathers what is wrong now (active alarms, services that are down and proposals waiting) and, below it, what happened in the last 30 days: resolved alarms, past outages and answered proposals. The alerts switch of a service is only for Telegram; a hidden service without it stays out of the bell. The badge counts what you have not read, and opening it marks it as read.
 
 Alarms come from the agents' samples. A **warning** stays in the bell; a **critical** one also goes to Telegram, once when it opens and again when it clears.
 
@@ -272,7 +272,20 @@ claude mcp add --transport http maestro https://<maestro>/mcp --header "Authoriz
 
 Without `mcp_token`, `/mcp` does not exist.
 
-Maestro never calls the agent. When a service is down or degraded, its page has **Ask for a fix** instead of **Copy report**: it copies a request that names the service and how the last attempt ended, and you paste it into your agent, where you can change it before sending it. After a rejection or a fix that did not work, the page of the proposal has the same button.
+Maestro calls no model on its own. When a service is down or degraded, its page has **Ask for a fix** instead of **Copy report**. Without a helper, it copies a request that names the service and how the last attempt ended, and you paste it into your agent, where you can change it before sending it. After a rejection or a fix that did not work, the page of the proposal has the same button.
+
+### Helper: one click
+
+`maestro helper` runs your agent for you. Install it on the machine where Claude Code is installed and signed in (it can be the server itself), with the same binary and the same token:
+
+```sh
+MAESTRO_MCP_TOKEN=… maestro helper -url https://<maestro> -install
+loginctl enable-linger
+```
+
+It becomes a systemd user service that connects to the hub and waits, so it opens no port. **Ask for a fix** then runs `claude -p` once, and the proposal shows up to be approved; if the agent sends none, the page shows what it answered. The run has the Maestro tools and nothing else (no shell, no files, no other MCP servers, none of your settings or hooks), and approving still takes you and your password. It uses your own Claude Code sign-in and counts against your plan; Maestro never sees those credentials.
+
+`-model` picks the model (`sonnet` by default), `-language es` translates its messages, and `maestro helper -uninstall` removes it. Another agent can take the place of Claude Code with `-- command args…`: it gets the request on stdin and the MCP address and token in `MAESTRO_MCP_URL` and `MAESTRO_MCP_TOKEN`, and limiting what it can do is then up to you.
 
 For instructions that apply to every request, `maestro.yaml` takes an optional `mcp_instructions`, which the agent receives when it connects:
 

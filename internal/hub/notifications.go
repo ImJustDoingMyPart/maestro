@@ -15,10 +15,11 @@ import (
 	"github.com/ImJustDoingMyPart/maestro/internal/store"
 )
 
-// La campanita: las alarmas activas y, debajo, lo que pasó (alarmas
-// cerradas, las caídas de los servicios que avisan y las propuestas). Las caídas no se
-// copian a otra tabla: salen de los eventos de estado, y el interruptor de
-// avisos se mira al leer.
+// La campanita: arriba lo que está mal ahora (alarmas, servicios caídos y
+// propuestas que piden algo) y, debajo, lo que pasó. Las caídas no se copian a
+// otra tabla: salen del estado y de sus eventos. El interruptor de avisos de un
+// servicio es solo para Telegram; acá están todas, salvo las de uno oculto sin
+// avisos.
 
 const (
 	notifLimit  = 50                  // cuántas se muestran en "Anteriores"
@@ -150,6 +151,19 @@ func (s *server) notifications(ctx context.Context, now time.Time) apiNotificati
 			}
 		}
 	}
+	var events []store.StateEvent
+	if s.notif != nil {
+		var err error
+		if events, err = s.notif.StateChanges(ctx, now.Add(-notifMaxAge), notifScan); err != nil {
+			s.logger.Error("reading state changes", "err", err)
+		}
+	}
+	downs, shown := s.downNow(ctx, events)
+	for _, n := range downs {
+		n.Unread = n.at.After(seen)
+		out.Active = append(out.Active, n)
+		out.Level = StateDown
+	}
 	waiting, answered := s.proposalNotifications(ctx, now.Add(-notifMaxAge))
 	for _, n := range waiting {
 		n.Unread = n.at.After(seen)
@@ -159,7 +173,7 @@ func (s *server) notifications(ctx context.Context, now time.Time) apiNotificati
 		}
 	}
 	if s.notif != nil {
-		out.Items = s.notifHistory(ctx, now, answered)
+		out.Items = s.notifHistory(ctx, now, answered, events, shown)
 		for i := range out.Items {
 			out.Items[i].Unread = out.Items[i].at.After(seen)
 		}
@@ -174,7 +188,56 @@ func (s *server) notifications(ctx context.Context, now time.Time) apiNotificati
 	return out
 }
 
-func (s *server) notifHistory(ctx context.Context, now time.Time, answered []apiNotification) []apiNotification {
+// notifServices son los servicios cuyas caídas se muestran en la campanita.
+func (s *server) notifServices(ctx context.Context) (map[string]catalog.Service, uiPrefs) {
+	p := s.loadPrefs(ctx)
+	out := map[string]catalog.Service{}
+	if s.poller == nil {
+		return out, p
+	}
+	for _, svc := range applyNames(withShown(s.poller.Snapshot(), p.Shown), p.Names) {
+		if _, hidden := p.Hidden[serviceKey(svc.ID)]; !hidden || alertOn(svc, p.Alerts) {
+			out[svc.ID] = svc
+		}
+	}
+	return out, p
+}
+
+// downNow son los servicios caídos ahora, los más nuevos primero, y los
+// eventos que cuentan el comienzo de cada caída, para no repetirlos abajo.
+func (s *server) downNow(ctx context.Context, events []store.StateEvent) ([]apiNotification, map[int64]bool) {
+	services, _ := s.notifServices(ctx)
+	shown := map[int64]bool{}
+	since := map[string]store.StateEvent{}
+	for _, e := range events { // del más nuevo al más viejo
+		if _, ok := since[e.Service]; !ok {
+			since[e.Service] = e
+		}
+	}
+	var out []apiNotification
+	for id, svc := range services {
+		if s.mon == nil || s.mon.Status(id).State != status.Down {
+			continue
+		}
+		e, ok := since[id]
+		if !ok || status.State(e.To) != status.Down {
+			e = store.StateEvent{To: string(status.Down), Reason: s.mon.Status(id).Reason()}
+		}
+		n := eventNotification(svc, e)
+		n.ID = "d" + id
+		if e.At.IsZero() {
+			n.At = ""
+		}
+		shown[e.ID] = e.ID != 0
+		out = append(out, n)
+	}
+	slices.SortFunc(out, func(a, b apiNotification) int {
+		return cmp.Or(b.at.Compare(a.at), cmp.Compare(a.ID, b.ID))
+	})
+	return out, shown
+}
+
+func (s *server) notifHistory(ctx context.Context, now time.Time, answered []apiNotification, events []store.StateEvent, active map[int64]bool) []apiNotification {
 	since := now.Add(-notifMaxAge)
 	items := append([]apiNotification{}, answered...)
 	alarms, err := s.notif.ClosedAlarms(ctx, since, notifLimit)
@@ -184,19 +247,11 @@ func (s *server) notifHistory(ctx context.Context, now time.Time, answered []api
 	for _, a := range alarms {
 		items = append(items, alarmNotification(a))
 	}
-	events, err := s.notif.StateChanges(ctx, since, notifScan)
-	if err != nil {
-		s.logger.Error("reading state changes", "err", err)
-	}
 	if len(events) > 0 {
-		p := s.loadPrefs(ctx)
-		services := map[string]catalog.Service{}
-		for _, svc := range applyNames(withShown(s.poller.Snapshot(), p.Shown), p.Names) {
-			services[svc.ID] = svc
-		}
+		services, p := s.notifServices(ctx)
 		for _, e := range events {
 			// Un servicio que ya no existe no tiene a dónde llevar.
-			if svc, ok := services[e.Service]; ok && alertOn(svc, p.Alerts) && !(onDemandOn(svc, p.OnDemand) && routineSwitch(e)) {
+			if svc, ok := services[e.Service]; ok && !active[e.ID] && !(onDemandOn(svc, p.OnDemand) && routineSwitch(e)) {
 				items = append(items, eventNotification(svc, e))
 			}
 		}

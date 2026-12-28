@@ -303,8 +303,8 @@ func demoProposal(now time.Time) proposalDetail {
 		Evidence: "Bind for 0.0.0.0:8080 failed: port is already allocated",
 		Diff:     "@@ -14,5 +14,5 @@\n     environment:\n       API_KEY: " + redact.Mark() + "\n     ports:\n-      - \"8080:7878\"\n+      - \"7878:7878\"",
 		Command:  "docker compose up -d",
-		Services: []string{"radarr"},
-		Risks:    []proposalRisk{{Text: riskText(proposal.Risk{Kind: proposal.RiskPort, Service: "radarr"}), Value: "7878:7878"}},
-		Expires:  rfc3339(at.Add(proposalTTL)),
+		Services: []string{"radarr"}, Ask: askBox{Also: []string{}},
+		Risks:   []proposalRisk{{Text: riskText(proposal.Risk{Kind: proposal.RiskPort, Service: "radarr"}), Value: "7878:7878"}},
+		Expires: rfc3339(at.Add(proposalTTL)),
 	}
 }

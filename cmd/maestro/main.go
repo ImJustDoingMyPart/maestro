@@ -23,8 +23,10 @@ import (
 	"github.com/ImJustDoingMyPart/maestro/internal/auth"
 	"github.com/ImJustDoingMyPart/maestro/internal/collect"
 	"github.com/ImJustDoingMyPart/maestro/internal/docker"
+	"github.com/ImJustDoingMyPart/maestro/internal/helper"
 	"github.com/ImJustDoingMyPart/maestro/internal/httpserver"
 	"github.com/ImJustDoingMyPart/maestro/internal/hub"
+	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"github.com/ImJustDoingMyPart/maestro/internal/journal"
 	"github.com/ImJustDoingMyPart/maestro/internal/stacks"
 	"github.com/ImJustDoingMyPart/maestro/internal/store"
@@ -43,6 +45,7 @@ const usage = `usage: maestro <command> [options]
 commands:
   serve          web hub (home page, login, checks, alerts)
   agent          agent for a host (Docker, /proc, systemd)
+  helper         runs your AI agent when you press "Ask for a fix"
   passwd         creates the panel user or changes its password
   telegram-test  sends a test alert to the telegram: chats in maestro.yaml
   version        prints the version
@@ -77,6 +80,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return runServe(ctx, rest, stderr)
 	case "agent":
 		return runAgent(ctx, rest, stderr)
+	case "helper":
+		return runHelper(ctx, rest, stderr)
 	case "passwd":
 		return runPasswd(ctx, rest, os.Stdin, stderr)
 	case "telegram-test":
@@ -117,6 +122,39 @@ func runServe(ctx context.Context, args []string, stderr io.Writer) error {
 		return hub.ServeDemo(ctx, *listen, logger)
 	}
 	return hub.Serve(ctx, hub.Options{Listen: *listen, ConfigPath: *cfgPath, DBPath: *dbPath, Dev: *dev, TrustedProxies: splitList(*trusted)}, logger)
+}
+
+// runHelper corre el ayudante, o lo instala como servicio.
+func runHelper(ctx context.Context, args []string, stderr io.Writer) error {
+	fs := flag.NewFlagSet("helper", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	url := fs.String("url", "", "address of the hub, such as https://maestro.example.org")
+	model := fs.String("model", "sonnet", "model for Claude Code; empty for its default")
+	lang := fs.String("language", "en", "language of its messages: en or es")
+	install := fs.Bool("install", false, "install it as a systemd user service")
+	uninstall := fs.Bool("uninstall", false, "remove that service")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *uninstall {
+		return helper.Uninstall(stderr)
+	}
+	if *url == "" {
+		return errors.New("-url is missing")
+	}
+	i18n.Set(i18n.Lang(*lang))
+	o := helper.Options{URL: *url, Model: *model, Token: os.Getenv("MAESTRO_MCP_TOKEN"), Command: fs.Args()}
+	if *install {
+		keep := []string{"-url", *url, "-model", *model, "-language", *lang}
+		if len(o.Command) > 0 {
+			keep = append(append(keep, "--"), o.Command...)
+		}
+		return helper.Install(o, keep, stderr)
+	}
+	if o.Token == "" {
+		return errors.New("MAESTRO_MCP_TOKEN is not set")
+	}
+	return helper.Run(ctx, o, slog.New(slog.NewTextHandler(stderr, nil)))
 }
 
 // runPasswd crea el usuario o le cambia la contraseña. La contraseña se pide

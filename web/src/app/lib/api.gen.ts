@@ -148,6 +148,13 @@ export interface ApiSummary {
   stopped: number;
 }
 
+export interface AskBox {
+  text: string;
+  ref: string;
+  also: string[] | null;
+  helper: HelperView;
+}
+
 export interface Bar {
   class: string;
   from: GoTime;
@@ -283,6 +290,12 @@ export interface GuestRow {
   cpu: string;
   mem: string;
   memPct: number;
+}
+
+export interface HelperView {
+  online: boolean;
+  state: string;
+  answer: string;
 }
 
 export interface HiddenRow {
@@ -489,7 +502,7 @@ export interface ProposalDetail {
   commit: string;
   expires: string;
   canRevert: boolean;
-  ask: string;
+  ask: AskBox;
 }
 
 export interface ProposalRisk {
@@ -589,7 +602,7 @@ export interface ServiceDetail {
   events: EventRow[] | null;
   proposal: ProposalRow | null;
   proposalsHref: string;
-  ask: string;
+  ask: AskBox;
 }
 
 export interface ServiceLink {

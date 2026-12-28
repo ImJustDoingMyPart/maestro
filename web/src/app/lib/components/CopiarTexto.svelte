@@ -20,6 +20,7 @@
     icono: Icono,
     pedir,
     url = "",
+    soloIcono = false,
   }: {
     rotulo: string;
     copiado?: string; // lo que dice el botón después de copiar
@@ -28,6 +29,7 @@
     icono: Component;
     pedir: () => Promise<string>;
     url?: string; // dónde abrirlo como texto
+    soloIcono?: boolean; // el rótulo queda como nombre del botón
   } = $props();
   let ocupado = $state(false);
   let copiado = $state(false);
@@ -67,8 +69,8 @@
   }
 </script>
 
-<Button size="sm" variant="outline" disabled={ocupado} title={error || ayuda} {onclick}>
-  {#if copiado}<Check />{hecho}{:else}<Icono />{error ? tr("Failed", "No se pudo") : rotulo}{/if}
+<Button size={soloIcono ? "icon-sm" : "sm"} variant="outline" disabled={ocupado} title={error || ayuda} aria-label={soloIcono ? rotulo : undefined} {onclick}>
+  {#if soloIcono}{#if copiado}<Check />{:else}<Icono />{/if}{:else if copiado}<Check />{hecho}{:else}<Icono />{error ? tr("Failed", "No se pudo") : rotulo}{/if}
 </Button>
 
 <Dialog.Root open={texto !== null} onOpenChange={(o) => !o && (texto = null)}>
