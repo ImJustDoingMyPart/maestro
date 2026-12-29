@@ -276,16 +276,22 @@ Maestro no llama a ningún modelo por su cuenta. Cuando un servicio está caído
 
 ### Ayudante: un solo clic
 
-`maestro helper` corre tu agente por vos. Se instala en la máquina donde Claude Code está instalado y con la sesión iniciada (puede ser el mismo server), con el mismo binario y el mismo token:
+`maestro helper` corre tu agente por vos. Conoce Claude Code, Codex y Antigravity (`agy`), y en Ajustes elegís cuál entre los que estén instalados. Se instala en la máquina donde el agente está instalado y con la sesión iniciada (puede ser el mismo server), con el mismo binario y el mismo token:
 
 ```sh
 MAESTRO_MCP_TOKEN=… maestro helper -url https://<maestro> -language es -install
 loginctl enable-linger
 ```
 
-Queda como servicio de usuario de systemd que se conecta al hub y espera, así que no abre ningún puerto. **Pedir arreglo** pasa a correr `claude -p` una vez, y la propuesta aparece para aprobar; si el agente no manda ninguna, la página muestra lo que contestó. Esa corrida tiene las herramientas de Maestro y nada más (ni terminal, ni archivos, ni otros servidores MCP, ni tus configuraciones y hooks), y aprobar sigue pidiendo tu intervención y tu contraseña. Usa tu propia sesión de Claude Code y gasta de tu plan; Maestro nunca ve esas credenciales.
+Queda como servicio de usuario de systemd que se conecta al hub y espera, así que no abre ningún puerto. **Pedir arreglo** pasa a correr el agente una vez, y la propuesta aparece para aprobar; si el agente no manda ninguna, la página muestra lo que contestó. Esa corrida tiene las herramientas de Maestro y no puede usar tu terminal ni tus archivos, y aprobar sigue pidiendo tu intervención y tu contraseña. Usa tu propia sesión y gasta de tu plan; Maestro nunca ve esas credenciales.
 
-`-model` elige el modelo (`sonnet` si no se dice), `-language es` pone sus mensajes en castellano y `maestro helper -uninstall` lo saca. Otro agente puede ocupar el lugar de Claude Code con `-- comando argumentos…`: recibe el pedido por stdin, y la dirección del MCP y su token en `MAESTRO_MCP_URL` y `MAESTRO_MCP_TOKEN`, y limitar lo que puede hacer queda de tu lado.
+| Agente | Cómo queda limitada la corrida | Probado en |
+|---|---|---|
+| Claude Code | sin herramientas propias, sin otros servidores MCP, sin tus configuraciones ni hooks | 2.1.358 |
+| Codex | terminal, web y apps apagadas, sandbox de solo lectura, sin tu configuración | 0.178.0 |
+| Antigravity | carpeta de usuario temporal con comandos, archivos y URL denegados | 1.6.4, con la sesión en el llavero del sistema |
+
+`-model` elige el modelo de Claude Code (`sonnet` si no se dice), `-language es` pone sus mensajes en castellano y `maestro helper -uninstall` lo saca. Otro agente puede ocupar el lugar de estos con `-- comando argumentos…`: recibe el pedido por stdin, y la dirección del MCP y su token en `MAESTRO_MCP_URL` y `MAESTRO_MCP_TOKEN`, y limitar lo que puede hacer queda de tu lado.
 
 Para indicaciones que valen en todos los pedidos, `maestro.yaml` acepta un `mcp_instructions` opcional, que el agente recibe al conectarse:
 

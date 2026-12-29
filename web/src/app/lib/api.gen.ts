@@ -20,6 +20,12 @@ export interface AgentHostInfo {
   uptime_s: number;
 }
 
+export interface AgentSettings {
+  online: boolean;
+  chosen: string;
+  have: string[] | null;
+}
+
 export interface AgentStackFile {
   name: string;
   path: string;
@@ -151,7 +157,6 @@ export interface ApiSummary {
 export interface AskBox {
   text: string;
   ref: string;
-  also: string[] | null;
   helper: HelperView;
 }
 
@@ -453,6 +458,7 @@ export interface PageData {
   proposal: ProposalDetail | null;
   proposals: ProposalRow[] | null;
   mcp: boolean;
+  agent?: AgentSettings | null;
   export: string;
   hidden: HiddenRow[] | null;
   hostProblems: HostStatus[] | null;

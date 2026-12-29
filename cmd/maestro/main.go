@@ -129,7 +129,7 @@ func runHelper(ctx context.Context, args []string, stderr io.Writer) error {
 	fs := flag.NewFlagSet("helper", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	url := fs.String("url", "", "address of the hub, such as https://maestro.example.org")
-	model := fs.String("model", "sonnet", "model for Claude Code; empty for its default")
+	model := fs.String("model", "sonnet", "model for Claude Code (Codex and Antigravity use their own); empty for its default")
 	lang := fs.String("language", "en", "language of its messages: en or es")
 	install := fs.Bool("install", false, "install it as a systemd user service")
 	uninstall := fs.Bool("uninstall", false, "remove that service")

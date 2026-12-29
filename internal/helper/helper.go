@@ -12,9 +12,10 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -35,17 +36,18 @@ const (
 type Options struct {
 	URL   string // dirección del hub
 	Token string // el mcp_token
-	// Model es el de Claude Code cuando no hay Command.
+	// Model es el de Claude Code; los otros usan el suyo.
 	Model string
-	// Command reemplaza a Claude Code: recibe el pedido por stdin, y la
+	// Command reemplaza a los presets: recibe el pedido por stdin, y la
 	// dirección del MCP y su token en MAESTRO_MCP_URL y MAESTRO_MCP_TOKEN.
 	Command []string
 }
 
 // Job es un pedido que entrega el hub.
 type Job struct {
-	ID   int64  `json:"id"`
-	Text string `json:"text"`
+	ID    int64  `json:"id"`
+	Text  string `json:"text"`
+	Agent string `json:"agent"` // cuál de Installed correr
 }
 
 // Result es cómo terminó.
@@ -61,8 +63,12 @@ func Run(ctx context.Context, o Options, logger *slog.Logger) error {
 	client := &http.Client{Timeout: pollTimeout}
 	logger.Info("waiting for requests", "hub", o.URL)
 	down := false
+	name, err := os.Hostname()
+	if err != nil {
+		return err
+	}
 	for ctx.Err() == nil {
-		job, err := next(ctx, client, o)
+		job, err := next(ctx, client, o, name)
 		if err != nil {
 			if ctx.Err() == nil && !down {
 				logger.Warn("cannot reach the hub, retrying", "err", err)
@@ -80,7 +86,7 @@ func Run(ctx context.Context, o Options, logger *slog.Logger) error {
 		}
 		logger.Info("request received", "id", job.ID)
 		res := Result{ID: job.ID}
-		answer, err := runAgent(ctx, o, job.Text)
+		answer, err := runAgent(ctx, o, job)
 		res.OK, res.Answer = err == nil, tail(answer)
 		if err != nil {
 			logger.Error("the agent failed", "id", job.ID, "err", err)
@@ -88,8 +94,15 @@ func Run(ctx context.Context, o Options, logger *slog.Logger) error {
 		} else {
 			logger.Info("request done", "id", job.ID)
 		}
-		if err := done(context.WithoutCancel(ctx), client, o, res); err != nil {
+		for try := 1; ; try++ {
+			if err = done(context.WithoutCancel(ctx), client, o, res); err == nil {
+				break
+			}
 			logger.Error("reporting the result", "id", job.ID, "err", err)
+			if try == 3 || ctx.Err() != nil {
+				break
+			}
+			time.Sleep(retryWait)
 		}
 	}
 	return nil
@@ -104,9 +117,11 @@ func request(ctx context.Context, client *http.Client, o Options, method, path s
 	return client.Do(req)
 }
 
-// next espera un pedido; nil sin error si no llegó ninguno.
-func next(ctx context.Context, client *http.Client, o Options) (*Job, error) {
-	res, err := request(ctx, client, o, http.MethodGet, "/helper/next", nil)
+// next espera un pedido; nil sin error si no llegó ninguno. Cuenta quién es y
+// qué puede correr.
+func next(ctx context.Context, client *http.Client, o Options, name string) (*Job, error) {
+	q := url.Values{"helper": {name}, "have": Installed(o.Command)}
+	res, err := request(ctx, client, o, http.MethodGet, "/helper/next?"+q.Encode(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -137,30 +152,11 @@ func done(ctx context.Context, client *http.Client, o Options, r Result) error {
 	return nil
 }
 
-// claudeArgs deja a Claude Code solo con las herramientas de Maestro: sin
-// terminal ni archivos, sin otros servidores MCP (los conectores de la cuenta
-// incluidos) y sin las configuraciones, hooks y skills de quien lo corre. Lo
-// que lee son logs que pudo escribir cualquiera.
-func claudeArgs(mcpConfig, model string) []string {
-	args := []string{
-		"claude", "-p",
-		"--tools", "",
-		"--strict-mcp-config", "--mcp-config", mcpConfig,
-		"--allowedTools", "mcp__maestro",
-		"--setting-sources", "",
-		"--disable-slash-commands",
-		"--permission-mode", "default",
-		"--no-session-persistence",
-		"--output-format", "text",
-	}
-	if model != "" {
-		args = append(args, "--model", model)
-	}
-	return args
-}
-
 // runAgent corre el agente con el pedido, en una carpeta vacía que se borra.
-func runAgent(ctx context.Context, o Options, text string) (string, error) {
+func runAgent(ctx context.Context, o Options, job *Job) (string, error) {
+	if !slices.Contains(Installed(o.Command), job.Agent) {
+		return "", fmt.Errorf(i18n.T("%q is not installed on the helper's machine", "%q no está instalado en la máquina del ayudante"), job.Agent)
+	}
 	ctx, cancel := context.WithTimeout(ctx, jobTimeout)
 	defer cancel()
 	dir, err := os.MkdirTemp("", "maestro-helper-")
@@ -169,26 +165,14 @@ func runAgent(ctx context.Context, o Options, text string) (string, error) {
 	}
 	defer os.RemoveAll(dir)
 
-	args := o.Command
-	if len(args) == 0 {
-		// El token va en un archivo y no en los argumentos, que ve cualquiera
-		// con ps.
-		cfg, err := json.Marshal(map[string]any{"mcpServers": map[string]any{"maestro": map[string]any{
-			"type": "http", "url": o.URL + "/mcp", "headers": map[string]string{"Authorization": "Bearer " + o.Token},
-		}}})
-		if err != nil {
-			return "", err
-		}
-		path := filepath.Join(dir, "mcp.json")
-		if err := os.WriteFile(path, cfg, 0o600); err != nil {
-			return "", err
-		}
-		args = claudeArgs(path, o.Model)
+	r, err := prepare(job.Agent, dir, o, job.Text)
+	if err != nil {
+		return "", err
 	}
-	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-	cmd.Dir = dir
-	cmd.Stdin = strings.NewReader(text)
-	cmd.Env = append(os.Environ(), "MAESTRO_MCP_URL="+o.URL+"/mcp", "MAESTRO_MCP_TOKEN="+o.Token)
+	cmd := exec.CommandContext(ctx, r.args[0], r.args[1:]...)
+	cmd.Dir = r.dir
+	cmd.Stdin = strings.NewReader(r.stdin)
+	cmd.Env = append(append(os.Environ(), "MAESTRO_MCP_URL="+o.URL+"/mcp", "MAESTRO_MCP_TOKEN="+o.Token), r.env...)
 	cmd.WaitDelay = 10 * time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

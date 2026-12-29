@@ -87,12 +87,11 @@ func askNote(ps []store.Proposal) string {
 type askBox struct {
 	Text   string     `json:"text"` // vacío si no hay qué pedir
 	Ref    string     `json:"ref"`  // lo que manda el botón a POST /ask
-	Also   []string   `json:"also"` // otros servicios a mirar
 	Helper helperView `json:"helper"`
 }
 
 func (s *server) askBoxFor(ctx context.Context, host, project, ref string, ids []string) askBox {
-	b := askBox{Text: s.askFor(ctx, host, project, ids), Ref: ref, Also: []string{}}
+	b := askBox{Text: s.askFor(ctx, host, project, ids), Ref: ref}
 	if s.helpers != nil && s.mcpToken != "" && host != "" && project != "" {
 		b.Helper = s.helpers.view(host+"/"+project, s.latestProposal(ctx, host, project))
 	}

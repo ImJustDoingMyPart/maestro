@@ -213,8 +213,7 @@ func (s *server) proposalDetail(ctx context.Context, p store.Proposal) proposalD
 	if _, ok := findService(s.poller.Snapshot(), p.Service); ok {
 		d.ServiceHref = servicePath(p.Service)
 	}
-	d.Ask = s.askBoxFor(ctx, p.Host, p.Project, "service:"+p.Service, append([]string{p.Service}, p.Watch...))
-	d.Ask.Also = append(d.Ask.Also, p.Watch...)
+	d.Ask = s.askBoxFor(ctx, p.Host, p.Project, "proposal:"+strconv.FormatInt(p.ID, 10), append([]string{p.Service}, p.Watch...))
 	if p.State == store.ProposalPending {
 		d.Expires = rfc3339(p.Created.Add(proposalTTL))
 	}

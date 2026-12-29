@@ -20,10 +20,11 @@ func Install(o Options, args []string, out io.Writer) error {
 	if o.Token == "" {
 		return errors.New("MAESTRO_MCP_TOKEN is not set")
 	}
-	if len(o.Command) == 0 {
-		if _, err := exec.LookPath("claude"); err != nil {
-			return errors.New("claude is not in PATH: install Claude Code and sign in, or set another command after --")
-		}
+	if len(Installed(o.Command)) == 0 {
+		return errors.New("claude, codex and agy are not in PATH: install one and sign in, or set another command after --")
+	}
+	if strings.ContainsAny(o.Token+os.Getenv("PATH"), "\r\n") {
+		return errors.New("MAESTRO_MCP_TOKEN and PATH must be a single line")
 	}
 	self, err := os.Executable()
 	if err != nil {
@@ -35,17 +36,12 @@ func Install(o Options, args []string, out io.Writer) error {
 	}
 	env := filepath.Join(config, "maestro", "helper.env")
 	service := filepath.Join(config, "systemd", "user", unit)
-	exe := []string{strconv.Quote(self), "helper"}
-	for _, a := range args {
-		exe = append(exe, strconv.Quote(strings.ReplaceAll(a, "%", "%%")))
-	}
 	files := []struct {
 		path, content string
 		mode          os.FileMode
 	}{
-		{env, "MAESTRO_MCP_TOKEN=" + o.Token + "\nPATH=" + os.Getenv("PATH") + "\n", 0o600},
-		{service, "[Unit]\nDescription=Maestro helper: runs the AI agent when you ask for a fix\n\n[Service]\nEnvironmentFile=" + env +
-			"\nExecStart=" + strings.Join(exe, " ") + "\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\n", 0o644},
+		{env, envFile(o.Token, os.Getenv("PATH")), 0o600},
+		{service, unitFile(env, self, args), 0o644},
 	}
 	for _, f := range files {
 		if err := os.MkdirAll(filepath.Dir(f.path), 0o700); err != nil {
@@ -69,6 +65,25 @@ func Install(o Options, args []string, out io.Writer) error {
 	}
 	fmt.Fprintf(out, "installed %s\nto keep it running without an open session: loginctl enable-linger\n", service)
 	return nil
+}
+
+// envFile entrecomilla los valores: systemd lee barras y comillas.
+func envFile(token, path string) string {
+	q := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "$", `\$`, "`", "\\`")
+	return `MAESTRO_MCP_TOKEN="` + q.Replace(token) + "\"\nPATH=\"" + q.Replace(path) + "\"\n"
+}
+
+// unitFile escribe el servicio. En ExecStart systemd expande % y $, así que van
+// doblados: si no, "$MAESTRO_MCP_TOKEN" en un comando propio terminaría a la
+// vista en ps.
+func unitFile(env, self string, args []string) string {
+	q := strings.NewReplacer("%", "%%", "$", "$$")
+	exe := []string{strconv.Quote(q.Replace(self)), "helper"}
+	for _, a := range args {
+		exe = append(exe, strconv.Quote(q.Replace(a)))
+	}
+	return "[Unit]\nDescription=Maestro helper: runs the AI agent when you ask for a fix\n\n[Service]\nEnvironmentFile=" + env +
+		"\nExecStart=" + strings.Join(exe, " ") + "\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\n"
 }
 
 // Uninstall lo para y borra lo que escribió Install.

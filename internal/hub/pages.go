@@ -177,8 +177,9 @@ type pageData struct {
 	Proposal     *proposalDetail `json:"proposal"`     // página de una propuesta; nil si no existe
 	Proposals    []proposalRow   `json:"proposals"`    // página de propuestas
 	MCP          bool            `json:"mcp"`          // maestro.yaml tiene mcp_token
-	Export       string          `json:"export"`       // página de exportar: el YAML
-	Hidden       []hiddenRow     `json:"hidden"`       // página de ocultos
+	Agent        *agentSettings  `json:"agent,omitempty"`
+	Export       string          `json:"export"` // página de exportar: el YAML
+	Hidden       []hiddenRow     `json:"hidden"` // página de ocultos
 	HostProblems []HostStatus    `json:"hostProblems"`
 	Updated      time.Time       `json:"updated"` // hora de la última vuelta del poller; cero si no hubo
 

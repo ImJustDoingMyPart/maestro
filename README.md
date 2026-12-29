@@ -276,16 +276,22 @@ Maestro calls no model on its own. When a service is down or degraded, its page 
 
 ### Helper: one click
 
-`maestro helper` runs your agent for you. Install it on the machine where Claude Code is installed and signed in (it can be the server itself), with the same binary and the same token:
+`maestro helper` runs your agent for you. It knows Claude Code, Codex and Antigravity (`agy`), and you choose which one in Settings among those installed. Install it on the machine where the agent is installed and signed in (it can be the server itself), with the same binary and the same token:
 
 ```sh
 MAESTRO_MCP_TOKEN=… maestro helper -url https://<maestro> -install
 loginctl enable-linger
 ```
 
-It becomes a systemd user service that connects to the hub and waits, so it opens no port. **Ask for a fix** then runs `claude -p` once, and the proposal shows up to be approved; if the agent sends none, the page shows what it answered. The run has the Maestro tools and nothing else (no shell, no files, no other MCP servers, none of your settings or hooks), and approving still takes you and your password. It uses your own Claude Code sign-in and counts against your plan; Maestro never sees those credentials.
+It becomes a systemd user service that connects to the hub and waits, so it opens no port. **Ask for a fix** then runs the agent once, and the proposal shows up to be approved; if the agent sends none, the page shows what it answered. The run gets the Maestro tools and no way to use your shell or files, and approving still takes you and your password. It uses your own sign-in and counts against your plan; Maestro never sees those credentials.
 
-`-model` picks the model (`sonnet` by default), `-language es` translates its messages, and `maestro helper -uninstall` removes it. Another agent can take the place of Claude Code with `-- command args…`: it gets the request on stdin and the MCP address and token in `MAESTRO_MCP_URL` and `MAESTRO_MCP_TOKEN`, and limiting what it can do is then up to you.
+| Agent | How the run is limited | Tried on |
+|---|---|---|
+| Claude Code | no built-in tools, no other MCP servers, none of your settings or hooks | 2.1.358 |
+| Codex | shell, web and apps turned off, read-only sandbox, your config ignored | 0.178.0 |
+| Antigravity | its own temporary home with commands, files and URLs denied | 1.6.4, signed in through the system keyring |
+
+`-model` picks the Claude Code model (`sonnet` by default), `-language es` translates its messages, and `maestro helper -uninstall` removes it. Another agent can take the place of these with `-- command args…`: it gets the request on stdin and the MCP address and token in `MAESTRO_MCP_URL` and `MAESTRO_MCP_TOKEN`, and limiting what it can do is then up to you.
 
 For instructions that apply to every request, `maestro.yaml` takes an optional `mcp_instructions`, which the agent receives when it connects:
 

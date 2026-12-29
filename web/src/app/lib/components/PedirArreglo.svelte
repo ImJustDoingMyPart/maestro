@@ -18,9 +18,15 @@
   const corriendo = $derived(ask.helper.state === "queued" || ask.helper.state === "working");
   const rotulo = $derived(otro ? tr("Ask for another fix", "Pedir otro arreglo") : tr("Ask for a fix", "Pedir arreglo"));
 
+  // Lo que falló ya no vale cuando el ayudante cambia de estado.
+  $effect(() => {
+    void ask.helper.state;
+    error = "";
+  });
+
   async function mandar() {
     ocupado = true;
-    error = await post("/ask", { ref: ask.ref, also: ask.also ?? [] });
+    error = await post("/ask", { ref: ask.ref });
     enviado();
     ocupado = false;
   }

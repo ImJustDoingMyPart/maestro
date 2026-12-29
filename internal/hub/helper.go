@@ -1,15 +1,16 @@
 package hub
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/ImJustDoingMyPart/maestro/internal/catalog"
 	"github.com/ImJustDoingMyPart/maestro/internal/helper"
 	"github.com/ImJustDoingMyPart/maestro/internal/i18n"
 	"github.com/ImJustDoingMyPart/maestro/internal/redact"
@@ -37,6 +38,7 @@ type helperJob struct {
 	id       int64
 	text     string
 	state    string
+	by       string // el ayudante que lo tomó
 	answer   string
 	proposal int64 // la última propuesta del stack al pedir
 	changed  time.Time
@@ -48,6 +50,7 @@ type helperDesk struct {
 	mu     sync.Mutex
 	now    func() time.Time
 	seen   time.Time
+	have   []string // lo que el ayudante dice que puede correr
 	lastID int64
 	jobs   map[string]*helperJob // "<host>/<proyecto>"
 	wake   chan struct{}
@@ -107,8 +110,29 @@ func (d *helperDesk) add(key, text string, proposal int64) bool {
 	return true
 }
 
-// take entrega el pedido más viejo.
-func (d *helperDesk) take() *helper.Job {
+// hello anota que un ayudante está atento. Atiende de a uno, así que si pide
+// otro, lo que tenía tomado se perdió: se reinició o no le llegó.
+func (d *helperDesk) hello(name string, have []string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.seen, d.have = d.now(), have
+	for _, j := range d.jobs {
+		if j.state == jobWorking && j.by == name {
+			j.state, j.answer, j.changed = jobFailed, i18n.T("the run was cut off", "la corrida se cortó"), d.now()
+		}
+	}
+}
+
+// agents es lo que el ayudante puede correr, y si hay uno atento.
+func (d *helperDesk) agents() (have []string, online bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.sweep()
+	return slices.Clone(d.have), d.online()
+}
+
+// take entrega el pedido más viejo; agent es el elegido en Ajustes.
+func (d *helperDesk) take(name, agent string) *helper.Job {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.seen = d.now()
@@ -122,8 +146,11 @@ func (d *helperDesk) take() *helper.Job {
 	if next == nil {
 		return nil
 	}
-	next.state, next.changed = jobWorking, d.now()
-	return &helper.Job{ID: next.id, Text: next.text}
+	next.state, next.by, next.changed = jobWorking, name, d.now()
+	if slices.Contains(d.have, helper.Custom) {
+		agent = helper.Custom
+	}
+	return &helper.Job{ID: next.id, Text: next.text, Agent: agent}
 }
 
 func (d *helperDesk) finish(r helper.Result) {
@@ -186,8 +213,13 @@ func (s *server) helperAuth(next http.HandlerFunc) http.HandlerFunc {
 func (s *server) helperNext(w http.ResponseWriter, r *http.Request) {
 	t := time.NewTimer(helperPoll)
 	defer t.Stop()
-	for {
-		if job := s.helpers.take(); job != nil {
+	name := r.URL.Query().Get("helper")
+	have := slices.DeleteFunc(r.URL.Query()["have"], func(a string) bool {
+		return a != helper.Custom && !slices.Contains(helper.Presets, a)
+	})
+	s.helpers.hello(name, have)
+	for r.Context().Err() == nil {
+		if job := s.helpers.take(name, s.agent(r.Context())); job != nil {
 			s.logger.Info("fix request taken by the helper", "id", job.ID)
 			writeJSON(w, http.StatusOK, job)
 			return
@@ -233,8 +265,78 @@ func (s *server) askTarget(r *http.Request, ref string) (host, project string, i
 		for _, m := range s.stackMembers(r, host, project) {
 			ids = append(ids, m.ID)
 		}
+	case "proposal":
+		// El de una propuesta cuida también los otros servicios que miraba.
+		id, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || s.props == nil {
+			break
+		}
+		if p, err := s.props.store.Proposal(r.Context(), id); err == nil {
+			host, project, ids = p.Host, p.Project, append([]string{p.Service}, p.Watch...)
+		}
 	}
 	return host, project, ids
+}
+
+// agentStore guarda el agente elegido; la base lo cumple.
+type agentStore interface {
+	Agent(ctx context.Context) (string, error)
+	SetAgent(ctx context.Context, agent string) error
+}
+
+// agent es el elegido en Ajustes; si no se eligió, o el elegido no está en la
+// máquina del ayudante, el primero que sí.
+func (s *server) agent(ctx context.Context) string {
+	var v string
+	if st, ok := s.prefs.(agentStore); ok {
+		var err error
+		if v, err = st.Agent(ctx); err != nil {
+			s.logger.Error("reading the agent", "err", err)
+		}
+	}
+	if v != "" {
+		return v
+	}
+	if have, _ := s.helpers.agents(); len(have) > 0 {
+		return have[0]
+	}
+	return helper.Claude
+}
+
+// agentSettings es la fila "Agente" de Ajustes.
+type agentSettings struct {
+	Online bool     `json:"online"`
+	Chosen string   `json:"chosen"`
+	Have   []string `json:"have"`
+}
+
+func (s *server) agentSettings(ctx context.Context) *agentSettings {
+	if s.helpers == nil || s.mcpToken == "" {
+		return nil
+	}
+	have, online := s.helpers.agents()
+	if have == nil {
+		have = []string{}
+	}
+	return &agentSettings{Online: online, Chosen: s.agent(ctx), Have: have}
+}
+
+// setAgent atiende POST /agent: solo un nombre de la lista.
+func (s *server) setAgent(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
+	v := r.PostFormValue("agent")
+	st, ok := s.prefs.(agentStore)
+	if !ok || !slices.Contains(helper.Presets, v) {
+		jsonError(w, http.StatusBadRequest, i18n.T("unknown agent", "agente desconocido"), "")
+		return
+	}
+	if err := st.SetAgent(r.Context(), v); err != nil {
+		s.logger.Error("saving the agent", "err", err)
+		jsonError(w, http.StatusInternalServerError, i18n.T("it could not be saved", "no se pudo guardar"), "")
+		return
+	}
+	s.logger.Info("agent chosen", "agent", v)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // ask atiende POST /ask: manda el pedido al ayudante. El texto lo arma el hub;
@@ -242,16 +344,6 @@ func (s *server) askTarget(r *http.Request, ref string) (host, project string, i
 func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	host, project, ids := s.askTarget(r, r.PostFormValue("ref"))
-	// El de una propuesta cuida también los otros servicios que miraba.
-	if extra := r.PostForm["also"]; len(extra) > 0 {
-		for _, id := range extra {
-			if slices.ContainsFunc(s.poller.Snapshot().Services, func(svc catalog.Service) bool {
-				return svc.ID == id && svc.Host == host && svc.Project == project
-			}) {
-				ids = append(ids, id)
-			}
-		}
-	}
 	text := s.askFor(r.Context(), host, project, ids)
 	if text == "" {
 		jsonError(w, http.StatusConflict, i18n.T("there is nothing to ask for any more: reload the page", "ya no hay nada que pedir: recargá la página"), "")

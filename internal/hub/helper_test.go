@@ -107,3 +107,37 @@ func TestAyudanteRecorrido(t *testing.T) {
 		t.Errorf("con propuesta: %+v", v)
 	}
 }
+
+// El mismo ayudante que vuelve a pedir ya no tiene lo que había tomado, y de
+// la web solo se acepta un agente de la lista.
+func TestAyudanteCortadoYElegido(t *testing.T) {
+	y := newToy(t)
+	d := newHelperDesk()
+	d.hello("vm", []string{"claude", "codex"})
+	if !d.add("vm/web", "arreglá", 0) || d.take("vm", "codex").Agent != "codex" {
+		t.Fatal("no se tomó")
+	}
+	d.hello("otro", []string{"claude"})
+	if v := d.view("vm/web", 0); v.State != jobWorking {
+		t.Errorf("otro ayudante no lo corta: %+v", v)
+	}
+	d.hello("vm", []string{"claude"})
+	if v := d.view("vm/web", 0); v.State != jobFailed {
+		t.Errorf("cortado: %+v", v)
+	}
+
+	s := &server{prefs: y.st, helpers: d, mcpToken: testMCPToken, logger: slog.New(slog.DiscardHandler)}
+	set := func(v string) int {
+		r := httptest.NewRequest(http.MethodPost, "/agent", strings.NewReader(url.Values{"agent": {v}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		s.setAgent(w, r)
+		return w.Code
+	}
+	if set("rm -rf /") != http.StatusBadRequest || set("custom") != http.StatusBadRequest || set("codex") != http.StatusNoContent {
+		t.Fatal("qué se acepta")
+	}
+	if got := s.agentSettings(context.Background()); got.Chosen != "codex" || !got.Online {
+		t.Errorf("ajustes: %+v", got)
+	}
+}
