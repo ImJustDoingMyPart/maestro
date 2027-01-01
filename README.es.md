@@ -1,4 +1,4 @@
-# Maestro
+# ![Maestro](docs/banner.svg)
 
 [English](README.md) · **Español**
 
