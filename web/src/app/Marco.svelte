@@ -21,7 +21,7 @@
 <script lang="ts">
   import { tr } from "$lib/i18n.ts";
   import type { Component, Snippet } from "svelte";
-  import Activity from "@lucide/svelte/icons/activity";
+  import Glifo from "$lib/components/Glifo.svelte";
   import Server from "@lucide/svelte/icons/server";
   import Cpu from "@lucide/svelte/icons/cpu";
   import Radar from "@lucide/svelte/icons/radar";
@@ -177,7 +177,7 @@
 
 <div class="flex min-h-dvh">
   <aside class="sticky top-0 hidden h-dvh w-lateral shrink-0 flex-col gap-6 overflow-y-auto border-e p-3 md:flex">
-    <a href="/" class="flex items-center gap-2 px-2 py-1 text-titulo font-fuerte"><Activity class="size-4" />Maestro</a>
+    <a href="/" class="flex items-center gap-2 px-2 py-1 text-titulo font-fuerte"><Glifo class="size-4" />Maestro</a>
     <nav class="flex flex-col gap-1">
       {#each secciones as d (d.t)}{@render enlace(d, d.t === activo)}{/each}
       {@render botonAvisos()}

@@ -1,5 +1,2 @@
-<!-- La marca de Maestro (el ícono Activity de Lucide, ISC) invertida como la navegación activa, para que se vea en pestañas claras y oscuras. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#0a0a0a"/>
-  <path transform="translate(4 4)" fill="none" stroke="#fafafa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>
-</svg>
+<!-- La marca de Maestro: una M que termina en el mango de la batuta, invertida como la navegación activa. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#0a0a0a"/><g transform="translate(25.6 25.6) scale(.8)"><path fill="none" stroke="#fafafa" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" d="M37 210V58L121 142L205 58V192"/><path fill="#fafafa" d="M177 196A28 28 0 1 0 233 196A28 28 0 1 0 177 196Z"/></g></svg>
